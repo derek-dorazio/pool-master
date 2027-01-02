@@ -74,7 +74,12 @@ Examples:
 - Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
   the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
   interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
-  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+  `ApiUnexpectedAnswerError`. Screens read both through
+  `extractErrorMessage`, and ask what a failure means through the named questions of
+  `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
+  sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
+  refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
+  `errorDetailsOf`). A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.
@@ -243,8 +248,9 @@ that folder: the contract package's build leaves it out, it has its own entry
   `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
   options is for a component that needs the data and is not a section, a page frame or a grid;
-  a page whose header names what is read gives its reads to `Page` the same way (#4242), and until
-  the grid takes `reads` (#4246) a list uses `QueryState`.
+  a page whose header names what is read gives its reads to `Page` the same way (#4242), a dialog whose
+  choices are read only when it opens gives them to `FormDialog` (#4583), and until the grid
+  takes `reads` (#4246) a list uses `QueryState`.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
@@ -313,7 +319,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
-  inside the question while that is open. A `Switch` given `action` saves its own flip the same
+  inside the question while that is open, unless the definition has `rereadsWhenRefused`: the
+  reread may take the row away, so the question closes and the app-level message gives the reason
+  (a button or a menu row only; a form always shows its refusal on the form).
+  A `Switch` given `action` saves its own flip the same
   way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
   `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
   shows where it is going, sends the presses of its group one at a time in the order pressed
@@ -502,7 +511,7 @@ no read says so with an empty list.
 (`workflow-rules.md` §1 *A slice ticket is a checklist*, **Pieces**):
 
 1. **Template**: the one page template it stands on. These are `Page`, `FormPage`, `ListPage` and
-   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` beside them, and
+   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` and `LandingPage` beside them, and
    `ContestPageFrame` and `ContestEntryFrame` in `features/contests`.
 2. **Pieces**: each section, and the composite that draws it.
 3. **Reads and writes**: the generated operation behind each.
@@ -534,12 +543,20 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   2. *a new shared component*;
   3. *an exception* to do it in the page.
 
-  Each gets a UX review and the owner's approval before it is built. An enhancement or a new
-  component also has its spec (what it is for, when to use it, when not and what to use
-  instead) approved by the architecture review before the build (`workflow-rules.md` §2
-  *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
+  Each gets a UX review before it is built. An enhancement or a new component also has its
+  spec (what it is for, when to use it, when not and what to use instead) approved by the
+  architecture review before the build (`workflow-rules.md` §2 *Architecture review before a
+  cross-cutting change*). When both reviews approve an enhancement or a new component that
+  follows the specs the owner has already approved, that is its approval (owner 2027-01-01);
+  the ticket links both verdicts. The owner still decides a real product choice, a new look
+  and every exception to do it in the page, and a visible change is listed to him when it
+  merges. It is then built in `shared/ui` first,
   with its story, its tests and its entry, and the page uses it after it has merged. A missing
   kind of form field is such a gap: the plan names it and it is added to the shared form.
+- **A surface says what it is filled with, in `--surface-fill`** (#4660). The class that paints a
+  fill sets it (`styles/globals.css`), and a piece that pins cells over scrolling ones reads it. A
+  new fill that is not one of those tokens sets it beside its own class. Read it; never set it from
+  a page.
 - **An approved exception is built only from what `shared/ui` exports.** It does not reopen
   `className`, a drawn slot or an unexported hook. The ticket and the PR carry the approval; a
   comment in the page's file says in words what the exception is and why, for the next reader.
@@ -580,7 +597,8 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   on its way (§4 *Writes*, `writesThatWait`).
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
-  never a dialog the page draws. `DeleteButton`, and `actionOf.remove` and `actionOf.delete`
+  never a dialog the page draws. A form whose write asks opens the question itself, once its own
+  checks have passed, and says a refusal on the form (#4568). `DeleteButton`, and `actionOf.remove` and `actionOf.delete`
   wherever they are drawn (a slot's button or a `RowActionsMenu` row), take only a write that
   asks, by type.
 - **An action in a slot is data, and the piece draws it.** A shared piece's action slot (a
@@ -760,8 +778,8 @@ Everything else has one home, and it is never a second copy:
   limit a form checks is read from the shared request schema it submits to:
   reuse the field, `pick`/`extend` the request schema (adding UI-only fields
   such as "confirm password"), or read the bound with `requestMaxLength`,
-  `requestMinLength`, `requestNumberRange`, `requestMaxItems` or
-  `requestWholeNumbers` (`features/shared/ui/request-bounds.ts`) when the form
+  `requestMinLength`, `requestNumberRange` or
+  `requestMaxItems` (`features/shared/ui/request-bounds.ts`) when the form
   needs its own message or edits the value in another unit (dollars for
   cents). A bound typed as a number drifts: sign-up once refused first names
   between 51 and 100 characters that the API takes. A message quotes the bound
@@ -801,6 +819,16 @@ Everything else has one home, and it is never a second copy:
 - Inline styles are reserved for genuinely dynamic values that cannot be
   represented by class names or CSS variables, such as measured positions,
   animation transforms, and third-party widget geometry.
+- **Words are gold only on navy** (#4585). On a page or a card, in light and dark mode, words take
+  the text colour, and words that are a link are underlined where nothing else says so. The gold fill (`bg-primary`,
+  `border-primary`) is not among the theme's text colours, so `text-primary` is no class; the
+  `accent` tone of `Text` and `Heading` is gold on navy and the text colour elsewhere. A piece
+  that paints its own navy ground says so with `data-surface="inverse"`.
+- **The full yellow on a light surface is for a drawn mark, never words** (#4585): an icon
+  (`Icon`'s `accent` tone) or a numeral (`AccentMark`, inside the shared layer), always beside
+  words that say the same. It is too pale for the 4.5:1 rule, so it is never the only way a fact is
+  said. The one exception is a standings count that opens what it counts, yellow by the owner's
+  choice, with its button saying the count to a screen reader.
 - New reusable theme tokens belong in the theme/shared UI layer before feature
   code consumes them.
 - The `poolmaster/no-raw-theme-colors` ESLint rule guards raw Tailwind colour-scale
@@ -833,8 +861,7 @@ Everything else has one home, and it is never a second copy:
   `page`, `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so no page types a heading's font, size or
   `title-card` class string by hand. Small labels over a title are `Eyebrow`, in label blue (`text-label`),
   or `tone="inverse"` on a navy panel (a `Tile` with `variant="inverse"` or `"inverseDeep"`, never hand-built). The gold pill is a `Chip` with `tone="brand"` (`asChild` when it is a link), and the outlined uppercase tagline pill is a `StatusBadge` with `tone="brandOutline"`. The selected tab is `bg-selected`. A leaderboard's total is a `DataGrid` column of the
-  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid, and in
-  `squad-standing-columns.tsx` until that page moves onto the kind), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
+  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
   `variant`), and a dropdown menu entry is a `DropdownMenuItem`. A `Button`, `LinkButton` or `DropdownMenuItem`
@@ -847,7 +874,7 @@ Everything else has one home, and it is never a second copy:
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
   (a small aside such as a timestamp), `label` (a column header or field caption, the muted
   eyebrow look), `value` (a number, with lined-up digits) or `strong` (a name that leads its
-  row), with an optional `tone` (`muted`, `danger`, `primary`), `weight` (`normal`,
+  row), with an optional `tone` (`muted`, `danger`, `accent`), `weight` (`normal`,
   `medium`, `semibold`, `bold`) and `size` (`inherit` keeps a name inside a larger line at that
   line's size). The header's display type (`wordmark`, `nav`, `displayLabel`,
   `display`) and its dark-band tones are `Text` variants too, and `hoverTone` gives a link its
@@ -989,9 +1016,15 @@ Page shapes that are not a template of their own:
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
-- **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
-  `ExpandableTile`, `TimeUntil`, `StickyActionBar` and the event page kit in
+- **A public page someone arrives on from an ad, a link or a search** is a `LandingPage`: the page
+  gives its hero as data and states its one action once, and the frame draws it in the hero and in
+  the phone's bar. Inside it, and on the other public pages, go `NumberedSteps` or `StepStrip`,
+  `FaqList`, `ExpandableTile`, `TimeUntil` and the event page kit in
   `features/event-pages/components`.
+- **A card with an action** gives it to `Tile` or `PanelCard` as `foot`, as `actionOf` data. The card
+  draws it at its bottom left, so the buttons of a `Grid`'s row line up; no page places it.
+  Its title is the card's `title`, in words, with `titleIn` for a card in a named group inside a
+  section; no page writes the heading.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here
 only as an index:

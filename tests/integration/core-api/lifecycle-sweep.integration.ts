@@ -8,7 +8,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { JobSchedule, ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { recheckRemindersJobHandler, RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { recordStatements, statementCounts, statementTarget, StatementVerb, statementsOn } from '../statement-log';
@@ -412,7 +412,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
   it('keeps a contest open on an event under way whose covered round the sync has not scheduled yet, so it has no lock, rather than at the event\'s start or when the feed calls the round under way, and takes it live once the round\'s posted kickoff passes its lock (#2013, #3010, #3078)', async () => {
     const { league } = await seedLeagueWithTeams(1);
     // The event is under way in its first round; its later round is in a slot the feed has not dated
-    // yet, its game with no kickoff, so the lock-time job gives neither a lock.
+    // yet, its game with no kickoff, so the lock-time writer gives neither a lock.
     const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS, undatedRound: true });
     const slotId = expectDefined(week.undated).seasonSlotId;
     const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN, [slotId]);
@@ -476,7 +476,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await sweep();
     await expect(reminders()).resolves.toEqual([]);
 
-    await asJobUnit(() => recheckEventRemindersJobHandler(integrationAdapters().contests, () => now)({ sportEventId: weekTwo.event.id }));
+    await asJobUnit(() => recheckRemindersJobHandler(integrationAdapters().contests, () => now)({ of: RecheckRemindersOf.EVENT, sportEventId: weekTwo.event.id }));
     await sweep();
     await sweep();
 
@@ -614,7 +614,6 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const due = new CommissionerNoticesDue({ emailTemplateDefinitions,
       sportEvents: adapters.sportEvents,
       contests: adapters.contests,
-      configurations: adapters.contestConfigurations,
       eventGames: createEventGamesReader(adapters),
       leagues: adapters.leagues,
       favorites: adapters.leagueFavoriteSportLeagues,

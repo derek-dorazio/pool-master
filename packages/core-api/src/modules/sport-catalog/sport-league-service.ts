@@ -346,7 +346,7 @@ export class SportLeagueService {
     }
     const { slot } = created;
     this.deps.logger?.info({ sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId, seasonSlotId: slot.id, label: input.label }, 'Created test slot');
-    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { yearClosed: false }) };
+    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { playedByEvent: false, yearClosed: false }) };
   }
 
   /**
@@ -816,7 +816,7 @@ export class SportLeagueService {
     const [pricingFirst] = pricingProfile.sources;
     if (tierFirst !== pricingFirst) {
       this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, pricingProfile: pricingProfile.code, tierFirst, pricingFirst }, 'Refused sport league profiles that start with different sources');
-      throw new CodedError('PROFILE_FIRST_SOURCES_DIFFER', `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${pricingProfile.code} starts with ${pricingFirst}. A league's two profiles start with the same source.`);
+      throw new CodedError('PROFILE_FIRST_SOURCES_DIFFER', `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${pricingProfile.code} starts with ${pricingFirst}. A league's two profiles start with the same source.`, { field: 'pricingProfile' });
     }
     if (named.platformTierProfileId !== undefined) await this.assertPlayoffTiersFilled(sportLeague, platformTierProfile);
   }

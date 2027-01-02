@@ -51,6 +51,7 @@ import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '..
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 import { buildSportEventParticipant } from '../../factories';
+import { writtenRowsOf } from '../../support/feed-rows';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
 // provider game id is the Game it is mapped to (#2007).
@@ -212,7 +213,9 @@ const NOW = new Date('2027-01-10T20:00:00.000Z');
 const FED = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: NOW, overrideEffects: [] } as const;
 
 /** The feed's score sync job writes a sync's scores (#3414). */
-const writeGameScores = (...args: Parameters<typeof writeScores>) => viaJobHandler(() => writeScores(...args));
+/** The writer over a batch whose every game read, unless the test names the games that did not. */
+const writeGameScores = (deps: Parameters<typeof writeScores>[0], event: Parameters<typeof writeScores>[1], games: Parameters<typeof writeScores>[2], unreadGameIds: readonly string[] = []) =>
+  viaJobHandler(() => writeScores(deps, event, games, unreadGameIds));
 
 describe('writeGameScores', () => {
   it('records a final game\'s winner and score on the match linked to it through the admin\'s result path, which alone writes a single game\'s Game', async () => {
@@ -238,7 +241,7 @@ describe('writeGameScores', () => {
 
     const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
 
-    expect(result.writeDiagnostics.rows[0]?.after).toMatchObject({ sides: [{ sideNumber: 1, homeAway: HomeAway.NONE }, { sideNumber: 2, homeAway: HomeAway.NONE }] });
+    expect(writtenRowsOf(result.writeDiagnostics)[0]?.after).toMatchObject({ sides: [{ sideNumber: 1, homeAway: HomeAway.NONE }, { sideNumber: 2, homeAway: HomeAway.NONE }] });
   });
 
   it('scores the right sides when the provider lists the match\'s teams the other way round', async () => {
@@ -531,7 +534,7 @@ describe('writeGameScores', () => {
     const live = await writeGameScores(still.deps, EVENT, [game('g1', 'KC', 'BUF', 7, 3, ProviderGameState.IN_PROGRESS)]);
 
     expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([
-      [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.RECHECK_REMINDERS, { of: 'EVENT', sportEventId: 'week-11' }],
       [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }],
       [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
       [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }],
@@ -897,7 +900,7 @@ describe('writeGameScores', () => {
       // The new Games join the slot's, so their contests' reminders are looked at again with the write,
       // and the batch reports the event's games changed and decided, so the publisher dates, locks,
       // chooses tiebreaker games for and moves its slots again (#3117).
-      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }], [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }]]);
+      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_REMINDERS, { of: 'EVENT', sportEventId: EVENT_ID }], [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }]]);
       expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm1', decidedAt: NOW }, { type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.
@@ -1036,6 +1039,20 @@ describe('writeGameScores', () => {
       expect([tooManyResult.seriesFindings, tooManyResult.fitSeriesMatchIds]).toEqual([[{ sportEventRoundMatchId: matchId, decidedGames: 5 }], []]);
       expect(tooMany.recordResult).not.toHaveBeenCalled();
       expect([fittingResult.seriesFindings, fittingResult.fitSeriesMatchIds]).toEqual([[], [matchId]]);
+    });
+
+    it('neither raises nor resolves SERIES_GAMES_DO_NOT_FIT on a series with a game of the batch that could not be read, since whether its games fit is not known (#4494)', async () => {
+      // The series' Game 1 is the feed's g1, the one that could not be read.
+      const games = ['s2', 's3', 's4', 's5', 's6'].map((id, index) => nth(index + 2, game(id, 'KC', 'BUF', 3, 1)));
+      const tooMany = writer(series());
+      const fitting = writer(series());
+      LINKS.set('m1', 'g1');
+
+      const tooManyResult = await writeGameScores(tooMany.deps, EVENT, games, ['g1']);
+      const fittingResult = await writeGameScores(fitting.deps, EVENT, games.slice(0, 1), ['g1']);
+
+      expect([tooManyResult.seriesFindings, tooManyResult.fitSeriesMatchIds]).toEqual([[], []]);
+      expect([fittingResult.seriesFindings, fittingResult.fitSeriesMatchIds]).toEqual([[], []]);
     });
 
     it('plays single games in a round whose slot is played in single games, and a series in the final\'s best-of-seven slot', async () => {

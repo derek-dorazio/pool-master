@@ -4,14 +4,17 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
 import { addressesIn } from "./email-addresses";
 import { cn } from "./class-names";
-import { Checkbox, Input } from "./form-field";
+import { Checkbox, Input, InputFrame } from "./form-field";
+import { DateTimeField } from "./date-time";
+import { dateTimeLocalValueToIso, toDateTimeLocalValue } from "./date-time-format";
+import { formatMoneyTyped } from "./format";
 import { Icon } from "./icon";
 import type { StatedRefusal } from "./refusal";
 import { SegmentedControl } from "./tabs";
 import { Text } from "./text";
 
 /**
- * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, and a
+ * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, an amount of money, a date and time, and a
  * value that cannot change. Used by the form engine only. A screen names a kind through a frame's
  * `fields` and never draws one of these.
  */
@@ -208,6 +211,97 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
   );
 }
 
+/** What was typed as the list it means: an item between each comma, a whole or decimal number as itself and anything else as its text, for the schema to refuse. */
+function numbersIn(text: string): (number | string)[] {
+  return text.split(",").map((item) => item.trim()).filter((item) => item !== "").map((item) => (Number.isFinite(Number(item)) ? Number(item) : item));
+}
+
+/**
+ * A few whole numbers in one box, separated by commas. The text stays as typed: spaces and a comma
+ * at the end change nothing. The keyboard is the ordinary one, since a phone's number keyboard may
+ * have no comma. Which numbers are allowed is the API's check, said after Save.
+ */
+export function FormNumbers({ onChange, testId, value, ...link }: FieldLink & { onChange: (value: (number | string)[]) => void; testId: string; value: readonly string[] }) {
+  const [typed, setTyped] = useState(value.join(", "));
+  return (
+    <Input
+      autoComplete="off"
+      data-testid={testId}
+      inputMode="text"
+      onChange={(event) => {
+        setTyped(event.target.value);
+        onChange(numbersIn(event.target.value));
+      }}
+      type="text"
+      value={typed}
+      {...link}
+    />
+  );
+}
+
+/** An amount as a person writes one: digits, thousands separated in full or not at all, and any cents. */
+const AMOUNT = /^(-?)(\d+|\d{1,3}(?:,\d{3})+)?(?:\.(\d*))?$/;
+
+/**
+ * What was typed as the cents it means: "$1,250.5" is 125050. A third decimal is a part of a cent,
+ * for the schema to refuse, and anything that is not an amount stays its text, for the same. The
+ * digits are moved and never multiplied, so no amount is a rounding away from what was typed.
+ */
+function centsIn(text: string, takesNegative: boolean): number | string {
+  const typed = text.trim();
+  const [, minus, dollars = "", decimals = ""] = AMOUNT.exec(typed.replace(/^(-?)\s*\$\s*/, "$1")) ?? [];
+  if (dollars + decimals === "" || (minus === "-" && !takesNegative)) return typed;
+  const cents = decimals.padEnd(2, "0");
+  const value = Number(`${minus}${dollars.replaceAll(",", "")}${cents.slice(0, 2)}.${cents.slice(2)}0`);
+  return Math.abs(value) > Number.MAX_SAFE_INTEGER ? typed : value;
+}
+
+/**
+ * An amount in US dollars, held in cents. The "$" stands in the box and is not typed, though a
+ * typed or pasted one is taken, as are thousands separators and spaces around the amount. The
+ * text stays as typed until the person leaves the box; an amount the API takes is then tidied to
+ * "1,250.00", and one it refuses is left alone beside its message.
+ */
+export function FormMoney({ isTaken, onChange, takesNegative, testId, value, ...link }: FieldLink & {
+  /** Whether the API's schema takes these cents. */
+  isTaken: (cents: number) => boolean;
+  onChange: (value: number | string) => void;
+  takesNegative: boolean;
+  testId: string;
+  /** Cents, or the text typed where it is not an amount. */
+  value: number | string;
+}) {
+  const inFull = typeof value === "number" ? formatMoneyTyped(value) : value;
+  const [typed, setTyped] = useState(inFull);
+  // A value the form set itself (one proposed by another field) is shown in place of what was typed.
+  const shown = centsIn(typed, takesNegative) === value ? typed : inFull;
+  const unitId = `${testId}-unit`;
+  return (
+    <div className="relative">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-base text-muted-foreground sm:text-sm">{displayString('page.shared.formMoneyMark')}</span>
+      <InputFrame
+        autoComplete="off"
+        className="pl-8"
+        data-testid={testId}
+        // The decimal keyboard has no minus key.
+        inputMode={takesNegative ? "text" : "decimal"}
+        onBlur={() => {
+          if (typeof value === "number" && isTaken(value)) setTyped(inFull);
+        }}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(centsIn(event.target.value, takesNegative));
+        }}
+        type="text"
+        value={shown}
+        {...link}
+        aria-describedby={[unitId, link["aria-describedby"]].filter(Boolean).join(" ")}
+      />
+      <span className="sr-only" id={unitId}>{displayString('page.shared.formMoneyUnit')}</span>
+    </div>
+  );
+}
+
 /** A value the API says cannot change: shown as fixed text behind a lock. Why is the line under it. */
 export function LockedValue({ testId, value, ...link }: FieldLink & { testId: string; value: string }) {
   return (
@@ -216,5 +310,45 @@ export function LockedValue({ testId, value, ...link }: FieldLink & { testId: st
       <span className="sr-only">{displayString('page.shared.formLocked')}</span>
       <Text>{value}</Text>
     </div>
+  );
+}
+
+/** What a box holds when only part of a date and time is filled in: text that is no instant, for the schema to refuse. */
+const PART_OF_A_DATE_TIME = "part of a date and time";
+
+/**
+ * A date and a time of day, held as the instant the API takes and typed as the wall clock in
+ * `timeZone`, which is named beside the box. What is typed stays as typed. A time the zone's clocks
+ * skip moves forward by the gap, and one they repeat is its first (`dateTimeLocalValueToIso`).
+ */
+export function FormDateTime({ onChange, testId, timeZone, value, ...link }: FieldLink & {
+  onChange: (value: string) => void;
+  testId: string;
+  timeZone: string;
+  /** The ISO instant, empty for none, or the text that stands for part of a date and time. */
+  value: string;
+}) {
+  const inFull = toDateTimeLocalValue(value, timeZone);
+  const [typed, setTyped] = useState(inFull);
+  const instantOf = (text: string) => dateTimeLocalValueToIso(text, timeZone) ?? "";
+  // A browser's date box gives no text while part of it is filled in, only that it is not valid.
+  const read = (box: HTMLInputElement) => {
+    const next = box.value === "" && box.validity.badInput ? PART_OF_A_DATE_TIME : instantOf(box.value);
+    setTyped(box.value);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <DateTimeField
+      data-testid={testId}
+      onBlur={(event) => {
+        // Filling in part of an empty box changes no value, so only leaving it tells.
+        if (event.target.value === "") read(event.target);
+      }}
+      onChange={(event) => read(event.target)}
+      timeZone={timeZone}
+      // A value the form set itself (one proposed by another field) is shown in place of what was typed.
+      value={instantOf(typed) === value ? typed : inFull}
+      {...link}
+    />
   );
 }

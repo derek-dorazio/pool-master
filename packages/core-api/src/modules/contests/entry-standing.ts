@@ -32,6 +32,7 @@ import {
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
   hasMissedCoveredSlot,
+  hasSeveralResults,
   hasSubmittedSlot,
   contestPodiumPlace,
   countedForContest,
@@ -44,7 +45,6 @@ import {
   type ContestWithDraw,
   type SportEvent,
   boardCheckTimesOf,
-  PickWindow,
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
@@ -106,7 +106,7 @@ import {
   submittedLeaderboardEntries,
   type ContestLeaderboardReadDeps,
 } from './contest-leaderboard-reads';
-import { lineupValueShown, shownPickValue, shownPriceRosterSize } from './entry-lineup';
+import { shownPickValue, shownPriceRosterSize } from './entry-lineup';
 import { areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import type { LeaderboardRow } from './leaderboard-narrowing';
@@ -187,7 +187,7 @@ export class ContestEntryStandingService {
     const eliminatedInSlotId = row.standing.kind === LeaderboardKind.SURVIVOR ? row.standing.eliminatedInSlotId : null;
     const slotMissed = hasMissedCoveredSlot(contest, entry, slot, eliminatedInSlotId, now);
     this.deps.logger.info({ contestId, entryId, contestSeasonSlotId, kind, completed: opened.completed }, 'contest entry standing completed');
-    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, { ...shown, slotMissed }, times);
+    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, { ...shown, slotResult: hasSeveralResults(contest) ? shown.slotResult : null, slotMissed }, times);
   }
 
   private async open(kind: LeaderboardKind, opened: OpenedRow, viewerUserId: string): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail; settled: boolean }> {
@@ -334,7 +334,7 @@ export class ContestEntryStandingService {
     participantOf: (rowId: string) => PickedParticipant,
     opponentOf: OpponentOf,
   ): Promise<LineupTotals & { picks: ReturnType<typeof toEntryStandingPick>[] }> {
-    const lineupValue = lineupValueShown(contest.contestType);
+    const lineupValue = contest.typeDefinition.lineupValueShown;
     const values = lineupValue === null || picks.length === 0
       ? null
       : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId), await shownPriceRosterSize(this.deps.configurations, contest));
@@ -476,7 +476,7 @@ export class ContestEntryStandingService {
     const visible = picks.flatMap((pick) => {
       const match = matchById.get(pick.sportEventRoundMatchId);
       if (match === undefined) return [];
-      const seen = slot.gamesSettled ? pick.settled !== null || slot.status === SeasonSlotStatus.CANCELLED : own || areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, event, match, now);
+      const seen = slot.gamesSettled ? pick.settled !== null || slot.status === SeasonSlotStatus.CANCELLED : own || areMatchPicksRevealed(contest.typeDefinition.pickWindow, contest, event, match, now);
       return seen ? [{ pick, match }] : [];
     });
     const rows = visible.length === 0 ? [] : await this.deps.fieldRows.findByIds(weekGameFieldRowIds(visible.map(({ match }) => match)));

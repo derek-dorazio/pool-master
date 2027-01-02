@@ -2,8 +2,9 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useRef } from "react";
 import { useBlocker, useNavigate, type Blocker } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
-import { useFormEngine, type FormOf, type FormSchema, type FormStart } from "./form";
-import { RefusableFields } from "./form-refusal";
+import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
+import { useFormEngine, type FormPageOf, type FormSchema, type FormStart } from "./form";
+import { RefusableFields, RefusalReason } from "./form-refusal";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
 import { Page, type PageFacts } from "./page";
@@ -41,7 +42,7 @@ type FormPageFrame = {
     }
 );
 
-export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest> & OnceSaved<Schema, TAnswer>;
+export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormPageOf<Schema, TAnswer, TRequest> & OnceSaved<Schema, TAnswer>;
 
 /**
  * What the page does once saved: it goes where `then` says, or stays and shows what was saved. A
@@ -70,6 +71,10 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  * tab. Once saved, the page goes where the screen's `then` says, or stays and starts again from
  * `savedValues`, the values as the API answered them.
  *
+ * A long form stands in titled parts: `field.section({ title, help, step }, [fields])` among the
+ * `fields`, numbered where the form is filled in order. `check` adds the one button that shows
+ * what has been filled in before it is kept ("Preview picks").
+ *
  * `inSection` makes it one section of a page that has its own header (sign in, a join page, the
  * entry box on a pick screen): the title is the section's heading and Cancel is drawn only when
  * `cancelTo` is given. Everything else is the same form.
@@ -91,7 +96,7 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   in the submit's one request. Once the thing is submitted the page passes the write that saves
  *   the fields and no `submits`, so the button is Save and waits for a change: the page chooses by
  *   the API's status, and the form knows nothing of entries. A form that cannot be submitted yet
- *   passes the API's reason as `refusal`: its button is off with the reason shown,
+ *   passes the API's reason as `refusal`: its button is off with the reason shown at the top and again beside the button, in the row and in the phone's bar,
  *   and its fields stay live, since "pick every game first" is a pick screen's ordinary state and
  *   the name is typed meanwhile. On any other form `refusal` is for
  *   a form that cannot be saved at all (an inactive league): the frame says it above
@@ -199,20 +204,26 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   );
   const actions = (
     <div ref={footer}>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className={cn("flex flex-wrap items-center justify-end gap-3", TOP_EDGE_WHEN_REFUSED)}>
+        <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-refused`} />
+        {engine.checkButton}
         {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
         <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
       </div>
       {offBecause === undefined ? null : <span className="sr-only" id={reasonId}>{offBecause}</span>}
       <StickyActionBar testId={`${formOf.testId}-sticky`} watch={footer}>
-        <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
+        <div className="space-y-2">
+          <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-sticky-refused`} />
+          <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
+        </div>
       </StickyActionBar>
     </div>
   );
   const formElement = (
     <form
-      // Room under the form for the phone's bar. In a section that room is the page's own, outside the card.
-      className={inSection ? "space-y-6" : "space-y-6 pb-20 md:pb-0"}
+      // Room under the form for the phone's bar, and for the lines the bar gains when it says why the form is refused.
+      // In a section the bar's own room is the page's, outside the card; the lines' is the form's all the same.
+      className={cn("space-y-6 md:pb-0", inSection ? refusal !== null && "pb-16" : refusal === null ? "pb-20" : "pb-36")}
       data-testid={`${formOf.testId}-form`}
       noValidate
       onSubmit={(event) => {
@@ -233,7 +244,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
           {actions}
         </>
       )}
-      {engine.discardQuestion}
+      {engine.questions}
     </form>
   );
   if (inSection) return formElement;

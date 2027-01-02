@@ -16,6 +16,7 @@ import { syncSlotsFor } from '../../support/sync-slots';
 import { sportPlay } from '../../support/sport-play';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { seededBalldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { allRead } from '../../support/feed-rows';
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -28,8 +29,8 @@ afterAll(async () => {
 const SPAN = { startsAt: new Date('2026-10-01T00:00:00Z'), endsAt: new Date('2026-10-08T00:00:00Z') };
 const seeds = [{ externalId: 't-1', seed: 1, groupValue: 'East' }];
 const games = [{ providerGameId: 'g-1', startsAt: new Date('2026-10-02T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['t-1', 't-2'] }];
-const roster = [{ externalId: 'p-1', name: 'A Player', teamExternalId: 't-1', teamName: 'A Team', positionCode: 'G' }];
-const boxScores = [{ providerGameId: 'g-1', playerExternalId: 'p-1', playerName: 'A Player' }];
+const roster = allRead([{ externalId: 'p-1', name: 'A Player', teamExternalId: 't-1', teamName: 'A Team', positionCode: 'G' }]);
+const boxScores = allRead([{ providerGameId: 'g-1', playerExternalId: 'p-1', playerName: 'A Player' }]);
 const provider = fakeSportDataProvider({
   providerCode: SYNCED_PROVIDER_CODE,
   getPlayoffSeeds: jest.fn().mockResolvedValue(seeds),

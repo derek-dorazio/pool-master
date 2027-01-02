@@ -12,6 +12,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { unexercised } from '../../support/unexercised';
 import { buildLeague, buildSquad } from '../../factories';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2026-02-10T12:00:00.000Z');
 const LATER = new Date('2026-03-01T12:00:00.000Z');
@@ -101,6 +102,7 @@ const MASTERS: YearCloseContest = {
   id: 'masters-tiered',
   name: 'Masters Tiered',
   contestType: ContestType.TIERED,
+  typeDefinition: typeDefinitionOf(ContestType.TIERED),
   template: { id: 'tiered', name: 'Tiered Picks', coverageMode: TemplateCoverageMode.ONE_SLOT },
   slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
   event: { name: 'Masters Tournament 2025', weekName: null },

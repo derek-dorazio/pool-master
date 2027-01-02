@@ -3,6 +3,7 @@ import type { Clock } from '../../core/clock';
 import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type {
   ContestTypeDefinitionReader,
+  ScoringFamilyDefinitionReader,
   ContestSetupRepository,
   ContestConfigurationRepository,
   ContestRepository,
@@ -24,11 +25,11 @@ import {
   startDateOf,
   startSlotsOf,
   type ContestOffering,
-  type LeagueContestOffering,
   type OfferingEvent,
   type OfferingRunning,
 } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
+import { setUpContestTypesOf, type SetUpContestType } from './set-up-offerings';
 import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
 import { batchedCoverageReads, tierSizesReadOnce, type CoverageCheckReads } from './coverage-check-reads';
 import { contestEventListOf, type ContestEventList, type ListedEvent } from './event-list';
@@ -112,9 +113,8 @@ import {
   type CheckTimes,
   CoverageChangeRefusal,
   ContestCutoffKind,
-} from '@poolmaster/shared/domain';
-import {
   CodedError,
+  ContestEntryMethod,
   isContestInSetUp,
   contestRulesLimits,
   rankedTopNUnavailable,
@@ -126,6 +126,7 @@ import {
   ContestEventGroup,
   ContestOpeningReason,
   isRosterContestType,
+  LineupValue,
   resolveCoveredSeasonSlots,
   seasonSlotsRoundCoverage,
   keepingUnsentSettings,
@@ -143,6 +144,8 @@ import {
   isPickEmScoring,
   GamePickBasis,
   isOverSportLeagueCap,
+  leagueOfferRefusal,
+  type LeagueOfferRefusal,
   PlanCap,
   storedContestRules,
   contestRulesProblem,
@@ -154,8 +157,6 @@ import {
   picksFromSeasonPool,
   soleItem,
   startingSlotOf,
-  picksByPrice,
-  picksByTier,
   pickPreviewRefusal,
   previewsFromTeamSet,
   contestTierCounts,
@@ -370,6 +371,8 @@ export interface ContestManagementServiceDeps {
   contestSetups: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues' | 'findSetupById'>;
   /** Every contest type's definition, for the limits the rules of each are held to (#4419). */
   contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
+  /** What each scoring family is, for the tiebreaker its events supply (`tiebreakerKindIsRead`). */
+  scoringFamilyDefinitions: Pick<ScoringFamilyDefinitionReader, 'definitionOf'>;
   configurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
@@ -529,6 +532,7 @@ export class ContestManagementService {
   private readonly leagues: ContestManagementServiceDeps['leagues'];
   private readonly contestConfigTemplateRepo: Pick<ContestSetupRepository, 'findSetupById'>;
   private readonly contestTypeDefinitions: ContestManagementServiceDeps['contestTypeDefinitions'];
+  private readonly scoringFamilyDefinitions: ContestManagementServiceDeps['scoringFamilyDefinitions'];
   private readonly contestConfigurationRepo: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
@@ -556,6 +560,7 @@ export class ContestManagementService {
     this.leagues = deps.leagues;
     this.contestConfigTemplateRepo = deps.contestSetups;
     this.contestTypeDefinitions = deps.contestTypeDefinitions;
+    this.scoringFamilyDefinitions = deps.scoringFamilyDefinitions;
     this.contestConfigurationRepo = deps.configurations;
     this.sportEventTierService = deps.tiers;
     this.sportEventReader = deps.sportEventReader;
@@ -611,14 +616,17 @@ export class ContestManagementService {
   }
 
   /**
-   * What a league's commissioner can make a contest of on one event (#2020, #3960), for Create
-   * contest's Set up page: the offerings of the event's sport league that start on it, with how many
-   * a contest of each covers, as Create contest would take them (`ContestOfferingsReader`, the
-   * event checks asked of this event alone), and its next slot to start. Each offering names what
-   * the league already runs on its slots (`offeringRunning`, #3460, #3468). 404 for an event that
-   * does not exist.
+   * What a league's commissioner can set a contest up as on one event (#2020, #3960, #4569), for
+   * Create contest's Set up page: the contest types the event's sport league offers on it, in the
+   * contest type definitions' order, each refused with what it waits for or with its presets and
+   * their starts (`setUpContestTypesOf`), as Create contest would take them
+   * (`ContestOfferingsReader.ofEvent`, the event checks asked of this event alone), and the
+   * league's contests already running it (`offeringRunning`, #3460, #3468); and the event with its next
+   * slot to start. 404 for an event that does not exist.
+   * Don't use for: which events to choose from (`listContestEvents`), or one preset on one slot,
+   * for an event page's Start (`offeringAtSlot`).
    */
-  async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent; times: CheckTimes }> {
+  async createContestSetUpOn(leagueId: string, sportEventId: string): Promise<{ contestTypes: SetUpContestType[]; event: OfferingsEvent; times: CheckTimes }> {
     const event = await this.offeredEvent(leagueId, sportEventId);
     const now = this.now();
     const [{ offerings, events, templates }, contests] = await Promise.all([
@@ -626,10 +634,14 @@ export class ContestManagementService {
       this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
     const nextSlot = events.find((each) => each.sportEventId === sportEventId);
-    const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
-    this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
+    const contestTypes = setUpContestTypesOf(
+      offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) })),
+      templates,
+      this.contestTypeDefinitions.allDefinitions(),
+    );
+    this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, contestTypeCount: contestTypes.length, refusedCount: contestTypes.filter((type) => type.setUpRefusal !== null).length, runningCount: contestTypes.filter((type) => type.existingContestId !== null).length }, 'contest management set up read');
     return {
-      offerings: leagueOfferings,
+      contestTypes,
       event: {
         sportEventId,
         name: event.name,
@@ -647,8 +659,8 @@ export class ContestManagementService {
   /**
    * Who a contest of an offering covers, by name (#3453): the names behind the offering's
    * `participantCount`, read once a commissioner opens them. The offering is named by its event and
-   * the Season slots it covers, as `listOfferingsOn` gave them. 404 for an event that does not exist.
-   * Don't use for: how many (`listOfferingsOn` counts them by the same rule).
+   * the Season slots it covers, as `createContestSetUpOn` gave them. 404 for an event that does not exist.
+   * Don't use for: how many (`createContestSetUpOn` counts them by the same rule).
    */
   async listOfferingParticipants(leagueId: string, input: { sportEventId: string; seasonSlotIds: readonly string[] }): Promise<OfferingParticipant[]> {
     const participants = await this.offeringParticipants.namesOf(await this.offeredEvent(leagueId, input.sportEventId), input.seasonSlotIds);
@@ -672,27 +684,29 @@ export class ContestManagementService {
    * #3460, #3468: its contest type on exactly its slots, by preset, the rule Create contest checks by). A contest on
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * The offerings' event checks and games are read for this template's offerings on the slot alone
-   * (#3960). The template, the offerings' reads, and the league's current contests.
+   * (#3960). `setUpRefusal` is why this league cannot set it up, by the two reasons createContest
+   * refuses by (`leagueOfferRefusal`). The template, the offerings' reads, and the league's current contests.
    */
-  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; overPlanCap: boolean } & OfferingRunning> {
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; setUpRefusal: LeagueOfferRefusal | null } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
-      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
+      return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
     const now = this.now();
     const { offerings, events } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
-      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
+      return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
-    const [running, overPlanCap] = await Promise.all([
+    const [running, isOverPlanCap] = await Promise.all([
       this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
       this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
     ]);
-    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, overPlanCap }, 'contest management offering at slot read');
-    return { offering, overPlanCap, ...running };
+    const setUpRefusal = leagueOfferRefusal({ existingContestId: running.existingContestId, isOverPlanCap });
+    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, setUpRefusal }, 'contest management offering at slot read');
+    return { offering, setUpRefusal, ...running };
   }
 
   /**
@@ -726,7 +740,7 @@ export class ContestManagementService {
    * rule reads them, the Season's coverable slots, and each check's read once for every start, the
    * events' matches read once as their shape for the bracket and knockout checks and the games
    * counted by the database (`batchedCoverageReads`). Don't use for
-   * Create contest (`listContestOfferings`) or an event page's Start (`offeringAtSlot`), which
+   * Create contest (`getCreateContestSetUp`) or an event page's Start (`offeringAtSlot`), which
    * choose among every preset rather than move one contest.
    */
   async listContestStarts(leagueId: string, contestId: string): Promise<ContestStart[]> {
@@ -796,7 +810,8 @@ export class ContestManagementService {
     const sportEvents = await this.findSportEventsToBuildOn(input.sportEventIds, typeDefinition);
     // A squares contest's window is its Game's kickoff, known before coverage: a Game kicked off is refused as started (#711).
     if (input.sportEventRoundMatchGameId !== undefined) {
-      await this.assertBeforeCutoff(sportEvents, typeDefinition, contestCutoff(resolvedConfiguration.configuration, {
+      await this.assertBeforeCutoff(sportEvents, typeDefinition, contestCutoff({
+        typeDefinition,
         squaresGame: { sportEventRoundMatchGameId: input.sportEventRoundMatchGameId },
         coveredSlots: [],
       }));
@@ -825,17 +840,6 @@ export class ContestManagementService {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
       throw new CodedError(CONTEST_CLUTCH_CARD_NOT_OFFERED, 'This sport league does not offer the Clutch Card: its roster provider lists no players, its box scores provider sends no player stats, or it names no scoring, rating or player tier profile.');
     }
-    // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
-    // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
-    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, template.typeDefinition, sportEvent.scoringFamily)) {
-      this.logger.error({
-        templateId: template.id,
-        contestType: input.contestType,
-        scoringFamily: sportEvent.scoringFamily,
-        tiebreakerKind: template.tiebreaker.kind,
-      }, 'contest management create contest refused a template whose tiebreaker its ranking cannot read');
-      throw new Error(`Template ${template.id}'s ${template.tiebreaker.kind} tiebreaker is not read by a ${input.contestType} contest's ranking.`);
-    }
     // A contest type plays one contest format (#716, #2051): pick'em is a prediction contest. The
     // template is of the requested type (`resolveCreateConfiguration`), so its definition is the type's.
     const { contestFormat } = template.typeDefinition;
@@ -847,6 +851,18 @@ export class ContestManagementService {
         contestFormat,
       }, 'contest management create contest rejected for invalid sport contest format');
       throw new CodedError('CONTEST_FORMAT_NOT_ALLOWED', `Selected sporting event does not support a ${contestFormat} contest picked by ${input.contestType}.`);
+    }
+    // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
+    // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
+    // After the format check: an event the type cannot be played on is the request's fault, not the template's.
+    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, template.typeDefinition, this.scoringFamilyDefinitions.definitionOf(sportEvent.scoringFamily))) {
+      this.logger.error({
+        templateId: template.id,
+        contestType: input.contestType,
+        scoringFamily: sportEvent.scoringFamily,
+        tiebreakerKind: template.tiebreaker.kind,
+      }, 'contest management create contest refused a template whose tiebreaker its ranking cannot read');
+      throw new Error(`Template ${template.id}'s ${template.tiebreaker.kind} tiebreaker is not read by a ${input.contestType} contest's ranking.`);
     }
     const { contestType } = input;
     assertRulesMatchContestType(resolvedConfiguration.configuration, contestType);
@@ -864,6 +880,7 @@ export class ContestManagementService {
     const coverable = await this.coverableSlots(template, sportLeagueSeasonId);
     const seasonSlotIds = this.coveredSlotsOrRefuse(template, coverable, sportEvents.map((event) => event.id), squaresGameSlotId ?? input.startingSlotId);
     const { rules, scoring } = await this.resolveContestRules(
+      typeDefinition,
       sportEvents,
       resolvedConfiguration.configuration,
       () => Promise.resolve(template),
@@ -871,11 +888,12 @@ export class ContestManagementService {
       // The slots it covers, not every slot its template lists: it picks from their set (#4416).
       seasonSlotsRoundCoverage(coverable, seasonSlotIds),
     );
-    await this.assertSeasonPoolValued(template, contestType, sportEvent.id);
+    await this.assertSeasonPoolValued(template, sportEvent.id);
     // Its window is its covered slots' (#2639): past it, nothing is made. A squares contest's, its
     // Game's kickoff, was asked before its Game was checked.
     if (input.sportEventRoundMatchGameId === undefined) {
-      await this.assertBeforeCutoff(sportEvents, typeDefinition, contestCutoff(resolvedConfiguration.configuration, {
+      await this.assertBeforeCutoff(sportEvents, typeDefinition, contestCutoff({
+        typeDefinition,
         squaresGame: undefined,
         coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
       }));
@@ -940,7 +958,7 @@ export class ContestManagementService {
    */
   private async resolveContestSportEvents(contest: ContestWithCoverage, choicesByEvent: TieredChoicesByEvent): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
-    const tiersByEvent = picksByTier(contest.contestType)
+    const tiersByEvent = contest.typeDefinition.picksBy === LineupValue.TIER
       ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))
       : new Map<string, SportEventTierGroup[]>();
     return contest.sportEventIds.map((sportEventId) => ({
@@ -968,7 +986,7 @@ export class ContestManagementService {
    */
   private async answerTiersOf(contest: ContestWithCoverage): Promise<AnswerTiers> {
     const asks = tierSizeAsksOf(contest);
-    const previewed = canOpenContest(contest) && picksByTier(contest.contestType) ? previewSetAsksOf(contest.typeDefinition, itemAt(contest.sportEventIds, 0, 'contest events')) : [];
+    const previewed = canOpenContest(contest) && contest.typeDefinition.picksBy === LineupValue.TIER ? previewSetAsksOf(contest.typeDefinition, itemAt(contest.sportEventIds, 0, 'contest events')) : [];
     const sizes = await this.coverageReads.tiers.tierSizes([...asks, ...previewed]);
     return { choicesByEvent: choicesOfSizes(asks, sizes), previewTierSizes: sizes.at(asks.length) ?? [] };
   }
@@ -979,7 +997,7 @@ export class ContestManagementService {
    */
   private async contestSalaryCap(contest: ContestWithCoverage): Promise<number | null> {
     const first = startingSlotOf(contest)?.sportEventId ?? null;
-    if (contest.contestType !== ContestType.BUDGET_PICK || first === null) return null;
+    if (contest.typeDefinition.picksBy !== LineupValue.PRICE || first === null) return null;
     const caps = await this.sportEventTierService.salaryCaps([first], contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds));
     return caps.get(first) ?? null;
   }
@@ -1068,7 +1086,7 @@ export class ContestManagementService {
     assertRulesMatchContestType(input, contest.contestType);
     this.assertNoRulesProblem(input, input.maxEntriesPerSquad, contest.typeDefinition);
     // A rules change that does not send scoring keeps the contest's (its place points, say).
-    const { rules, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
+    const { rules, scoring } = await this.resolveContestRules(contest.typeDefinition, await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       base: configuration.scoring,
     }, contestRoundCoverage(contest), startingSlotOf(contest)?.sportEventId ?? null);
@@ -1135,7 +1153,7 @@ export class ContestManagementService {
     // Its tiers' sizes, read once for the refusal, the rules check and the answer.
     const reads = tierSizesReadOnce(this.coverageReads);
     const choicesByEvent = await this.tieredChoicesOf(contest, reads);
-    const refusal = await this.openingRefusal(contest, sportEvents, configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent);
+    const refusal = await this.openingRefusal(contest, sportEvents, configuration.rules, contestCutoff(contest), choicesByEvent);
     if (refusal !== null) {
       this.logger.warn({ contestId, refusal }, 'contest management open contest refused');
       throw new CodedError(OPEN_REFUSALS[refusal].code, OPEN_REFUSALS[refusal].message);
@@ -1143,7 +1161,7 @@ export class ContestManagementService {
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
     const startingEventId = startingSlotOf(contest)?.sportEventId ?? null;
-    const { tierSizes } = await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
+    const { tierSizes } = await this.resolveContestRules(contest.typeDefinition, sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
       base: configuration.scoring,
     }, contestRoundCoverage(contest), startingEventId, reads);
 
@@ -1289,15 +1307,16 @@ export class ContestManagementService {
       throw new CodedError(CONTEST_EVENTS_SEASON_MISMATCH, `This contest is in the ${contest.championshipYear} season, so its events must be too.`);
     }
     const seasonSlotIds = this.coveredSlotsOrRefuse(template, coverable, requestedIds, startingSlotId);
-    await this.assertSeasonPoolValued(template, contest.contestType, sportEvent.id, reads);
+    await this.assertSeasonPoolValued(template, sportEvent.id, reads);
     // The new coverage's window must still be ahead on every event (#2639), as at create.
-    await this.assertBeforeCutoff(sportEvents, contest.typeDefinition, contestCutoff(configuration.rules, {
+    await this.assertBeforeCutoff(sportEvents, contest.typeDefinition, contestCutoff({
+      typeDefinition: contest.typeDefinition,
       squaresGame: undefined,
       coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
     }), reads);
     // The rules are checked against the new events as at create: a budget contest's roster must
     // fit under the new event's cap, which it reads from that event's slot and never stores (#2050).
-    await this.resolveContestRules(sportEvents, configuration.rules, () => Promise.resolve(template), {
+    await this.resolveContestRules(contest.typeDefinition, sportEvents, configuration.rules, () => Promise.resolve(template), {
       base: configuration.scoring,
     }, seasonSlotsRoundCoverage(coverable, seasonSlotIds), null, reads);
     return { seasonSlotIds };
@@ -1425,7 +1444,7 @@ export class ContestManagementService {
     if (!canOpenContest(contest)) return { openBlockedBy: null, previewRefusal: null };
     const sportEvents = await this.findContestSportEvents(contest);
     return {
-      openBlockedBy: await this.openingRefusal(contest, sportEvents, configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent),
+      openBlockedBy: await this.openingRefusal(contest, sportEvents, configuration.rules, contestCutoff(contest), choicesByEvent),
       previewRefusal: await this.previewRefusalOn(contest.typeDefinition, itemAt(sportEvents, 0, 'contest events'), previewTierSizes),
     };
   }
@@ -1437,7 +1456,7 @@ export class ContestManagementService {
    * only for a contest type whose picks are by price.
    */
   private async previewRefusalOn(typeDefinition: ContestTypeDefinition, event: ContestCreateSportEventState, tierSizes: readonly number[]): Promise<PickPreviewRefusal | null> {
-    const caps = await this.sportEventTierService.salaryCapOfEach(picksByPrice(typeDefinition.code) ? previewSetAsksOf(typeDefinition, event.id) : []);
+    const caps = await this.sportEventTierService.salaryCapOfEach(typeDefinition.picksBy === LineupValue.PRICE ? previewSetAsksOf(typeDefinition, event.id) : []);
     return pickPreviewRefusal(typeDefinition, { ...event, ownTeamSet: { tierSizes, isPriced: caps.some((cap) => cap !== null) } });
   }
 
@@ -1476,9 +1495,9 @@ export class ContestManagementService {
    * (`squaresGameSlot`), the rule Create contest lists them by. Answers the Season slot the
    * Game is played in, which the contest's coverage starts at, so the Game is in a covered slot.
    */
-  private async assertSquaresGame(input: CreateContestRequest, typeDefinition: Pick<ContestTypeDefinition, 'needsGameChosen'>, sportEvents: readonly ContestCreateSportEventState[]): Promise<string | undefined> {
+  private async assertSquaresGame(input: CreateContestRequest, typeDefinition: Pick<ContestTypeDefinition, 'playedOnOneGame'>, sportEvents: readonly ContestCreateSportEventState[]): Promise<string | undefined> {
     const gameId = input.sportEventRoundMatchGameId;
-    if (!typeDefinition.needsGameChosen) {
+    if (!typeDefinition.playedOnOneGame) {
       if (gameId !== undefined) {
         this.logger.warn({ contestType: input.contestType, sportEventRoundMatchGameId: gameId }, 'contest management create refused a game for a contest that is not squares');
         throw new CodedError(CONTEST_SQUARES_GAME_INVALID, 'Only a squares contest is played on one game.');
@@ -1629,6 +1648,7 @@ export class ContestManagementService {
   }
 
   private async resolveContestRules(
+    typeDefinition: ContestTypeDefinition,
     sportEvents: readonly ContestCreateSportEventState[],
     rules: ContestRulesInput,
     /**
@@ -1730,7 +1750,7 @@ export class ContestManagementService {
     // own words, since its entry picks every game. Every event is asked about at once (#3745).
     // Where the contest also scores a win before the knockout rounds (#2971), a week of games or
     // a group matchday has wins to score, so it is asked nothing.
-    if (scoresKnockoutRounds(rules.contestType, scoring)) {
+    if (scoresKnockoutRounds(typeDefinition, scoring)) {
       this.assertEventsAreKnockouts(sportEvents, await reads.events.findKnockoutProblems(sportEvents.map((each) => each.id)));
     }
     switch (rules.contestType) {
@@ -1955,12 +1975,12 @@ export class ContestManagementService {
    * answer the offerings read too (`seasonPoolValues`), so a setup is never offered where this
    * refuses it. Any other contest reads nothing here.
    */
-  private async assertSeasonPoolValued(template: ContestConfigTemplate, contestType: ContestType, sportEventId: string, reads: CoverageCheckReads = this.coverageReads): Promise<void> {
-    if (!picksFromSeasonPool(template.coverageMode, contestType)) return;
-    const pool = await reads.tiers.seasonPoolValues([{ sportEventId, coveredSlotDefinitionIds: template.slots.map((slot) => slot.id), contestType }]).then(soleItem);
+  private async assertSeasonPoolValued(template: ContestConfigTemplate, sportEventId: string, reads: CoverageCheckReads = this.coverageReads): Promise<void> {
+    if (!picksFromSeasonPool(template.coverageMode, template.typeDefinition)) return;
+    const pool = await reads.tiers.seasonPoolValues([{ sportEventId, coveredSlotDefinitionIds: template.slots.map((slot) => slot.id), typeDefinition: template.typeDefinition }]).then(soleItem);
     if (pool?.valued) return;
     this.logger.warn(
-      { sportEventId, templateId: template.id, contestType, unvaluedParticipantIds: pool?.unvaluedParticipantIds ?? [], outsideSeasonParticipantIds: pool?.outsideSeasonParticipantIds ?? [] },
+      { sportEventId, templateId: template.id, contestType: template.contestType, unvaluedParticipantIds: pool?.unvaluedParticipantIds ?? [], outsideSeasonParticipantIds: pool?.outsideSeasonParticipantIds ?? [] },
       'contest management create contest refused: the first covered slot\'s set does not value exactly the Season\'s teams',
     );
     throw new CodedError(CONTEST_SEASON_TEAMS_NOT_VALUED, 'A full-tournament contest picks from every team of the Season, and the first round\'s tiers or prices are not set for exactly the Season\'s teams yet.');
@@ -2048,12 +2068,12 @@ function canChangeRules(contest: { status: ContestStatus }): boolean {
 }
 
 /**
- * Whether a contest past Set up may still change its box limit, and only that: an Open squares
- * contest whose digits are not drawn (#711, design Q3.3). The one rule the configuration update
+ * Whether a contest past Set up may still change its box limit, and only that: an Open contest
+ * entered by claiming boxes whose digits are not drawn (#711, design Q3.3). The one rule the configuration update
  * applies and the managed-contest read reports as `canChangeBoxLimit` (#2695).
  */
-function canChangeBoxLimitOnly(contest: { status: ContestStatus; contestType: ContestType; drawnAt?: Date }): boolean {
-  return contest.contestType === ContestType.SQUARES
+function canChangeBoxLimitOnly(contest: { status: ContestStatus; typeDefinition: Pick<ContestTypeDefinition, 'entryMethod'>; drawnAt?: Date }): boolean {
+  return contest.typeDefinition.entryMethod === ContestEntryMethod.BOXES
     && contest.status === ContestStatus.OPEN
     && contest.drawnAt === undefined;
 }
@@ -2062,9 +2082,9 @@ function canChangeBoxLimitOnly(contest: { status: ContestStatus; contestType: Co
  * Why Change event would be refused now, or null when it would succeed: the one rule
  * `setContestCoverage` applies and the managed-contest read reports as `canChangeCoverage` (#2634).
  */
-function coverageChangeRefusal(contest: { status: ContestStatus; contestType: ContestType }): CoverageChangeRefusal | null {
+function coverageChangeRefusal(contest: { status: ContestStatus; typeDefinition: Pick<ContestTypeDefinition, 'playedOnOneGame'> }): CoverageChangeRefusal | null {
   if (!isContestInSetUp(contest)) return CoverageChangeRefusal.NOT_SET_UP;
-  if (contest.contestType === ContestType.SQUARES) return CoverageChangeRefusal.SQUARES;
+  if (contest.typeDefinition.playedOnOneGame) return CoverageChangeRefusal.SQUARES;
   return null;
 }
 
@@ -2092,7 +2112,7 @@ interface AnswerTiers {
 /** The sets whose tier sizes a contest's picks per tier are checked against, one for each of its events; none for a contest that does not pick by tier. */
 function tierSizeAsksOf(contest: ContestWithCoverage): ContestSetAsk[] {
   const choice = contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds);
-  return choice === null || !picksByTier(contest.contestType) ? [] : contest.sportEventIds.map((sportEventId) => ({ sportEventId, ...choice }));
+  return choice === null || contest.typeDefinition.picksBy !== LineupValue.TIER ? [] : contest.sportEventIds.map((sportEventId) => ({ sportEventId, ...choice }));
 }
 
 /** The picks per tier each ask's sizes allow, by event; `sizes` holds the asks' answers first, in their order. */
@@ -2168,7 +2188,7 @@ function buildContestManagementDetail(
     id: contest.id,
     leagueId: contest.leagueId,
     sportEvents,
-    picksByTier: picksByTier(contest.contestType),
+    picksByTier: contest.typeDefinition.picksBy === LineupValue.TIER,
     ...contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null),
     rulesLimits,
     fixedEntryLimit: contest.typeDefinition.fixedEntryLimit,

@@ -22,20 +22,25 @@ export function settingsReads(): QueryKey[] {
 }
 
 /**
- * One settings group, for a screen that needs only it (the Plans page, the price dialog's Budget
- * pricing profiles), so it does not load every group (#1241).
+ * One settings group as query options, for a shared piece that runs its own read, so a screen
+ * that needs one group does not load every group (#1241).
  */
-export function useSettingsGroupQuery<K extends SettingsGroup['key']>(key: K) {
-  return useQuery({
+export function settingsGroupRead<K extends SettingsGroup['key']>(key: K) {
+  return {
     ...getSettingsGroupOptions({ path: { key } }),
     // The API answers the group it was asked for; this narrows the union to it.
-    select: (group: GetSettingsGroupResponse) => groupOf(group, key),
+    select: (group: GetSettingsGroupResponse) => settingsGroupOf(group, key),
     retry: false,
-  });
+  };
+}
+
+/** `settingsGroupRead` as a hook, for a component that reads the group itself. */
+export function useSettingsGroupQuery<K extends SettingsGroup['key']>(key: K) {
+  return useQuery(settingsGroupRead(key));
 }
 
 /** The group read as the one asked for, or an unexpected answer when the API sent another. */
-function groupOf<K extends SettingsGroup['key']>(group: SettingsGroup, key: K): Extract<SettingsGroup, { key: K }> {
+export function settingsGroupOf<K extends SettingsGroup['key']>(group: SettingsGroup, key: K): Extract<SettingsGroup, { key: K }> {
   if (!isGroup(group, key)) throw new ApiUnexpectedAnswerError(READ_OK);
   return group;
 }

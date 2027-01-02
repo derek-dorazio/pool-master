@@ -1,3 +1,4 @@
+import { enumLabel } from "@poolmaster/contract/display-strings";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resizeAll } from "@/test/resize-observer";
@@ -49,6 +50,15 @@ describe("SimpleTable", () => {
     expect(screen.getByTestId("row-other")).not.toHaveAttribute("data-highlighted");
   });
 
+  it("says a scoreboard head is a navy surface, so its gold names stay the gold that reads on navy, and a plain head is not one", () => {
+    const { unmount } = renderTable({ tone: "scoreboard" });
+    expect(screen.getByTestId("head")).toHaveAttribute("data-surface", "inverse");
+    unmount();
+
+    renderTable({});
+    expect(screen.getByTestId("head")).not.toHaveAttribute("data-surface");
+  });
+
   it("heads a group with its label spanning the columns, as a row group heading with no toggle", () => {
     render(
       <SimpleTable>
@@ -81,6 +91,19 @@ describe("SimpleTable", () => {
     expect(screen.getByRole("rowheader", { name: "Emails" })).not.toHaveAttribute("colspan");
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a group's own status in words after its label, outside the name of the button that folds it", () => {
+    render(
+      <SimpleTable>
+        <TableBody>
+          <TableGroupRow colSpan={3} label="Regular season" onToggle={vi.fn()} status={{ enum: "SeasonCompetitionStatus", value: "IN_PROGRESS" }} testId="group" toggleTestId="toggle" />
+        </TableBody>
+      </SimpleTable>,
+    );
+
+    expect(screen.getByTestId("toggle")).toHaveAccessibleName("Regular season");
+    expect(screen.getByTestId("group-status")).toHaveTextContent(enumLabel("SeasonCompetitionStatus", "IN_PROGRESS"));
   });
 
   it("keeps the first column in place only when asked, and says it has scrolled only once it has", () => {

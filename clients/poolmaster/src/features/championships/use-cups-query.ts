@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getCupProjectionOptions, getCupProjectionQueryKey, getCupSquadPointsOptions, getCupSquadPointsQueryKey, listCupsOptions, listCupsQueryKey } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 
@@ -13,13 +13,18 @@ export function cupReads(leagueId: string) {
 }
 
 /** A league's sports league cups of one season, each with its standings and contests (#841). */
-export function useSeasonCupsQuery(leagueId: string, championshipYear: number) {
-  return useQuery({
+export function seasonCupsQueryOptions(leagueId: string, championshipYear: number) {
+  return queryOptions({
     ...listCupsOptions({ path: { id: leagueId }, query: { championshipYear } }),
     select: (answer) => answer.cups,
     enabled: Boolean(leagueId),
     retry: false,
   });
+}
+
+/** The read above, for a screen that draws its own states. */
+export function useSeasonCupsQuery(leagueId: string, championshipYear: number) {
+  return useQuery(seasonCupsQueryOptions(leagueId, championshipYear));
 }
 
 /**

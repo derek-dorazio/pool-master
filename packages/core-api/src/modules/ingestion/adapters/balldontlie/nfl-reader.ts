@@ -8,6 +8,7 @@
 
 import type { ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient } from './balldontlie-client';
 import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
@@ -83,7 +84,7 @@ export class NflReader {
    * endpoint lists the vendor's current players and takes no season, so it answers for the
    * league's current Season, the only one the roster sync reads.
    */
-  async roster(): Promise<ProviderRosterPlayer[]> {
+  async roster(): Promise<FeedRows<ProviderRosterPlayer>> {
     // The vendor states an NFL player's position code in `position_abbreviation`.
     return readRoster(this.client, this.paths.activePlayers, {}, nflPlayerListSchema, (player) => ({
       id: player.id,

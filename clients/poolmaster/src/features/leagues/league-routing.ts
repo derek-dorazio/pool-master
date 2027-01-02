@@ -44,11 +44,6 @@ export function buildLeagueTeamAllTimePath(leagueCode: string, teamId: string) {
   return pathTo('teamAllTime', { leagueCode, teamId });
 }
 
-/** The Teams tab of a championship year (#4122), which opens the viewer's own team. */
-export function buildLeagueTeamYearIndexPath(leagueCode: string, year: number) {
-  return pathTo('championshipTeams', { leagueCode, year });
-}
-
 /** A team's championship year (#4122), or with a place the contests it finished there. */
 export function buildLeagueTeamYearPath(leagueCode: string, year: number, teamId: string, place: number | null = null) {
   const path = pathTo('teamYear', { leagueCode, year, teamId });
@@ -78,14 +73,6 @@ export function buildLeaguePointsRacePath(leagueCode: string, year: number, cupI
 /** One squad's points in a cup, contest by contest. */
 export function buildLeagueCupSquadPath(leagueCode: string, year: number, cupId: string, squadId: string) {
   return pathTo('cupSquadPoints', { leagueCode, year, cupId, squadId });
-}
-
-/**
- * Every contest type the league could run (#803), with create links: in Commissioner tools
- * beside Create contest (#1392). Members learn the contest types from How to Play.
- */
-export function buildLeagueContestTypesPath(leagueCode: string) {
-  return pathTo('contestTypes', { leagueCode });
 }
 
 /** The query keys My team's Past contests reads (#1763): its full list, its year, the contest in focus. */
@@ -202,20 +189,6 @@ export function buildLeagueAdminInvitesPath(leagueCode: string) {
   return pathTo('invites', { leagueCode });
 }
 
-/** League settings with General's Edit dialog open; the query keeps it open on reload and Back closes it. */
-export const LEAGUE_SETTINGS_EDIT_PARAM = 'edit';
-
-/**
- * Router state the in-app Edit link carries, so closing the dialog steps Back over the entry the
- * link pushed instead of leaving a second League settings entry in history. A dialog reached by
- * an old link or a reload has no such entry to step over.
- */
-export const LEAGUE_SETTINGS_EDIT_OPENED_IN_APP_STATE = { leagueSettingsEditOpenedInApp: true } as const;
-
-export function isLeagueSettingsEditOpenedInApp(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && 'leagueSettingsEditOpenedInApp' in state;
-}
-
 /**
  * Router state the setup guide's championships step carries (#3454), so Championship settings
  * returns to League Home, where the guide is, on save or cancel. Reached any other way it returns
@@ -225,10 +198,6 @@ export const OPENED_FROM_SETUP_GUIDE_STATE = { openedFromSetupGuide: true } as c
 
 export function isOpenedFromSetupGuide(state: unknown): boolean {
   return typeof state === 'object' && state !== null && 'openedFromSetupGuide' in state;
-}
-
-export function buildLeagueAdminEditPath(leagueCode: string) {
-  return `${pathTo('leagueSettings', { leagueCode })}?${LEAGUE_SETTINGS_EDIT_PARAM}=general`;
 }
 
 /** The league's championship name and points table (#841, #863). */

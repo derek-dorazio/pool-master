@@ -70,6 +70,17 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     expect(screen.getByTestId("data-grid-filter-name")).toHaveAccessibleName("Filter name");
   });
 
+  it("says a scoreboard header is a navy surface, so its gold names stay the gold that reads on navy, and a plain header is not one", () => {
+    const grid = (headerTone?: "scoreboard") => (
+      <DataGrid columns={columns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="No rows." getRowId={(row) => row.id} headerTone={headerTone} rowNoun="page.shared.gridRowUser" />
+    );
+    const { rerender } = render(grid("scoreboard"));
+    expect(screen.getAllByRole("row")[0]).toHaveAttribute("data-surface", "inverse");
+
+    rerender(grid());
+    expect(screen.getAllByRole("row")[0]).not.toHaveAttribute("data-surface");
+  });
+
   it("renders the first cell as a row link with optional link props", () => {
     const handleClick = vi.fn();
 

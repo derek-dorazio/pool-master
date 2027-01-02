@@ -60,6 +60,7 @@ import { providerRowsReading } from '../../support/provider-rows-reading';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
+import { allRead } from '../../support/feed-rows';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
 const leagueIds: string[] = [];
@@ -156,7 +157,7 @@ function remapServiceBuilt(now: () => Date = () => NOW) {
     remap: eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']),
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     // The new provider league's reads, as test data: within one provider nothing reads them.
-    schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
+    schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve(allRead([])) },
     findings: findingsService(),
     identity: identityMappings(),
     providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
@@ -180,7 +181,7 @@ async function runRemapJob(
   const service = new ProviderRemapService({
     remap: eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
-    schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve([]) },
+    schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve(allRead([])) },
     findings: findingsService(),
     identity: identityMappings(),
     providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,

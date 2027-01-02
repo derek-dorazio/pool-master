@@ -5,6 +5,8 @@ import {
   ContestFormat,
   ContestType,
   LeaderboardKind,
+  LineupValue, PickWindow,
+  TiebreakerKind,
   isPredictionContestType,
   isRosterContestType,
   type ContestTypeDefinition,
@@ -25,6 +27,11 @@ const IN_DECLARED_ORDER = Object.values(ContestType).sort(compareByEnumOrder(Con
 /** One fact of every contest type's definition, by the type's code. */
 function byType<Fact>(fact: (definition: ContestTypeDefinition) => Fact) {
   return Object.fromEntries(contestTypeDefinitions.allDefinitions().map((definition) => [definition.code, fact(definition)]));
+}
+
+/** The types whose definition says yes to one fact. */
+function typesWith(fact: (definition: ContestTypeDefinition) => boolean): ContestType[] {
+  return contestTypeDefinitions.allDefinitions().filter(fact).map((definition) => definition.code);
 }
 
 describe('the contest type definitions, read through their reader', () => {
@@ -86,6 +93,52 @@ describe('the contest type definitions, read through their reader', () => {
       [ContestType.SURVIVOR]: ContestEntryMethod.GAME_PICKS,
       [ContestType.SQUARES]: ContestEntryMethod.BOXES,
     });
+  });
+
+  it('has tiered and Clutch Card entries pick by tier and budget entries by price, while a Clutch Card shows no tier beside its picks', () => {
+    const TIER = { picksBy: LineupValue.TIER, lineupValueShown: LineupValue.TIER };
+    const NEITHER = { picksBy: null, lineupValueShown: null };
+    expect(byType(({ picksBy, lineupValueShown }) => ({ picksBy, lineupValueShown }))).toEqual({
+      [ContestType.TIERED]: TIER,
+      [ContestType.BUDGET_PICK]: { picksBy: LineupValue.PRICE, lineupValueShown: LineupValue.PRICE },
+      [ContestType.RANDOM_DRAW]: NEITHER,
+      [ContestType.CLUTCH_CARD]: { ...TIER, lineupValueShown: null },
+      [ContestType.BRACKET]: NEITHER,
+      [ContestType.PICK_EM]: NEITHER,
+      [ContestType.SURVIVOR]: NEITHER,
+      [ContestType.SQUARES]: NEITHER,
+    });
+  });
+
+  it('ranks a roster\'s ties by the winning score to par, a pick\'em\'s and a bracket\'s by a game\'s total points, and a survivor\'s and squares\' by none', () => {
+    expect(byType((definition) => definition.tiebreakerKind)).toEqual({
+      [ContestType.TIERED]: TiebreakerKind.WINNING_SCORE_TO_PAR,
+      [ContestType.BUDGET_PICK]: TiebreakerKind.WINNING_SCORE_TO_PAR,
+      [ContestType.RANDOM_DRAW]: TiebreakerKind.WINNING_SCORE_TO_PAR,
+      [ContestType.CLUTCH_CARD]: TiebreakerKind.WINNING_SCORE_TO_PAR,
+      [ContestType.BRACKET]: TiebreakerKind.GAME_TOTAL_POINTS,
+      [ContestType.PICK_EM]: TiebreakerKind.GAME_TOTAL_POINTS,
+      [ContestType.SURVIVOR]: null,
+      [ContestType.SQUARES]: null,
+    });
+  });
+
+  it('plays squares alone on one game and ranks the entries of every other type, so squares alone writes no finishes', () => {
+    expect(typesWith((definition) => definition.playedOnOneGame)).toEqual([ContestType.SQUARES]);
+    expect(typesWith((definition) => !definition.ranksEntries)).toEqual([ContestType.SQUARES]);
+  });
+
+  it('voids a pick on a postponed or moved game in pick\'em and survivor only, as a bracket\'s postponed game is still played', () => {
+    expect(new Set(typesWith((definition) => definition.voidsPicksOfUnplayedGames))).toEqual(new Set([ContestType.PICK_EM, ContestType.SURVIVOR]));
+  });
+
+  it('closes each pick at its own game\'s start in pick\'em and survivor, closes every other type\'s picks together at the event\'s start, and gives squares, which has no picks, no window', () => {
+    expect(new Set(typesWith((definition) => definition.pickWindow === PickWindow.UNTIL_MATCH_START))).toEqual(new Set([ContestType.PICK_EM, ContestType.SURVIVOR]));
+    expect(typesWith((definition) => definition.pickWindow === null)).toEqual([ContestType.SQUARES]);
+  });
+
+  it('carries an entry\'s earlier weeks into this one in survivor only, as a pick\'em week stands alone', () => {
+    expect(typesWith((definition) => definition.readsEarlierWeeks)).toEqual([ContestType.SURVIVOR]);
   });
 
   it('narrows a definition to a roster type or a prediction type by its format, and squares to neither', () => {

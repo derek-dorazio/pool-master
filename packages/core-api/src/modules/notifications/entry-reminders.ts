@@ -192,9 +192,8 @@ interface DueReminder {
   now: Date;
 }
 
-/** What a due reminder is about (#2418): the manual send it is, its slot's opening, or its countdown on its slot or event. */
-function reminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_REMINDER'] {
-  if (due.contestEntryReminderSendId !== null) return { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: due.contestEntryReminderSendId };
+/** What an automatic reminder is about (#2418): its slot's opening, or its countdown on its slot or event. */
+function automaticReminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_REMINDER'] {
   const contestId = due.contest.id;
   if (due.contestSeasonSlotId === null) {
     if (due.openedSlotName !== null) throw new Error('A slot\'s opened notice was due on an event\'s window');
@@ -358,11 +357,11 @@ export class EntryReminders {
     const rosterRules = await deps.configurations.findRosterRulesByContest(contest.id);
     const rules = rosterRules?.rules;
     const pool = rosterPickPoolOf(rosterRules?.coverageMode ?? null);
-    const cutoff = contestCutoff(rules, contest);
+    const cutoff = contestCutoff(contest);
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
     // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
     // event.
-    const windows = contestPickWindows(contest, rules, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
+    const windows = contestPickWindows(contest, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
     const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
     // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
     const open = windows.flatMap(({ window, ...scope }) => (
@@ -434,11 +433,10 @@ export class EntryReminders {
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType);
     const entryCount = entries.filter((entry) => isEntrySubmittedOn(entry, due.entrySlotId)).length;
+    const { contestEntryReminderSendId } = due;
     for (const { user, standing } of recipients) {
-      await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
+      const reminder = {
         to: emailRecipientOf(user),
-        // The opened notice goes once per slot and person; each countdown once per offset.
-        about: reminderAbout(due),
         // A manual send's subject names only the send.
         refs: { contestId: contest.id },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -454,11 +452,18 @@ export class EntryReminders {
           hoursBefore: due.hours,
           closingTimeGivenWithinHours: this.template.closingTimeGivenWithinHours,
           openedSlotName: due.openedSlotName,
-          sentByCommissioner: due.contestEntryReminderSendId !== null,
+          sentByCommissioner: contestEntryReminderSendId !== null,
           standing,
           contestUrl,
         },
-      });
+      };
+      // One email in words, two to the plans and the outbox (#4545). A send goes once per press; the
+      // opened notice once per slot and person; each countdown once per offset.
+      if (contestEntryReminderSendId !== null) {
+        await this.deps.email.send('CONTEST_ENTRY_REMINDER_SEND', { ...reminder, about: { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId } });
+      } else {
+        await this.deps.email.send('CONTEST_ENTRY_REMINDER', { ...reminder, about: automaticReminderAbout(due) });
+      }
     }
     // Debug: a check repeated after a failure gets here again; each email newly queued is logged
     // once, at info, as email.send.queued.
@@ -590,7 +595,7 @@ export class EntryReminders {
           .map((slot) => slot.seasonSlotId);
         const allGames = await deps.eventGames.slotSchedules([sportEvent.id], seasonSlotIds);
         // The games the entry picks, as its pick screen has them (#2014, #2016), and its picks that stand.
-        const games = contestPickedGames(rules.contestType, allGames, due.coverage);
+        const games = contestPickedGames(due.contest.typeDefinition, allGames, due.coverage);
         const gameIds = new Set(games.map((game) => game.id));
         const predictions = standingPicks(await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))
           .filter((prediction) => gameIds.has(prediction.sportEventRoundMatchId));

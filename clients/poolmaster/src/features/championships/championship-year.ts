@@ -1,7 +1,6 @@
 import { slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
-import { formatAndList, type DisplayPreferences, formatDateDisplay, formatDayDisplay } from '@/features/shared/ui';
-import { buildLeagueChampionshipsPath, buildLeaguePointsRaceIndexPath, buildLeagueTeamYearIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
+import { formatAndList, type DisplayPreferences, formatDateDisplay, formatDayDisplay, type YearPickerYear } from '@/features/shared/ui';
 
 /** A year from the route, such as "2026"; null for anything else. */
 export function parseChampionshipYearParam(value: string | undefined): number | null {
@@ -13,14 +12,9 @@ export function isChampionshipYearClosed(calendar: ChampionshipCalendarResponse 
   return calendar?.years.some((row) => row.championshipYear === year && row.isClosed) ?? false;
 }
 
-/** Every year of the league's calendar, newest first: what the year pickers list, whatever the league's plan. */
-export function championshipYears(calendar: ChampionshipCalendarResponse | undefined): number[] {
-  return (calendar?.years ?? []).map((row) => row.championshipYear);
-}
-
-/** The calendar's open years (#2021), which the year picker marks Open. */
-export function openChampionshipYears(calendar: ChampionshipCalendarResponse | undefined): number[] {
-  return (calendar?.years ?? []).filter((row) => !row.isClosed).map((row) => row.championshipYear);
+/** Every year of the league's calendar, newest first, with whether it is closed (#2021): what the year pickers list, whatever the league's plan. */
+export function championshipYears(calendar: ChampionshipCalendarResponse | undefined): YearPickerYear[] {
+  return (calendar?.years ?? []).map((row) => ({ year: row.championshipYear, isClosed: row.isClosed }));
 }
 
 /** The fact line naming the championship a contest counts toward (#2021): its Season's year, never the clock's. */
@@ -31,19 +25,6 @@ export function describeCountsToward(championshipYear: number): string {
 /** The year's title: the race while it is open, its championships once the league has closed it. */
 export function championshipsTitle(year: number, isClosed: boolean) {
   return isClosed ? displayString('page.championships.yearChampionships', { year }) : displayString('page.championships.yearRace', { year });
-}
-
-/** The Championships tabs that read one year, which the season picker moves between years; All years is the other one. */
-export type ChampionshipsYearTab = 'championship' | 'trophies' | 'race' | 'teams';
-
-/** Where each year-based tab opens for a year. */
-export function championshipsYearTabPaths(leagueCode: string, year: number): Record<ChampionshipsYearTab, string> {
-  return {
-    championship: buildLeagueChampionshipsPath(leagueCode, year),
-    trophies: buildLeagueTrophyCasePath(leagueCode, year),
-    race: buildLeaguePointsRaceIndexPath(leagueCode, year),
-    teams: buildLeagueTeamYearIndexPath(leagueCode, year),
-  };
 }
 
 /**

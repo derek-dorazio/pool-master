@@ -43,7 +43,8 @@ import type { MailDeliveryProvider } from '../../../packages/core-api/src/module
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
-import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
+import { recheckRemindersJobHandler, RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, commissionerNoticeJob } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
@@ -318,7 +319,7 @@ describe('ContestRepository', () => {
       expect(statementCounts(statements)).toEqual([['SELECT contests', 1]]);
       expect(statements.map(({ sql }) => sql).join()).not.toMatch(/"sport_events"|"contest_entries"|"contest_entry_/);
       expect(result).toEqual({
-        contestType: ContestType.TIERED,
+        typeDefinition: typeDefinitionOf(ContestType.TIERED),
         drawnAt: undefined,
         squaresGame: undefined,
         coveredSlots: stored.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder })),
@@ -562,7 +563,7 @@ describe('ContestRepository', () => {
     await syncSlotOf(started.id, new Date('2026-06-02T20:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
     await syncSlotOf(cancelled.id, new Date('2026-06-04T12:00:00.000Z'), SeasonSlotStatus.CANCELLED);
     await syncSlotOf(later.id, new Date('2026-06-06T12:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
-    // Each slot's lock follows its start, as the lock-time job the sync's write queues moves it.
+    // Each slot's lock follows its start, as the lock-time step of the sync's write moves it.
     await refreshEventLocks(eventIds);
     await prisma.contest.updateMany({ where: { id: { in: [due, earlyFeed, started, cancelled, later].map((contest) => contest.id) } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
 
@@ -681,7 +682,7 @@ describe('ContestRepository', () => {
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const draft = await createContest(league.id, event.id, 'Draft On A Later Slot', ContestStatus.DRAFT);
     // A covered slot the sync dates after now, still to start on an event under way; its lock
-    // follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    // follows its start, as the lock-time step of the sync's write moves it (#3078).
     const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: new Date('2026-06-06T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') });
 
@@ -765,7 +766,7 @@ describe('ContestRepository', () => {
     const { result, sql } = await selectsOf(() => repos().contests.findOpenWindowsByLeague(league.id));
 
     expect(result).toEqual([{
-      id: open.id, name: 'Open', status: ContestStatus.OPEN, contestType: whole.contestType,
+      id: open.id, name: 'Open', status: ContestStatus.OPEN, typeDefinition: whole.typeDefinition,
       leagueStatus: whole.leagueStatus, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id],
       coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, locksAt }) => ({ seasonSlotId, sportEventId, status, locksAt })),
     }]);
@@ -3585,24 +3586,55 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     return { open, settings, reminders, before, sentHere };
   }
 
-  describe('RECHECK_ALL_REMINDERS job', () => {
-    it('[run-twice] a second recheck at the same moment marks no contest due again and writes nothing', async () => {
+  describe('RECHECK_REMINDERS job', () => {
+    it('[run-twice] a second recheck of every contest at the same moment marks no contest due again and writes nothing', async () => {
       const { before } = await remindedContest('Recheck All Twice Pool');
-      const recheck = recheckAllRemindersJobHandler(repos().contests, () => before(72, 2));
-      await asWriteRoute(() => recheck());
+      const recheck = recheckRemindersJobHandler(repos().contests, () => before(72, 2));
+      await asWriteRoute(() => recheck({ of: RecheckRemindersOf.ALL_CONTESTS }));
 
-      await expect(expectSecondRunWritesNothing(() => recheck())).resolves.toEqual({ changedCount: 0 });
+      await expect(expectSecondRunWritesNothing(() => recheck({ of: RecheckRemindersOf.ALL_CONTESTS }))).resolves.toEqual({ changedCount: 0 });
     });
-  });
 
-  describe('RECHECK_EVENT_REMINDERS job', () => {
     it('[run-twice] a second recheck of the event at the same moment marks no contest due again and writes nothing', async () => {
       const { open, before } = await remindedContest('Recheck Event Twice Pool');
-      const [sportEventId] = (await repos().contests.findWithCoverageById(open.id))?.sportEventIds ?? [];
-      const recheck = recheckEventRemindersJobHandler(repos().contests, () => before(72, 2));
-      await asWriteRoute(() => recheck({ sportEventId: expectDefined(sportEventId, 'event') }));
+      const [covered] = (await repos().contests.findWithCoverageById(open.id))?.sportEventIds ?? [];
+      const sportEventId = expectDefined(covered, 'event');
+      const recheck = recheckRemindersJobHandler(repos().contests, () => before(72, 2));
+      await asWriteRoute(() => recheck({ of: RecheckRemindersOf.EVENT, sportEventId }));
 
-      await expect(expectSecondRunWritesNothing(() => recheck({ sportEventId: expectDefined(sportEventId, 'event') }))).resolves.toEqual({ changedCount: 0 });
+      await expect(expectSecondRunWritesNothing(() => recheck({ of: RecheckRemindersOf.EVENT, sportEventId }))).resolves.toEqual({ changedCount: 0 });
+    });
+
+    it('[leaves-others] a job for one event marks only that event\'s contests due, and a job for all marks every open contest', async () => {
+      const { league, event, suffix } = await createLeagueAndEvent();
+      const other = await createLaterEvent(suffix);
+      const here = await createContest(league.id, event.id, 'Here', ContestStatus.OPEN);
+      const elsewhere = await createContest(league.id, other.event.id, 'Elsewhere', ContestStatus.OPEN);
+      const dueAt = () => Promise.all([here, elsewhere].map(async (contest) => (await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { nextReminderAt: true } })).nextReminderAt));
+      const at = new Date('2026-06-01T12:00:00.000Z');
+      const recheck = recheckRemindersJobHandler(repos().contests, () => at);
+
+      await asWriteRoute(() => recheck({ of: RecheckRemindersOf.EVENT, sportEventId: event.id }));
+      await expect(dueAt()).resolves.toEqual([at, null]);
+
+      await asWriteRoute(() => recheck({ of: RecheckRemindersOf.ALL_CONTESTS }));
+      await expect(dueAt()).resolves.toEqual([at, at]);
+    });
+
+    it('holds a burst of writes for one event as one waiting job, beside the one job waiting for every contest', async () => {
+      const { event } = await createLeagueAndEvent();
+      const jobs = integrationBackgroundJobs();
+      const gamesChanged = { type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: event.id } as const;
+      const hoursChanged = { type: DomainEventType.ENTRY_REMINDER_HOURS_CHANGED } as const;
+      const waiting = () => getPrisma().backgroundJob.count({ where: { type: 'RECHECK_REMINDERS', status: 'QUEUED', OR: [{ sportEventId: event.id }, { dedupeKey: 'RECHECK_REMINDERS' }] } });
+      await getPrisma().backgroundJob.deleteMany({ where: { type: 'RECHECK_REMINDERS', dedupeKey: 'RECHECK_REMINDERS' } });
+
+      for (let write = 0; write < 2; write += 1) {
+        const { jobs: collected } = await asTestLaidJob(() => testDomainEvents({ queue: jobs.queue }).collectAll([gamesChanged, hoursChanged]));
+        await asWriteRoute(() => jobs.queue.enqueueAll(collected.filter((job) => job.type === BackgroundJobType.RECHECK_REMINDERS)));
+      }
+
+      await expect(waiting()).resolves.toBe(2);
     });
   });
 
@@ -3671,7 +3703,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     expect(sentHere()).toEqual([]);
 
     // The save's recheck job marks every open contest due, and the next sweep sends the 72-hour reminder.
-    await recheckAllRemindersJobHandler(repos().contests, () => before(72, 2))();
+    await recheckRemindersJobHandler(repos().contests, () => before(72, 2))({ of: RecheckRemindersOf.ALL_CONTESTS });
     await reminders.sweep(before(72, 3));
     await deliverQueuedEmail();
     expect(sentHere().map((message) => message.subject)).toEqual(['Picks close soon: Added Hours Pool']);
@@ -3686,7 +3718,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
 
     // Two days before close, the root admin adds a 72-hour reminder: its moment passed a day ago.
     settings.hours = [72, 48, 24, 3];
-    await recheckAllRemindersJobHandler(repos().contests, () => before(48, 2))();
+    await recheckRemindersJobHandler(repos().contests, () => before(48, 2))({ of: RecheckRemindersOf.ALL_CONTESTS });
     await reminders.sweep(before(48, 3));
     await deliverQueuedEmail();
 

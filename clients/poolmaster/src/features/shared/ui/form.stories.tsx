@@ -83,10 +83,57 @@ function MoreFieldKinds() {
   );
 }
 
+const zPlanPriceRequest = z.object({ yearlyCents: z.int().gte(500).lte(50_000), setUpCents: z.int().gte(0).lte(50_000).optional() });
+
+/** Amounts of money. Type "$1,250.5" or "12.345" and press Save, or leave the box on "12.5". */
+function MoneyKind() {
+  return (
+    <FormDialog
+      creates="Add plan"
+      fields={(field) => [
+        field.money("yearlyCents", { label: "Yearly price", helperText: "From $5.00 to $500.00." }),
+        field.money("setUpCents", { label: "Set-up price" }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "plan-1" }, body: values })}
+      schema={zPlanPriceRequest}
+      testId="money"
+      title="Plan price"
+      values={{ yearlyCents: 2500, setUpCents: "" }}
+      write={gallerySaves}
+    />
+  );
+}
+
+const zWindowRequest = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), publishedAt: z.iso.datetime().optional() });
+
+/** Dates and times in a zone the API gave: two in a row side by side, one on its own, which may be left blank. */
+function DateTimeKind() {
+  return (
+    <FormDialog
+      fields={(field) => [
+        field.dateTime("startsAt", { label: "From", timeZone: "America/New_York" }),
+        field.dateTime("endsAt", { label: "To", timeZone: "America/New_York", help: "The window ends just before this moment." }),
+        field.number("games", { label: "Games" }),
+        field.dateTime("publishedAt", { label: "Published", timeZone: "Europe/Berlin" }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "slot-1" }, body: values })}
+      schema={zWindowRequest.extend({ games: z.int() })}
+      testId="date-time"
+      title="Change window"
+      values={{ startsAt: "2027-12-18T10:00:00.000Z", endsAt: "2027-12-21T12:00:00.000Z", games: 4, publishedAt: "" }}
+      write={gallerySaves}
+    />
+  );
+}
+
 /**
  * The field kinds the form has, each made by the builder a frame hands to `fields`: `text` (with
- * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `yesNo`, `choice`, `checks`, `emails` and
- * `timeZone`. Any field but an icon can be `locked` with the API's reason. A field that the API's schema leaves optional says "(optional)"
+ * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `money`, `yesNo`, `choice`, `checks`, `emails`,
+ * `timeZone` and `dateTime`. Any field but an icon can be `locked` with the API's reason. A field that the API's schema leaves optional says "(optional)"
  * by itself, and every message is built from the field's label and the schema's limit.
  */
 const meta = {
@@ -119,3 +166,7 @@ export const WrongFields: Story = { args: { name: "", motto: "A motto that runs 
 export const Busy: Story = { args: { name: "Big Dawgs", motto: "" } };
 /** Email and code looks of a text, a password typed twice, a select, a number and a yes or no, in a dialog that creates. */
 export const MoreKinds: Story = { render: () => <MoreFieldKinds />, args: { name: "", motto: "" } };
+/** `money`: dollars in the box behind a fixed "$", cents in the form and in what it sends. */
+export const Money: Story = { render: () => <MoneyKind />, args: { name: "", motto: "" } };
+/** `dateTime`: the wall clock in the zone beside the box, the instant in the form and in what it sends. */
+export const DateTime: Story = { render: () => <DateTimeKind />, args: { name: "", motto: "" } };

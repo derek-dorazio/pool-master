@@ -33,8 +33,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
-import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
-import { instanceOf } from '../../support/narrow';
+import { recheckRemindersJobHandler, RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { mockFn } from '../../support/mock-fn';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import type { ContestRepository } from '@poolmaster/shared/db';
@@ -108,12 +107,12 @@ const gameDecided: GameDecided = { type: DomainEventType.GAME_DECIDED, sportEven
 
 /** The job looking again at the event's contests' entry reminders, one waiting per event. */
 const REMINDERS_RECHECK = {
-  type: BackgroundJobType.RECHECK_EVENT_REMINDERS,
-  payload: { sportEventId: 'sport-event-1' },
+  type: BackgroundJobType.RECHECK_REMINDERS,
+  payload: { of: 'EVENT', sportEventId: 'sport-event-1' },
   sportEventId: 'sport-event-1',
   runAt: undefined,
   start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
-  dedupeKey: 'RECHECK_EVENT_REMINDERS:sport-event-1',
+  dedupeKey: 'RECHECK_REMINDERS:sport-event-1',
   subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
 const LIVE_STANDINGS = {
@@ -149,9 +148,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'clear-event-pages-on-games-changed',
       ],
       SPORT_EVENT_BRACKET_WRITTEN: [
-        'refresh-bracket-written-slot-dates',
-        'refresh-bracket-written-locks',
-        'refresh-bracket-written-slot-tiebreakers',
+        'refresh-bracket-written-derivations',
       ],
       GAMES_PLACED_PAST_SCORES_WINDOW: [
         'sync-scores-of-late-placed-games',
@@ -226,7 +223,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'resettle-corrected-slot',
       ],
       SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [
-        'refresh-lock-profile-locks',
+        'refresh-lock-profile-derivations',
       ],
       SPORT_LEAGUE_SEASON_CREATED: [
         'sync-created-season',
@@ -385,13 +382,13 @@ describe('SPORT_LEAGUE_LOCK_PROFILE_CHANGED handlers (#3080)', () => {
   const [refresh] = DOMAIN_EVENT_HANDLERS.SPORT_LEAGUE_LOCK_PROFILE_CHANGED;
   const changed = (sportEventIds: readonly string[]) => ({ type: DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, sportLeagueId: 'league-1', fromPlatformLockProfileId: 'standard', toPlatformLockProfileId: 'early-start', sportEventIds } as const);
 
-  it('queues one lock refresh for each event the new profile moves, by id only, each held to one waiting per event, and none for a change that moves no event', async () => {
+  it('queues one refresh for each event the new profile moves, by id only, each held to one waiting per event, and none for a change that moves no event', async () => {
     const context = { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD };
 
     const jobs = await refresh.jobs(changed(['event-1', 'event-2']), context);
     expect(jobs.map(({ type, payload, dedupeKey }) => ({ type, payload, dedupeKey }))).toEqual([
-      { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'event-1' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:event-1` },
-      { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'event-2' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:event-2` },
+      { type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, payload: { sportEventId: 'event-1' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:event-1` },
+      { type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, payload: { sportEventId: 'event-2' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:event-2` },
     ]);
     expect(await refresh.jobs(changed([]), context)).toEqual([]);
   });
@@ -590,7 +587,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
 
     expect((await events.collectAll([moved, moved])).jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'ACTIVATE_EVENT_CONTESTS:event-1'],
-      [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'event-1' }, 'RECHECK_EVENT_REMINDERS:event-1'],
+      [BackgroundJobType.RECHECK_REMINDERS, { of: 'EVENT', sportEventId: 'event-1' }, 'RECHECK_REMINDERS:event-1'],
       [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }, BackgroundJobType.CLEAR_EVENT_PAGES],
     ]);
   });
@@ -611,16 +608,14 @@ describe('Rescheduled slot handlers (#2689)', () => {
 });
 
 describe('Status derivations are not follow-ups (#3111)', () => {
-  it('no write queues a derived fact of its event but a root admin\'s bracket write, whose slot dates, locks and tiebreaker games alone still follow by job, and a sport league\'s new lock profile, whose events\' locks follow by job, one per event (#3080); every event writer derives them and every status in its own unit of work (#3111)', () => {
+  it('no write queues a derived fact of its event but a bracket write and a sport league\'s new lock profile (#3080), whose events are each worked out again by one job (#4550); every event writer derives them and every status in its own unit of work (#3111)', () => {
     const derivedJobs: ReadonlySet<string> = new Set([
-      BackgroundJobType.REFRESH_SEASON_SLOT_DATES, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS,
+      BackgroundJobType.REFRESH_EVENT_DERIVATIONS,
     ]);
     const queuedBy = Object.entries(DOMAIN_EVENT_HANDLERS).flatMap(([type, handlers]: [string, readonly { queues: readonly string[] }[]]) => handlers.flatMap((handler) => handler.queues.filter((job) => derivedJobs.has(job)).map((job) => [type, job])));
     expect(queuedBy).toEqual([
-      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SEASON_SLOT_DATES],
-      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_EVENT_LOCKS],
-      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
-      [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, BackgroundJobType.REFRESH_EVENT_LOCKS],
+      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_EVENT_DERIVATIONS],
+      [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, BackgroundJobType.REFRESH_EVENT_DERIVATIONS],
     ]);
   });
 });
@@ -768,15 +763,13 @@ describe('SPORT_EVENT_GAMES_CHANGED handlers', () => {
 });
 
 describe('SPORT_EVENT_BRACKET_WRITTEN handlers', () => {
-  it('dates the slots, works out the locks and runs the tiebreaker rule again by job, one of each waiting per event however many bracket writes', async () => {
+  it('works out the slots\' dates, locks and tiebreaker games again by one job, one waiting per event however many bracket writes', async () => {
     const { events } = domainEvents();
     const bracketWritten = { type: DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, sportEventId: 'sport-event-1' } as const;
     const job = (type: BackgroundJobType): unknown => expect.objectContaining({ type, payload: { sportEventId: 'sport-event-1' }, dedupeKey: `${type}:sport-event-1` });
 
     expect((await events.collect(bracketWritten)).jobs).toEqual([
-      job(BackgroundJobType.REFRESH_SEASON_SLOT_DATES),
-      job(BackgroundJobType.REFRESH_EVENT_LOCKS),
-      job(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS),
+      job(BackgroundJobType.REFRESH_EVENT_DERIVATIONS),
     ]);
   });
 });
@@ -996,14 +989,12 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `clear-event-pages-on-rescheduled` | `CLEAR_EVENT_PAGES` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |',
-      '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_EVENT_REMINDERS` |',
+      '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_REMINDERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `clear-event-pages-on-games-changed` | `CLEAR_EVENT_PAGES` |',
-      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
-      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-locks` | `REFRESH_EVENT_LOCKS` |',
-      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
+      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-derivations` | `REFRESH_EVENT_DERIVATIONS` |',
       '| `GAMES_PLACED_PAST_SCORES_WINDOW` | `sync-scores-of-late-placed-games` | `SYNC_EVENT_SCORES` |',
       '| `MATCHES_PLACEABLE` | `sync-field-of-placeable-matches` | `SYNC_EVENT_FIELD` |',
-      '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
+      '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_REMINDERS` |',
       '| `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | none | none |',
@@ -1023,7 +1014,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `clear-event-pages-on-slot-status` | `CLEAR_EVENT_PAGES` |',
       '| `CONTEST_LOCKS_MOVED` | `time-moved-locks-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
-      '| `CONTEST_LOCKS_MOVED` | `recheck-event-reminders-for-moved-locks` | `RECHECK_EVENT_REMINDERS` |',
+      '| `CONTEST_LOCKS_MOVED` | `recheck-event-reminders-for-moved-locks` | `RECHECK_REMINDERS` |',
       '| `CONTEST_LOCKS_MOVED` | `tell-contests-lock-moved` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `CONTEST_LOCKS_MOVED` | `clear-event-pages-on-locks-moved` | `CLEAR_EVENT_PAGES` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |',
@@ -1035,10 +1026,10 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `check-corrected-contest-cups` | `CROWN_DUE_CUPS` |',
       '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
-      '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-locks` | `REFRESH_EVENT_LOCKS` |',
+      '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-derivations` | `REFRESH_EVENT_DERIVATIONS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `SEASON_SCHEDULE_STATE_CHANGED` | `crown-season-cups` | `CROWN_DUE_CUPS` |',
-      '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
+      '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_REMINDERS` |',
       '| `CONTEST_ENTRY_REMINDER_SENT` | `send-contest-entry-reminder` | `SEND_CONTEST_ENTRY_REMINDER` |',
       '| `SWEEPSTAKES_DRAWN` | `send-sweepstakes-draw-receipts` | `SWEEPSTAKES_DRAW_RECEIPTS` |',
       '| `LEAGUE_CHAMPIONSHIP_YEAR_CLOSED` | `send-year-in-review` | `YEAR_IN_REVIEW_EMAILS` |',
@@ -1132,23 +1123,29 @@ describe('buildPlayerTierSetsJobHandler', () => {
   });
 });
 
-describe('recheckEventRemindersJobHandler', () => {
-  it('marks the event\'s open and live contests due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckRemindersOnEvent = mockFn<ContestRepository['recheckRemindersOnEvent']>(async () => undefined);
-    const now = new Date('2026-12-02T10:00:00.000Z');
+describe('recheckRemindersJobHandler', () => {
+  function recheckContests() {
+    return {
+      recheckRemindersOnEvent: mockFn<ContestRepository['recheckRemindersOnEvent']>(async () => undefined),
+      recheckRemindersOfOpenContests: mockFn<ContestRepository['recheckRemindersOfOpenContests']>(async () => undefined),
+    };
+  }
+  const now = new Date('2026-12-02T10:00:00.000Z');
 
-    await expect(recheckEventRemindersJobHandler({ recheckRemindersOnEvent }, () => now)({ sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
-    expect(recheckRemindersOnEvent).toHaveBeenCalledWith('sport-event-1', now);
+  it('marks only the named event\'s contests due at the job\'s run time and reports no count of its own', async () => {
+    const contests = recheckContests();
+
+    await expect(recheckRemindersJobHandler(contests, () => now)({ of: RecheckRemindersOf.EVENT, sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
+    expect(contests.recheckRemindersOnEvent).toHaveBeenCalledWith('sport-event-1', now);
+    expect(contests.recheckRemindersOfOpenContests).not.toHaveBeenCalled();
   });
 
-  it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckRemindersOnEvent = mockFn<ContestRepository['recheckRemindersOnEvent']>(async () => undefined);
-    const before = Date.now();
+  it('marks every open and live contest due at the job\'s run time when the payload names all of them', async () => {
+    const contests = recheckContests();
 
-    await recheckEventRemindersJobHandler({ recheckRemindersOnEvent }, () => new Date())({ sportEventId: 'sport-event-1' });
-
-    const at = instanceOf(recheckRemindersOnEvent.mock.calls[0]?.[1], Date);
-    expect(at.getTime()).toBeGreaterThanOrEqual(before);
+    await expect(recheckRemindersJobHandler(contests, () => now)({ of: RecheckRemindersOf.ALL_CONTESTS })).resolves.toEqual({ changedCount: 0 });
+    expect(contests.recheckRemindersOfOpenContests).toHaveBeenCalledWith(now);
+    expect(contests.recheckRemindersOnEvent).not.toHaveBeenCalled();
   });
 });
 
@@ -1167,34 +1164,16 @@ describe('send-year-in-review', () => {
 });
 
 describe('recheck-all-reminders', () => {
-  it('queues one RECHECK_ALL_REMINDERS job when the reminder hours change, keyed so a second change waits on the same job', async () => {
+  it('queues one RECHECK_REMINDERS job when the reminder hours change, keyed so a second change waits on the same job', async () => {
     const recheckAll = expectDefined(DOMAIN_EVENT_HANDLERS.ENTRY_REMINDER_HOURS_CHANGED.find((candidate) => candidate.key === 'recheck-all-reminders'));
 
     const jobs = await recheckAll.jobs({ type: DomainEventType.ENTRY_REMINDER_HOURS_CHANGED }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
 
     expect(jobs).toEqual([expect.objectContaining({
-      type: BackgroundJobType.RECHECK_ALL_REMINDERS,
-      payload: {},
-      dedupeKey: BackgroundJobType.RECHECK_ALL_REMINDERS,
+      type: BackgroundJobType.RECHECK_REMINDERS,
+      payload: { of: RecheckRemindersOf.ALL_CONTESTS },
+      dedupeKey: BackgroundJobType.RECHECK_REMINDERS,
     })]);
-  });
-
-  it('marks every open and live contest due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckRemindersOfOpenContests = mockFn<ContestRepository['recheckRemindersOfOpenContests']>(async () => undefined);
-    const now = new Date('2026-12-05T10:00:00.000Z');
-
-    await expect(recheckAllRemindersJobHandler({ recheckRemindersOfOpenContests }, () => now)()).resolves.toEqual({ changedCount: 0 });
-    expect(recheckRemindersOfOpenContests).toHaveBeenCalledWith(now);
-  });
-
-  it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckRemindersOfOpenContests = mockFn<ContestRepository['recheckRemindersOfOpenContests']>(async () => undefined);
-    const before = Date.now();
-
-    await recheckAllRemindersJobHandler({ recheckRemindersOfOpenContests }, () => new Date())();
-
-    const at = instanceOf(recheckRemindersOfOpenContests.mock.calls[0]?.[0], Date);
-    expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
 

@@ -1,14 +1,12 @@
-import { createColumnHelper } from '@tanstack/react-table';
-import { useState } from 'react';
-import { DataGrid, DetailEditModal, SectionCard, type Fact } from '@/features/shared/ui';
-import type { SportLeagueConferenceDivisionDto, SportLeagueConferenceDto } from '@/lib/api';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { useQuery } from '@tanstack/react-query';
+import { ListSection, PlainList, ReadOnlyDetailModal, type DataGridColumns } from '@/features/shared/ui';
+import { listSportLeagueConferencesOptions, type ListSportLeagueConferencesResponse, type SportLeagueConferenceDivisionDto, type SportLeagueConferenceDto } from '@/lib/api';
 import { providerCodeText } from './league-structure-rows';
-
-const columnHelper = createColumnHelper<SportLeagueConferenceDto>();
 
 /** Each provider code of a conference or division in one line; "No provider" where no feed names it. */
 function providerCodesText(row: Pick<SportLeagueConferenceDto, 'providerCodes'>): string {
-  return row.providerCodes.length === 0 ? 'No provider' : row.providerCodes.map(providerCodeText).join(', ');
+  return row.providerCodes.length === 0 ? displayString('page.rootAdmin.leagueNoProvider') : row.providerCodes.map(providerCodeText).join(', ');
 }
 
 /** A division in one line, with its code and each provider's code for it. */
@@ -16,83 +14,82 @@ function divisionText(division: SportLeagueConferenceDivisionDto): string {
   return `${division.name} (${division.code}) · ${providerCodesText(division)}`;
 }
 
-/** The Conferences grid's columns, each explained behind its (i). */
-const conferenceColumns = [
-  columnHelper.accessor('name', {
-    header: 'Conference',
-    meta: { info: 'The conference\'s name, listed in the league\'s own order. ⤢ opens it with its divisions.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor('code', {
-    header: 'Code',
-    meta: { info: 'The conference\'s code in its league. A postseason conference competition names its conference by this row.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor((conference) => conference.divisions.map((division) => division.name).join(', '), {
+const COLUMNS: DataGridColumns<SportLeagueConferenceDto> = [
+  {
+    accessorKey: 'name',
+    header: displayString('page.rootAdmin.leagueConferencesName'),
+    meta: { info: displayString('page.rootAdmin.leagueConferencesNameInfo'), type: { kind: 'name' } },
+  },
+  {
+    accessorKey: 'code',
+    header: displayString('page.rootAdmin.leagueConferencesCode'),
+    meta: { info: displayString('page.rootAdmin.leagueConferencesCodeInfo'), type: { kind: 'text' } },
+  },
+  {
     id: 'divisions',
-    header: 'Divisions',
-    meta: { info: 'The conference\'s divisions in order. Blank: the conference has none.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor((conference) => conference.providerCodes.map(providerCodeText).join(', '), {
+    accessorFn: ({ divisions }) => divisions.map((division) => division.name).join(', '),
+    header: displayString('page.rootAdmin.leagueConferencesDivisions'),
+    meta: { info: displayString('page.rootAdmin.leagueConferencesDivisionsInfo'), type: { kind: 'text' } },
+  },
+  {
     id: 'providerCodes',
-    header: 'Provider codes',
-    meta: { info: 'Each provider\'s code for the conference. The events sync places each team in its conference for the Season from these. Blank: no feed names it.', type: { kind: 'text' } },
-  }),
+    accessorFn: ({ providerCodes }) => providerCodes.map(providerCodeText).join(', '),
+    header: displayString('page.rootAdmin.leagueProviderCodes'),
+    meta: { info: displayString('page.rootAdmin.leagueConferencesCodesInfo'), type: { kind: 'text' } },
+  },
 ];
 
-/**
- * The Structure tab's Conferences section (#2052): the league's conferences by display order,
- * set by migration; ⤢ opens one to read with its description and its divisions' provider codes.
- */
-export function LeagueStructureConferencesSection({ conferences }: { conferences: readonly SportLeagueConferenceDto[] }) {
-  const [openConferenceId, setOpenConferenceId] = useState<string | null>(null);
-  const openConference = conferences.find((conference) => conference.id === openConferenceId);
+function conferencesOf(sportLeagueId: string) {
+  return listSportLeagueConferencesOptions({ path: { sportLeagueId } });
+}
 
+/**
+ * The Definitions tab's Conferences section (#2052): the league's conferences by display order, set
+ * by migration; a row opens one to read with its description and its divisions' provider codes.
+ */
+export function LeagueStructureConferencesSection({ sportLeagueId }: { sportLeagueId: string }) {
   return (
-    <SectionCard padded testId="root-admin-league-structure-conferences" title="Conferences">
-      <DataGrid
-        columns={conferenceColumns}
-        data={[...conferences]}
-        emptyMessage="No conferences for this league."
-        rowNoun="page.shared.gridRowConference"
-        filterTestIdPrefix="root-admin-league-structure-conferences-filter"
-        getRowId={(conference) => conference.id}
-        openRowDialog={(conference) => setOpenConferenceId(conference.id)}
-        rowTestId={(conference) => `root-admin-league-structure-conference-${conference.code}`}
-        tableTestId="root-admin-league-structure-conferences-table"
-        urlKey="conferences"
-      />
-      {openConference ? <ConferenceDialog conference={openConference} onClose={() => setOpenConferenceId(null)} /> : null}
-    </SectionCard>
+    <ListSection
+      columns={COLUMNS}
+      empty={displayString('page.rootAdmin.leagueConferencesNone')}
+      failed={displayString('page.rootAdmin.leagueConferencesFailed')}
+      loading={displayString('page.rootAdmin.leagueConferencesLoading')}
+      read={{
+        ...conferencesOf(sportLeagueId),
+        select: ({ conferences }: ListSportLeagueConferencesResponse) => conferences,
+      }}
+      row={{ dialog: (conferenceId, close) => <ConferenceDialog conferenceId={conferenceId} key={conferenceId} onClose={close} sportLeagueId={sportLeagueId} /> }}
+      rowNoun="page.shared.gridRowConference"
+      testId="root-admin-league-structure-conferences"
+      title={displayString('page.rootAdmin.leagueConferencesTitle')}
+      urlKey="conferences"
+    />
   );
 }
 
 /** A conference to read, with no Edit: migrations own these rows. */
-function ConferenceDialog({ conference, onClose }: { conference: SportLeagueConferenceDto; onClose: () => void }) {
-  const facts: Fact[] = [
-    { id: 'code', label: 'Code', value: conference.code },
-    { id: 'description', label: 'Description', value: conference.description },
-    { id: 'provider-codes', label: 'Provider codes', testId: 'root-admin-league-structure-conference-codes', value: providerCodesText(conference) },
-    {
-      id: 'divisions',
-      label: 'Divisions',
-      testId: 'root-admin-league-structure-conference-divisions',
-      value: conference.divisions.length === 0
-        ? 'No divisions'
-        : (
-            <ul className="space-y-1">
-              {conference.divisions.map((division) => (
-                <li data-testid={`root-admin-league-structure-division-${division.code}`} key={division.id}>{divisionText(division)}</li>
-              ))}
-            </ul>
-          ),
-    },
-  ];
+function ConferenceDialog({ conferenceId, onClose, sportLeagueId }: { conferenceId: string; onClose: () => void; sportLeagueId: string }) {
+  const { data: conference } = useQuery({
+    ...conferencesOf(sportLeagueId),
+    select: ({ conferences }) => conferences.find(({ id }) => id === conferenceId),
+    // The list already holds it, so opening a row does not read the whole list again.
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  if (conference === undefined) return null;
   return (
-    <DetailEditModal
-      facts={facts}
-      mode="view"
+    <ReadOnlyDetailModal
+      detailContent={conference.divisions.length === 0
+        ? undefined
+        : <PlainList items={conference.divisions.map(divisionText)} marker="none" testId="root-admin-league-structure-conference-divisions" />}
+      details={[
+        { id: 'code', label: displayString('page.rootAdmin.leagueConferencesCode'), value: conference.code },
+        { id: 'description', label: displayString('page.rootAdmin.leagueConferencesDescription'), value: conference.description },
+        { id: 'provider-codes', label: displayString('page.rootAdmin.leagueProviderCodes'), value: providerCodesText(conference) },
+      ]}
       onCancel={onClose}
       onOpenChange={(open) => (open ? undefined : onClose())}
       open
+      size="sm"
       testId="root-admin-league-structure-conference"
       title={conference.name}
     />

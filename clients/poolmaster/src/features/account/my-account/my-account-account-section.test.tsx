@@ -15,7 +15,7 @@ describe('My account › Account', () => {
   it('offers to hide an active account from its leagues, and keeps Delete locked with a (?) saying why', async () => {
     primeMyAccount();
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     const row = await screen.findByTestId('my-account-lifecycle');
     expect(row).toHaveTextContent(displayString('page.account.accountHideMeFromLeagues'));
@@ -29,7 +29,7 @@ describe('My account › Account', () => {
     primeMyAccountThenRefetches(inactive);
     mockApi.disableUser.mockResolvedValue({ data: { user: inactive } });
 
-    const { queryClient } = renderMyAccount();
+    const { queryClient } = renderMyAccount('/my-account/account');
 
     fireEvent.click(await screen.findByTestId('my-account-lifecycle-open'));
     await screen.findByTestId('my-account-lifecycle-dialog');
@@ -37,7 +37,7 @@ describe('My account › Account', () => {
 
     await waitFor(() => expect(mockApi.disableUser).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Account inactivated')).toBeVisible();
-    expect(await screen.findByTestId('my-account-header-status')).toBeVisible();
+    expect(await screen.findByTestId('my-account-account-page-header-status')).toBeVisible();
     expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent(displayString('page.account.accountShowMeInLeagues'));
     expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ status: 'INACTIVE' });
   });
@@ -47,14 +47,14 @@ describe('My account › Account', () => {
     primeMyAccountThenRefetches(active, { status: 'INACTIVE' });
     mockApi.enableUser.mockResolvedValue({ data: { user: active } });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reactivate' }));
     await screen.findByTestId('my-account-lifecycle-dialog');
     fireEvent.click(screen.getByTestId('my-account-reactivate'));
 
     expect(await screen.findByText('Account reactivated')).toBeVisible();
-    await waitFor(() => expect(screen.queryByTestId('my-account-header-status')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('my-account-account-page-header-status')).not.toBeInTheDocument());
   });
 
   it('shows the server reason and keeps the account active when inactivating fails', async () => {
@@ -63,14 +63,14 @@ describe('My account › Account', () => {
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'The account could not be inactivated.' } },
     });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     fireEvent.click(await screen.findByTestId('my-account-lifecycle-open'));
     const dialog = await screen.findByTestId('my-account-lifecycle-dialog');
     fireEvent.click(screen.getByTestId('my-account-inactivate'));
 
     expect(await within(dialog).findByText('Something went wrong. Please try again.')).toBeVisible();
-    expect(screen.queryByTestId('my-account-header-status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-account-account-page-header-status')).not.toBeInTheDocument();
   });
 
   it('shows the server reason and keeps the account inactive when reactivating fails, and starts clean next time', async () => {
@@ -79,14 +79,14 @@ describe('My account › Account', () => {
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'The account could not be reactivated.' } },
     });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     fireEvent.click(await screen.findByTestId('my-account-lifecycle-open'));
     const dialog = await screen.findByTestId('my-account-lifecycle-dialog');
     fireEvent.click(screen.getByTestId('my-account-reactivate'));
 
     expect(await within(dialog).findByText('Something went wrong. Please try again.')).toBeVisible();
-    expect(screen.getByTestId('my-account-header-status')).toBeVisible();
+    expect(screen.getByTestId('my-account-account-page-header-status')).toBeVisible();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('my-account-lifecycle-dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('my-account-lifecycle-open'));
@@ -98,7 +98,7 @@ describe('My account › Account', () => {
     mockApi.deleteUser.mockResolvedValue({ data: { success: true } });
     mockApi.logoutUser.mockResolvedValue({ data: { success: true } });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     const dialog = await openDelete();
     // The box says which address to type, and the action waits for it.
@@ -119,7 +119,7 @@ describe('My account › Account', () => {
       error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', kind: 'CONFLICT', message: 'Account still owns or belongs to league-scoped data.' } },
     });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     const dialog = await openDelete();
     fireEvent.change(screen.getByTestId('my-account-delete-confirmation'), { target: { value: 'derek@example.com' } });
@@ -135,7 +135,7 @@ describe('My account › Account', () => {
   ])('closes the delete dialog on %s and starts over with an empty confirmation next time', async (_how, close) => {
     primeMyAccount({ status: 'INACTIVE' });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/account');
 
     const dialog = await openDelete();
     fireEvent.change(screen.getByTestId('my-account-delete-confirmation'), { target: { value: 'derek@' } });

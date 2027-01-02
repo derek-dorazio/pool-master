@@ -62,6 +62,16 @@ export function firstCoveredSlotOfEvent(contest: Pick<Contest, 'coveredSlots'>, 
   return contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.contestSeasonSlotId ?? null;
 }
 
+/**
+ * Whether the contest ranks its entries in more than one part, each with a result of its own: its
+ * covered slots in a contest picked slot by slot (a season's weeks, whatever events play them), else
+ * its events, whose slots a lineup is ranked over together. With one part its result is the contest's.
+ */
+export function hasSeveralResults(contest: ContestPickedBySlot & Pick<Contest, 'coveredSlots'>): boolean {
+  if (contest.typeDefinition.picksSlotBySlot) return contest.coveredSlots.length > 1;
+  return new Set(contest.coveredSlots.flatMap(({ sportEventId }) => sportEventId ?? [])).size > 1;
+}
+
 /** The event a covered slot of the contest sits in; null for a slot the contest does not cover. */
 export function eventOfCoveredSlot(contest: Pick<Contest, 'coveredSlots'>, contestSeasonSlotId: string): string | null {
   return contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.sportEventId ?? null;
@@ -105,6 +115,15 @@ export function contestEntrySlotStatus(
   contestSeasonSlotId: string | null,
 ): ContestEntryStatus {
   return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.status ?? ContestEntryStatus.DRAFT;
+}
+
+/**
+ * The entry's status on a covered slot of its contest, read from the row that holds it
+ * (`entrySlotOfCoveredSlot`): that slot's own in a contest picked slot by slot, else the entry's one row.
+ * Don't use for: a status already asked for by the entry's own row (`contestEntrySlotStatus`).
+ */
+export function entryStatusOnCoveredSlot(contest: EntrySlotContest, entry: EntrySlotStatuses, contestSeasonSlotId: string): ContestEntryStatus {
+  return contestEntrySlotStatus(entry, entrySlotOfCoveredSlot(contest, contestSeasonSlotId));
 }
 
 /**

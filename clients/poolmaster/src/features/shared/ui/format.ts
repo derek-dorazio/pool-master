@@ -28,6 +28,8 @@ const NUMBER_FORMAT_OPTIONS = {
   dollars: { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 },
   /** US dollars and cents, both digits: "$12.50". */
   dollarsAndCents: { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  /** An amount beside its own "$" mark, both digits of cents: "1,250.00". */
+  amount: { minimumFractionDigits: 2, maximumFractionDigits: 2 },
 } as const satisfies Record<string, Intl.NumberFormatOptions>;
 
 type NumberKind = keyof typeof NUMBER_FORMAT_OPTIONS;
@@ -72,6 +74,20 @@ export function formatScoredPoints(points: number | null): string {
 /** A price in US cents, in the viewer's locale: "$10", "$12.50" (en-US), "US$10" (en-GB). */
 export function formatMoneyCents(cents: number, locale: string): string {
   return numberFormat(cents % 100 === 0 ? "dollars" : "dollarsAndCents", locale).format(cents / 100);
+}
+
+/**
+ * US cents as a form's money box holds them, always with both digits of cents: "1,250.00". A value
+ * a person types back is written one way for everyone, the way the box reads it, whatever their
+ * locale: "1.250" typed for a thousand would otherwise be read as a dollar and a quarter.
+ */
+export function formatMoneyTyped(cents: number): string {
+  return numberFormat("amount", SOURCE_LOCALE).format(cents / 100);
+}
+
+/** US cents in a money box's messages, written as the box writes them: "$1,250.00". */
+export function formatMoneyTypedWithMark(cents: number): string {
+  return numberFormat("dollarsAndCents", SOURCE_LOCALE).format(cents / 100);
 }
 
 /**
@@ -195,3 +211,6 @@ export function formatEntryInitials(entries: readonly InitialsEntry[]): Readonly
   }
   return codes;
 }
+
+/** Stands for a value there is none of yet: an entry's place before anything is scored, a team not picked, an enum column's empty cell. */
+export const NOTHING_YET = "—";

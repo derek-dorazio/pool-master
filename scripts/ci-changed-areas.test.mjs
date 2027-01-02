@@ -183,6 +183,60 @@ describe('ci-changed-areas: rule-scanner baselines', () => {
   });
 });
 
+describe('ci-changed-areas: what a rebuilt page carries beside its web-app files', () => {
+  it('runs only the client suites when a page also lowers the web baselines and records a raise', () => {
+    const r = classifyChanges([
+      'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
+      'scripts/page-sections-baseline.json',
+      'scripts/retired-names.json',
+      'scripts/dead-exports.json',
+      'scripts/baseline-raises.json',
+    ]);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: false, client: true, season: false });
+  });
+
+  it('runs only the client suites when a page also changes a test of a script, which all-contract-gates runs anyway', () => {
+    const r = classifyChanges(['clients/poolmaster/src/main.tsx', 'scripts/check-page-sections.test.mjs']);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: false, client: true, season: false });
+  });
+
+  it('for now runs the client suites and no service or season suite when a page adds its display strings', () => {
+    const r = classifyChanges([
+      'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
+      'packages/contract/display-strings/en-US.ts',
+      'packages/contract/display-strings/display-strings-module.ts',
+    ]);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: false, client: true, season: false });
+  });
+
+  it('still runs the service and season suites when any other file of the contract package changes with the display strings', () => {
+    const r = classifyChanges(['packages/contract/display-strings/en-US.ts', 'packages/contract/brand.ts']);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: true, client: true, season: true });
+  });
+
+  it('still runs the service and season suites when a display-strings function the API runs changes', () => {
+    for (const file of ['slot-label.ts', 'tier-label.ts', 'display-strings-factory.ts']) {
+      const r = classifyChanges(['clients/poolmaster/src/main.tsx', `packages/contract/display-strings/${file}`]);
+      assert.deepEqual({ service: r.service, season: r.season }, { service: true, season: true }, file);
+    }
+  });
+
+  it('runs every suite when the documentation page a unit test reads changes alone', () => {
+    const r = classifyChanges(['docs/PROVIDER-DOCUMENT-LOADING.md']);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: true, client: true, season: true });
+  });
+
+  it('still refuses display strings in a UI batch pull request, whose quick check runs no service job', () => {
+    assert.deepEqual(uiBatchViolations(['clients/poolmaster/src/main.tsx', 'packages/contract/display-strings/en-US.ts']),
+      ['packages/contract/display-strings/en-US.ts']);
+  });
+});
+
 describe('ci-changed-areas: UI batch pull requests', () => {
   it('accepts web-app files, docs and rule baselines', () => {
     assert.deepEqual(uiBatchViolations([

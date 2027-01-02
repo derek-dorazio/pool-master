@@ -1,14 +1,11 @@
-import { useRef, type ReactNode, type RefObject } from "react";
-import { Button } from "./action-button";
-import { ActionData, type ActionInMenu, type DrawnAction } from "./action-data";
-import { Button as BaseButton, LinkButton, type ButtonPlacement } from "./button";
+import type { ReactNode } from "react";
+import type { ActionData } from "./action-data";
 import { Heading } from "./heading";
-import { HELD } from "./held-button";
 import { JoinFormData } from "./join-form";
 import { Stack } from "./layout";
+import { MainActionTwice } from "./main-action-twice";
 import { PageOverReads, type PageEnd, type PageReads } from "./page";
 import { TitlePlaceholder } from "./pending-page";
-import { StickyActionBar } from "./sticky-action-bar";
 import { TileFrame } from "./tile";
 import type { Read, ReadsData } from "./use-reads";
 
@@ -95,62 +92,9 @@ export function PublicInviteJoinPage<TRead extends Read>({
           {children(data)}
           {form === undefined ? null : JoinFormData.sectionOf(form(data))}
           {handWiredForm?.(data)}
-          {actions === undefined ? null : <JoinActions actions={actions(data)} testId={testId} />}
+          {actions === undefined ? null : <MainActionTwice actions={actions(data)} barTestId={`${testId}-sticky`} place="cardEnd" />}
         </Stack>
       )}
     </PageOverReads>
-  );
-}
-
-/** The page's actions, the main one last in the row and alone in the phone's bar while the row is out of view. */
-function JoinActions({ actions, testId }: { actions: readonly ActionData[]; testId: string }) {
-  const row = useRef<HTMLDivElement>(null);
-  if (actions.length === 0) return null;
-  const [main, ...others] = actions.map((action) => ActionData.drawnOf(action));
-  const rest = others.reverse().map((action) => <span className="contents" key={action.label}>{action.button({ isMain: false, size: "md" })}</span>);
-  const place = { action: main, barTestId: `${testId}-sticky`, rest, row };
-  const { menu } = main;
-  if (main.refusal === null && "useRun" in menu) return <RunningMain {...place} useRun={menu.useRun} />;
-  return <MainInBothPlaces {...place} draw={(copy) => <StillButton action={main} {...copy} />} />;
-}
-
-type MainPlace = { action: DrawnAction; barTestId: string; rest: ReactNode; row: RefObject<HTMLDivElement | null> };
-type Copy = { placement?: ButtonPlacement; testId: string | undefined };
-
-/** The main action drawn twice: at the end of its row, and in the phone's bar. */
-function MainInBothPlaces({ action, barTestId, draw, rest, row }: MainPlace & { draw: (copy: Copy) => ReactNode }) {
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-end gap-3" ref={row}>
-        {rest}
-        {draw({ testId: action.testId })}
-      </div>
-      <StickyActionBar testId={barTestId} watch={row}>
-        {draw({ placement: { width: "full" }, testId: action.testId === undefined ? undefined : `${action.testId}-sticky` })}
-      </StickyActionBar>
-    </>
-  );
-}
-
-/** A main action that goes or opens somewhere, or cannot be pressed now. */
-function StillButton({ action: { label, menu, refusal }, placement, testId }: Copy & { action: DrawnAction }) {
-  if (refusal) return <Button data-testid={testId} placement={placement} refusal={refusal}>{label}</Button>;
-  if ("to" in menu) return <LinkButton data-testid={testId} placement={placement} state={menu.state} to={menu.to}>{label}</LinkButton>;
-  return <Button data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement}>{label}</Button>;
-}
-
-/** A main action that runs a write: one run behind both of its buttons, so the join cannot be sent once from each. */
-function RunningMain({ useRun, ...place }: MainPlace & { useRun: Extract<ActionInMenu, { useRun: unknown }>["useRun"] }) {
-  const { isBusy, isHeld, press, question } = useRun({ onRunEnd: () => undefined });
-  return (
-    <>
-      <MainInBothPlaces
-        {...place}
-        draw={({ placement, testId }) => (
-          <BaseButton {...(isHeld ? HELD : null)} busy={isBusy} data-testid={testId} onClick={press} placement={placement}>{place.action.label}</BaseButton>
-        )}
-      />
-      {question}
-    </>
   );
 }

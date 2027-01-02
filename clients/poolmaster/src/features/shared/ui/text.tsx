@@ -38,7 +38,8 @@ const textVariants = cva("", {
       danger: "text-destructive",
       /** Something that came true, such as a pick that was right. */
       done: "text-done",
-      primary: "text-primary",
+      /** Gold on a navy surface; on a page or a card, the ordinary text colour. */
+      accent: "text-accent",
       /** Text on the header's dark band. */
       onInverse: "text-on-inverse",
       /** A caption on the dark band. */
@@ -49,7 +50,7 @@ const textVariants = cva("", {
     /** The colour on hover, or on hover or focus of the enclosing `group` link. */
     hoverTone: {
       none: "",
-      primary: "hover:text-primary group-hover:text-primary group-focus-visible:text-primary",
+      accent: "hover:text-accent group-hover:text-accent group-focus-visible:text-accent",
       default: "hover:text-foreground",
     },
     /** The size, from the variant unless given; `inherit` keeps the size of the text around it. */

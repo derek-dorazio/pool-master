@@ -13,6 +13,7 @@ import { ActionSlot } from "./action-slot";
 import { Button } from "./action-button";
 import { Notice } from "./notice";
 import { PageHeader } from "./page-header";
+import { RowActionsMenu } from "./row-actions-menu";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { EmptyState } from "./state";
 import { StatusPage } from "./status-page";
@@ -84,6 +85,27 @@ describe("each builder draws its standard button", () => {
     expect(opens.details).toHaveBeenCalledTimes(1);
   });
 
+  it("speaks a create's own name over the words on it, as a button and as a folded row", async () => {
+    const create = (type: string) => actionOf.create({ label: "+ Create", spokenName: `Create a ${type} contest`, to: `/new/${type}` });
+    inApp(<ActionSlot actions={[create("Survivor"), create("Squares"), create("Bracket")]} place="tile" testId="tile" />);
+
+    expect(screen.getByRole("link", { name: "Create a Survivor contest" })).toHaveTextContent("+ Create");
+    await userEvent.click(screen.getByTestId("tile-more"));
+    expect(screen.getByRole("menuitem", { name: "Create a Squares contest" })).toHaveAttribute("href", "/new/Squares");
+  });
+
+  it.each([true, false])("says whether the part of the page it opens is open (%s), and nothing of the kind for a dialog", (isOpen) => {
+    inApp(
+      <>
+        <ActionSlot actions={actionOf.create({ label: "Create in place", opens: () => undefined, isOpen })} place="title" />
+        <ActionSlot actions={actionOf.create({ label: "Create in a dialog", opens: () => undefined })} place="title" />
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Create in place" })).toHaveAttribute("aria-expanded", String(isOpen));
+    expect(screen.getByRole("button", { name: "Create in a dialog" })).not.toHaveAttribute("aria-expanded");
+  });
+
   it("runs a write on the press and says how it went, as a Button given the same action does", async () => {
     const send = vi.fn(() => Promise.resolve(answer));
     inApp(<ActionSlot actions={actionOf.runs({ label: "Send reminder", action: { write: plainWrite(send), request } })} place="title" />);
@@ -139,6 +161,61 @@ describe("each builder draws its standard button", () => {
     expect(send).not.toHaveBeenCalled();
     expect(opens).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("an action the API decides carries its name for the browser spec", () => {
+  const send = () => Promise.resolve(answer);
+  const named = () => [
+    actionOf.edit({ apiAction: "edit-picks", label: "Edit picks", to: "/picks" }),
+    actionOf.create({ apiAction: "make-picks", label: "Create", to: "/new" }),
+    actionOf.back({ apiAction: "week-picks", label: "Back", to: "/league" }),
+    actionOf.goes({ apiAction: "manage", label: "Manage contest", to: "/manage" }),
+    actionOf.opens({ apiAction: "change-event", label: "Change event", opens: () => undefined }),
+    actionOf.runs({ action: { write: plainWrite(send), request }, apiAction: "add-entry", label: "Add entry" }),
+    actionOf.remove({ action: { write: askingWrite(send), request }, apiAction: "withdraw" }),
+    actionOf.delete({ action: { write: askingWrite(send), request }, apiAction: "open" }),
+  ];
+  const names = ["edit-picks", "make-picks", "week-picks", "manage", "change-event", "add-entry", "withdraw", "open"];
+  const drawnNames = (elements: readonly HTMLElement[]) => elements.map((element) => element.getAttribute("data-action"));
+
+  it("draws the name on the button, whichever builder made it", () => {
+    inApp(named().map((action, index) => <ActionSlot actions={action} key={names[index]} place="header" />));
+
+    expect(drawnNames(screen.getAllByRole("link"))).toEqual(names.slice(0, 4));
+    expect(drawnNames(screen.getAllByRole("button"))).toEqual(names.slice(4));
+  });
+
+  it("draws the name on the button of an action that is refused now", () => {
+    const refusal = refusalOf("ContestEntryRefusal", "CONTEST_FULL");
+    const refused = [
+      actionOf.goes({ apiAction: "manage", label: "Manage contest", refusal, to: "/manage" }),
+      actionOf.opens({ apiAction: "change-event", label: "Change event", opens: () => undefined, refusal }),
+      actionOf.runs({ action: { write: plainWrite(send), request }, apiAction: "add-entry", label: "Add entry", refusal }),
+      actionOf.remove({ action: { write: askingWrite(send), request }, apiAction: "withdraw", refusal }),
+    ];
+    inApp(refused.map((action, index) => <ActionSlot actions={action} key={index} place="header" />));
+
+    const buttons = screen.getAllByRole("button");
+    for (const button of buttons) expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(drawnNames(buttons)).toEqual(["manage", "change-event", "add-entry", "withdraw"]);
+  });
+
+  it("draws the name on the action's row in the menu", async () => {
+    inApp(<RowActionsMenu actions={named()} label="Actions" />);
+    await userEvent.click(screen.getByRole("button", { name: "Actions" }));
+
+    expect(drawnNames(screen.getAllByRole("menuitem"))).toEqual(names);
+  });
+
+  it("draws no name for an action given none, as a button or as a row in the menu", async () => {
+    setDeviceWidth(DESKTOP);
+    inApp(<ActionSlot actions={[actionOf.goes({ label: "View team", to: "/team" }), actionOf.edit({ to: "/edit" }), actionOf.back({ label: "Back", to: "/league" })]} place="header" />);
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+
+    const drawn = [screen.getByRole("link", { name: "View team", hidden: true }), ...screen.getAllByRole("menuitem")];
+    expect(drawn).toHaveLength(3);
+    expect(drawnNames(drawn)).toEqual([null, null, null]);
   });
 });
 

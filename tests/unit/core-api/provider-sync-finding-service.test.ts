@@ -960,26 +960,38 @@ describe('ProviderSyncFindingService event checks (#1999)', () => {
 
 describe('ProviderSyncFindingService run outcome checks (#2092)', () => {
   const run = { id: 'run-1', kind: ProviderSyncKind.FIELD, providerId: PROVIDER.id, providerCode: PROVIDER.code, sportLeagueId: 'nfl', sportEventId: 'week-1' };
-  const subject = { kind: ProviderSyncFindingKind.SYNC_FAILED, sportLeagueId: 'nfl', sportEventId: 'week-1', provider: PROVIDER_ROW, syncKind: ProviderSyncKind.FIELD };
+  const sync = { sportLeagueId: 'nfl', sportEventId: 'week-1', syncKind: ProviderSyncKind.FIELD };
+  const raisedOf = (kind: ProviderSyncFindingKind) => ({ ...sync, kind, providerId: PROVIDER.id, severity: ProviderSyncFindingSeverity.ERROR, providerValue: null, providerValueName: null, syncRunId: 'run-1' });
+  const resolvedOf = (kinds: ProviderSyncFindingKind[]) => ({ resolveOpenOfSyncRun: { ...sync, kinds, provider: PROVIDER_ROW } });
+  const BOTH_KINDS = [ProviderSyncFindingKind.SYNC_FAILED, ProviderSyncFindingKind.SYNC_ROWS_FAILED];
 
   it('raises an ERROR on the run\'s league, event, Provider and sync kind, naming the run, when the run failed, and logs it for the alarm', async () => {
     const { findings, table, logger } = service();
 
     await findings.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
 
-    const { provider, ...raised } = subject;
-    expect(table.raised).toEqual([[{ ...raised, providerId: provider.id, severity: ProviderSyncFindingSeverity.ERROR, providerValue: null, providerValueName: null, syncRunId: 'run-1' }]]);
+    expect(table.raised).toEqual([[raisedOf(ProviderSyncFindingKind.SYNC_FAILED)]]);
+    // It says nothing of single rows, so an open SYNC_ROWS_FAILED stays.
     expect(table.resolved).toEqual([]);
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.errorOpened', kind: ProviderSyncFindingKind.SYNC_FAILED }), expect.any(String));
   });
 
-  it('resolves only that sync\'s open failure, on that event, when the run completed', async () => {
+  it('resolves only that sync\'s two findings, on that event, when the run completed', async () => {
     const { findings, table } = service();
 
     await findings.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
 
     expect(table.raised).toEqual([]);
-    expect(table.resolved).toEqual([{ resolveOpenOfSyncRun: subject }]);
+    expect(table.resolved).toEqual([resolvedOf(BOTH_KINDS)]);
+  });
+
+  it('raises one SYNC_ROWS_FAILED saying how many rows when the run completed with item errors, and resolves SYNC_FAILED, since the sync ran (#4494)', async () => {
+    const { findings, table } = service();
+
+    await findings.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, 3);
+
+    expect(table.raised).toEqual([[{ ...raisedOf(ProviderSyncFindingKind.SYNC_ROWS_FAILED), reason: null, reasonCount: 3 }]]);
+    expect(table.resolved).toEqual([resolvedOf([ProviderSyncFindingKind.SYNC_FAILED])]);
   });
 
   it('resolves a league\'s events sync failure as the one with no event', async () => {
@@ -987,7 +999,7 @@ describe('ProviderSyncFindingService run outcome checks (#2092)', () => {
 
     await findings.checkRunOutcome({ ...run, kind: ProviderSyncKind.EVENTS, sportEventId: null }, ProviderSyncRunStatus.COMPLETED);
 
-    expect(table.resolved).toEqual([{ resolveOpenOfSyncRun: { ...subject, sportEventId: null, syncKind: ProviderSyncKind.EVENTS } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfSyncRun: { ...sync, sportEventId: null, syncKind: ProviderSyncKind.EVENTS, kinds: BOTH_KINDS, provider: PROVIDER_ROW } }]);
   });
 
   it('checks nothing for a run with no sport league of ours', async () => {

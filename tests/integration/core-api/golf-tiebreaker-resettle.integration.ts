@@ -128,7 +128,7 @@ async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebre
    */
   const moveSlot = async (toStatus: SeasonSlotStatus) => {
     // The clock reaches the slot's posted start, as the feed reports a kickoff; its lock follows its
-    // start, as the lock-time job the sync's move queues moves a lock ahead, and queues the
+    // start, as the lock-time step of the sync's move moves a lock ahead, and queues the
     // contest's go-live for that lock (#3078).
     await moveEventStart(prisma, event.id, new Date(Date.now() - 60_000));
     await integrationAdminSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });

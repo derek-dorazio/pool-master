@@ -79,7 +79,9 @@ export type DataGridDates = {
 /**
  * What a column's value is, which decides how it filters and sorts.
  * - `text`: Contains or Starts with, ignoring case; sorts A to Z.
- * - `enum`: a checkbox per value (`DataGridColumnOptions`); sorts in the declared order.
+ * - `enum`: a checkbox per value (`DataGridColumnOptions`); sorts in the declared order. The cell
+ *   shows the same words the filter lists, as plain text, and a dash while it holds none. An enum
+ *   that has a badge is a `status`.
  * - `boolean`: Yes and No, and (Blank) when `nullable`; sorts Yes first.
  * - `number`: Between, Equals, Not equal, Is blank, Is not blank; sorts by size, right-aligned.
  * - `date`, `datetime`: a span (Past 2 hours, Previous month, a typed or picked range); sorts by
@@ -150,6 +152,28 @@ type DataGridStatusType = { kind: "status"; enumName: TonedEnum } & Pick<DataGri
 type DataGridFigureType<Row> = { kind: "figure"; text: (row: Row) => string | null };
 
 /**
+ * A count that opens what it counts, such as how many contests a team finished 1st in: the
+ * column's value is the API's number, which sorts and filters as a `number`. Above 0 it is a link
+ * to `to`, which replaces the address, and it is filled while that is the address shown, which the
+ * grid works out itself; pressed then, it stays as it is. At 0 it opens nothing and draws a muted
+ * dot, read as "None". The list it narrows says in words what it is narrowed to.
+ *
+ * Only its own grid's sort and filters are set aside when the address is compared, so the page
+ * keeps no other grid's in its address: the list a count narrows is rows (`SectionRow`). A page that
+ * needs a second grid raises it.
+ *
+ * Do not use it for: a count whose names answer "who?" (`CountPeek`); a count that opens nothing
+ * (`number`); the first column of a grid whose rows link (`getRowLink`), which carries the row's link.
+ */
+type DataGridCountType<Row> = {
+  kind: "count";
+  /** The page's address (`pathTo`) with the query that narrows it to what is counted. */
+  to: (row: Row) => string;
+  /** What a screen reader hears in place of the bare number: "Show the contests Aces finished 1st in". */
+  label: (row: Row) => string;
+};
+
+/**
  * A team the row picked or holds in a bracket (its champion, a region's winner), with how that pick
  * stands. The column's value is the team's name, which sorts and filters as `text`; the grid draws
  * the read-only `TeamLine`: the seed, the name, then a green tick once the pick is right or a red
@@ -167,6 +191,16 @@ type DataGridTeamType<Row> = {
 };
 
 /**
+ * How far the row moved among the places, such as a team's movement in a cup. The column's value is
+ * the API's number (above 0 up, below 0 down, 0 no change, null none yet), drawn as its mark with
+ * the words a screen reader hears. It neither sorts, filters nor is searched.
+ *
+ * Do not use it for: a place or a total (`figure`); a change people sort by, which the grid does not
+ * offer here.
+ */
+type DataGridMovementType = { kind: "movement" };
+
+/**
  * What a column holds, by name: the grid draws, sorts and filters it, so a column list draws
  * nothing. A column with no type (row actions, an editable input) neither sorts nor filters. A
  * cell none of these can draw is a new kind here, never a `cell` on a page.
@@ -177,7 +211,9 @@ export type DataGridColumnType<Row = never> =
   | DataGridNameType<Row>
   | DataGridStatusType
   | DataGridFigureType<Row>
-  | DataGridTeamType<Row>;
+  | DataGridCountType<Row>
+  | DataGridTeamType<Row>
+  | DataGridMovementType;
 
 /** The value "(None)" and "(Blank)" stand for: a cell holding no value. */
 export const NO_VALUE = "\u0000none";
@@ -211,8 +247,8 @@ export type DateFilter = {
 };
 export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter;
 
-/** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure as its number. */
-function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
+/** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure or a count as its number. */
+function valueTypeOf<Row>(type: Exclude<DataGridColumnType<Row>, DataGridMovementType>): DataGridValueType {
   switch (type.kind) {
     case "text":
     case "name":
@@ -223,6 +259,7 @@ function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
       return { kind: "enum", initial, label: (value) => enumLabel(enumName, value as SharedEnums[TonedEnum]), order };
     }
     case "figure":
+    case "count":
       return { kind: "number" };
     case "enum":
     case "boolean":
@@ -236,7 +273,7 @@ function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
 
 export function columnTypeOf<TData>(column: Column<TData>): DataGridValueType | undefined {
   const type = column.columnDef.meta?.type;
-  return type && valueTypeOf(type);
+  return type && type.kind !== "movement" ? valueTypeOf(type) : undefined;
 }
 
 export function asText(value: unknown): string {
@@ -365,6 +402,12 @@ function labelOf(options: DataGridColumnOptions | undefined): (value: string) =>
   return (value) => options?.label?.(value) ?? value;
 }
 
+/** What an enum cell says: the words its filter lists for each value it holds, or nothing while it holds none. */
+export function enumWords(options: DataGridColumnOptions, value: unknown): string {
+  const label = labelOf(options);
+  return cellValues(value).map((each) => options.values?.find((option) => option.value === each)?.label ?? label(each)).join(", ");
+}
+
 /** An explicit enum order's values, first to last, in their words; null for none or an alphabetical order. */
 function orderOptions(options: DataGridColumnOptions | undefined): DataGridOption[] | null {
   if (options?.order?.kind !== "explicit") {
@@ -411,11 +454,15 @@ export function withGridFilters<TData>(
     if (declared === undefined) {
       return { enableSorting: false, enableColumnFilter: false, ...column };
     }
+    if (declared.kind === "movement") {
+      // Named even when the column gives none, as below; it offers nothing a column could switch back on.
+      return { ...column, cell: column.cell, enableSorting: false, enableColumnFilter: false, enableGlobalFilter: false };
+    }
     const type = valueTypeOf(declared);
     return {
       ...column,
       // Named even when the column gives none, so the table adds no drawing of its own and `DataGridCell` draws the kind.
-      ...(declared.kind === "number" || declared.kind === "enum" ? {} : { cell: column.cell }),
+      ...(declared.kind === "number" ? {} : { cell: column.cell }),
       filterFn: column.filterFn ?? (declared.kind === "name" || declared.kind === "text" ? wordsFilter(declared) : matchesFilter),
       sortingFn: column.sortingFn ?? sortingFnFor<TData>(type),
       ...(type.kind === "boolean" && column.invertSorting === undefined ? { invertSorting: true } : {}),
@@ -453,8 +500,8 @@ function columnIdOf<TData>(column: DataGridColumns<TData>[number]): string | und
 
 /**
  * Refuses, while developing, a column list that asks the grid for two things at once: a drawing of
- * its own on a kind the grid draws, a name that links in a grid whose rows already do, or more
- * folded under a name than it holds.
+ * its own on a kind the grid draws, a name that links in a grid whose rows already do, a count on
+ * the cell that carries the row's link, or more folded under a name than it holds.
  */
 export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHaveLinks }: { rowsHaveLinks: boolean }): void {
   if (!import.meta.env.DEV) return;
@@ -465,9 +512,13 @@ export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHave
   if (folded.length === 1 && !columns.some((column) => column.meta?.type?.kind === "name")) {
     throw new Error(`"${folded[0]}" folds under the name on a phone, and the grid has no name column.`);
   }
+  const first = columns.at(0);
+  if (rowsHaveLinks && first?.meta?.type?.kind === "count") {
+    throw new Error(`The rows link from their first cell (getRowLink), so the count column "${columnIdOf(first) ?? ""}" is not the first.`);
+  }
   for (const column of columns) {
     const type = column.meta?.type;
-    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "team") continue;
+    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "count" && type?.kind !== "team" && type?.kind !== "movement") continue;
     if (column.cell !== undefined) {
       throw new Error(`The grid draws a "${type.kind}" column, so "${columnIdOf(column) ?? ""}" gives no cell of its own.`);
     }

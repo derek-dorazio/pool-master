@@ -22,6 +22,7 @@ import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryChampionshipProfiles } from '../../support/points-profiles';
 import { InMemoryCups, inMemorySeasonId, seasonCupDefinition } from '../../support/in-memory-cups';
 import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 /** The history service's clock: only where League Home's recently final window opens. */
 const HISTORY_NOW = new Date('2026-04-10T12:00:00.000Z');
@@ -137,7 +138,7 @@ async function leagueWithSeasons(seasonCount: number) {
         cups.seasonSlots.push({ id: `season-slot-${id}`, sportLeagueId, championshipYear, slotDefinitionId: `slot-${String(day)}`, status: SeasonSlotStatus.COMPLETED, endsAt: completedAt, lastDay: null, event: null });
         cups.settle(id);
         finishes.contestSettledAt.set(id, completedAt);
-        await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
+        await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear, status: ContestStatus.ACTIVE, typeDefinition: typeDefinitionOf(ContestType.TIERED) }, ranked);
       }
     }
     // A year closes only once its every cup is crowned; last year, not closed yet, has one crowned.
@@ -163,7 +164,7 @@ async function leagueWithSeasons(seasonCount: number) {
   cups.seasonSlots.push({ id: `season-slot-fun-${String(quietYear)}`, sportLeagueId: 'pga', championshipYear: quietYear, slotDefinitionId: 'slot-fun', status: SeasonSlotStatus.COMPLETED, endsAt: quietAt, lastDay: null, event: null });
   cups.settle(`fun-${String(quietYear)}`);
   finishes.contestSettledAt.set(`fun-${String(quietYear)}`, quietAt);
-  await championship.recordContestFinishes({ id: `fun-${String(quietYear)}`, leagueId: LEAGUE, championshipYear: quietYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, []);
+  await championship.recordContestFinishes({ id: `fun-${String(quietYear)}`, leagueId: LEAGUE, championshipYear: quietYear, status: ContestStatus.ACTIVE, typeDefinition: typeDefinitionOf(ContestType.TIERED) }, []);
   if (quietYear < 2025) for (const cup of cups.cups.filter((row) => row.sportLeagueSeasonId === inMemorySeasonId({ sportLeagueId: 'pga', championshipYear: quietYear }))) await crown(cup);
   // Every year but this one and the one before it is closed, so a history reads both parts.
   for (let championshipYear = quietYear; championshipYear < 2025; championshipYear += 1) {

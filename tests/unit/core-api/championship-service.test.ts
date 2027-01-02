@@ -20,6 +20,7 @@ import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryCups } from '../../support/in-memory-cups';
 import { fakeSquadRepo } from '../../support/repo-fakes';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, InMemoryChampionshipProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE, customProfile } from '../../support/points-profiles';
+import { typeDefinitionOf, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const LEAGUE = 'league-1';
 const NOW = new Date('2026-08-01T12:00:00.000Z');
@@ -72,7 +73,7 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
       leagueId: LEAGUE,
       championshipYear: overrides.championshipYear ?? settledAt.getUTCFullYear(),
       status: ContestStatus.ACTIVE,
-      contestType: overrides.contestType ?? ContestType.TIERED,
+      typeDefinition: typeDefinitionOf(overrides.contestType ?? ContestType.TIERED),
     }, places.map(([squadId, position]) => ({ squadId, position })));
   };
   /** Closes the league's year as its finishes stand, as the year-end job does. */
@@ -95,6 +96,16 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
 }
 
 describe('ChampionshipService (#863)', () => {
+  it('pays a squad whose two entries tie for 1st the whole of 1st, and the next squad 3rd', async () => {
+    const { service, settle } = build();
+
+    await settle('masters', [['eagles', 1], ['eagles', 1], ['birdies', 3]], new Date('2026-04-13T22:00:00.000Z'));
+
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual(expect.arrayContaining([
+      ['Eagles', 1000], ['Birdies', 650],
+    ]));
+  });
+
   it('writes each squad once from its best entry, with its place, the tie and the field, and scores it on read at x1', async () => {
     const { finishes, service, settle } = build();
 
@@ -138,7 +149,7 @@ describe('ChampionshipService (#863)', () => {
     await settle('pga', [['bogeys', 1]], new Date('2026-05-17T22:00:00.000Z'));
 
     const written = await service.recordContestFinishes(
-      { id: 'masters', leagueId: LEAGUE, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.TIERED },
+      { id: 'masters', leagueId: LEAGUE, championshipYear: 2026, status: ContestStatus.COMPLETED, typeDefinition: typeDefinitionOf(ContestType.TIERED) },
       [{ squadId: 'birdies', position: 1 }, { squadId: 'eagles', position: 2 }],
     );
 
@@ -156,7 +167,7 @@ describe('ChampionshipService (#863)', () => {
 
     expect(await settle('squares', [['eagles', 1], ['birdies', 2]], NOW, { contestType: ContestType.SQUARES })).toBe(0);
     expect(await service.recordContestFinishes(
-      { id: 'squares', leagueId: LEAGUE, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES },
+      { id: 'squares', leagueId: LEAGUE, championshipYear: 2026, status: ContestStatus.COMPLETED, typeDefinition: typeDefinitionOf(ContestType.SQUARES) },
       [{ squadId: 'eagles', position: 1 }],
     )).toBe(0);
     expect(finishes.finishes).toEqual([]);
@@ -207,7 +218,7 @@ describe('ChampionshipService (#863)', () => {
     const { finishes, service } = build();
 
     const written = await service.recordContestFinishes(
-      { id: 'masters', leagueId: 'gone', championshipYear: 2026, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED },
+      { id: 'masters', leagueId: 'gone', championshipYear: 2026, status: ContestStatus.ACTIVE, typeDefinition: typeDefinitionOf(ContestType.TIERED) },
       [{ squadId: 'eagles', position: 1 }],
     );
 
@@ -430,7 +441,7 @@ describe('ChampionshipService (#863)', () => {
   it('fails an open year\'s standings on a finish whose contest has no settled time, never dropping its points unsaid', async () => {
     const { finishes, service, settle } = build();
     await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
-    finishes.finalContests.push({ leagueId: LEAGUE, contest: { id: 'masters', name: 'masters', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 } });
+    finishes.finalContests.push({ leagueId: LEAGUE, contest: withTypeDefinition({ id: 'masters', name: 'masters', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 }) });
     finishes.contestSettledAt.delete('masters');
 
     await expect(service.getYear(LEAGUE, 2026)).rejects.toThrow('Contest masters has squad finishes but no settled time.');
@@ -448,7 +459,7 @@ describe('ChampionshipService (#863)', () => {
     cups.addLeague(LEAGUE, own, 'Derek\'s Pool Cup');
     const final = (id: string, contestType: ContestType = ContestType.TIERED) => ({
       leagueId: LEAGUE,
-      contest: { id, name: id, contestType, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 },
+      contest: withTypeDefinition({ id, name: id, contestType, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 }),
     });
     finishes.finalContests.push(final('masters'), final('fun'), final('squares', ContestType.SQUARES));
     finishes.cupContestIds.add('masters');

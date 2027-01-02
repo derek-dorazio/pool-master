@@ -61,7 +61,7 @@ describe('BalldontlieAdapter (soccer rosters)', () => {
     });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague(league, { sport: Sport.SOCCER }), providerSeasonId: '2025' });
+    const { rows: roster } = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague(league, { sport: Sport.SOCCER }), providerSeasonId: '2025' });
 
     expect(roster).toHaveLength(players);
     expect(roster[0]).toEqual(first);
@@ -88,7 +88,7 @@ describe('BalldontlieAdapter (soccer rosters)', () => {
     });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup'), providerSeasonId: '2022' });
+    const { rows: roster } = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup'), providerSeasonId: '2022' });
 
     expect(roster).toEqual([
       { externalId: '101', name: 'Lionel Messi', teamExternalId: '7', teamName: 'Argentina', positionCode: 'F' },
@@ -109,7 +109,7 @@ describe('BalldontlieAdapter (soccer rosters)', () => {
     });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup') });
+    const { rows: roster } = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup') });
 
     expect(roster).toEqual([{ externalId: '303', name: 'Ángel Di María', teamExternalId: null, teamName: null, positionCode: null }]);
     expect(requestLine(harness.api)).toEqual(['/fifa/worldcup/v1/teams?', '/fifa/worldcup/v1/rosters?per_page=100']);
@@ -122,7 +122,7 @@ describe('BalldontlieAdapter (soccer rosters)', () => {
     });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('mls', { sport: Sport.SOCCER }) });
+    const { rows: roster } = await harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('mls', { sport: Sport.SOCCER }) });
 
     expect(roster).toEqual([
       { externalId: '193855', name: 'Aiden Harangi', teamExternalId: null, teamName: null, positionCode: null },

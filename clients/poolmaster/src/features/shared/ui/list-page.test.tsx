@@ -5,6 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { getContestOptions, listCurrentContestsOptions } from "@/lib/api";
+import { apiWrite } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { bindApiMocks } from "@/test/msw-api";
 import { actionOf } from "./action-of";
@@ -181,6 +182,130 @@ describe("ListPage", () => {
     expect(screen.queryByRole("button", { name: "Actions for Derby Pool" })).not.toBeInTheDocument();
   });
 
+  describe("the keyboard's place once a row's own action takes the row off the list", () => {
+    /** A Delete that asks first; `onDeleted` changes what the list's read answers next. */
+    const deleteOf = (onDeleted: (id: string) => void) => {
+      const write = apiWrite<{ id: string }, { path: { id: string } }>(
+        () => ({ mutationFn: ({ path }) => { onDeleted(path.id); return Promise.resolve(path); } }),
+        { invalidates: () => [["pools"]], asks: { title: () => "Delete this pool?", sentence: () => "It is gone for good.", confirmLabel: "Delete pool", tone: "danger" }, log: { feature: "list-page-test", action: "pool.delete" } },
+      );
+      return (id: string) => actionOf.delete({ action: { write, request: { path: { id } } } });
+    };
+
+    /** A list whose every row can be deleted. */
+    function deletablePools(names: readonly string[], props: Partial<PoolList> = {}) {
+      let pools = names.map((name) => ({ id: name.toLowerCase(), name }));
+      const deletes = deleteOf((id) => { pools = pools.filter((pool) => pool.id !== id); });
+      inApp(listPage({ read: readOf(() => Promise.resolve({ pools })), rowActions: ({ id }) => [deletes(id)], rowName: ({ name }) => name, ...props }));
+    }
+
+    async function deletePool(name: string) {
+      const user = userEvent.setup();
+      (await screen.findByRole("button", { name: `Actions for ${name}` })).focus();
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Enter}");
+      screen.getByRole("button", { name: "Delete pool" }).focus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByText(name)).not.toBeInTheDocument());
+      // The closing question and the menu give their own places back a frame later.
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
+
+    it("is the next row's menu, so the next one can be dealt with at once", async () => {
+      deletablePools(["Masters", "Derby", "Open"]);
+
+      await deletePool("Masters");
+
+      expect(screen.getByRole("button", { name: "Actions for Derby" })).toHaveFocus();
+    });
+
+    it("is the menu of the row before it when the last row goes", async () => {
+      deletablePools(["Masters", "Derby", "Open"]);
+
+      await deletePool("Open");
+
+      expect(screen.getByRole("button", { name: "Actions for Derby" })).toHaveFocus();
+    });
+
+    it("is the list's own empty words when the only row goes", async () => {
+      deletablePools(["Masters"]);
+
+      await deletePool("Masters");
+
+      expect(screen.getByText("No pools yet.")).toHaveFocus();
+    });
+
+    it("is the first-use words when they take the place of a list that lost its only row", async () => {
+      deletablePools(["Masters"], { empty: undefined, firstUse: { title: "No pools yet", body: "Create one to begin." } });
+
+      await deletePool("Masters");
+
+      expect(screen.getByTestId("pools-first-use")).toHaveFocus();
+      expect(screen.getByTestId("pools-first-use")).toHaveTextContent("No pools yetCreate one to begin.");
+    });
+
+    it("is left alone by first-use words on a list that loads empty", async () => {
+      deletablePools([], { empty: undefined, firstUse: { title: "No pools yet", body: "Create one to begin." } });
+
+      expect(await screen.findByTestId("pools-first-use")).toBeVisible();
+      expect(document.body).toHaveFocus();
+    });
+
+    it("is the next row's link when that row has no menu", async () => {
+      let pools = [{ id: "masters", name: "Masters" }, { id: "derby", name: "Derby" }];
+      const deletes = deleteOf((id) => { pools = pools.filter((pool) => pool.id !== id); });
+      inApp(listPage({
+        row: { to: ({ id }) => `/pools/${id}` },
+        read: readOf(() => Promise.resolve({ pools })),
+        rowActions: ({ id }) => (id === "masters" ? [deletes(id)] : []),
+        rowName: ({ name }) => name,
+      }));
+
+      await deletePool("Masters");
+
+      expect(screen.getByRole("link", { name: "Derby" })).toHaveFocus();
+    });
+
+    it("is the row's own link when the row stays and its menu goes", async () => {
+      let isDone = false;
+      const ends = deleteOf(() => { isDone = true; });
+      inApp(listPage({
+        read: readOf(() => Promise.resolve({ pools: [{ id: "masters", name: isDone ? "Masters, over" : "Masters" }, POOLS[1]] })),
+        row: { to: ({ id }) => `/pools/${id}` },
+        rowActions: ({ name }) => (name === "Masters" ? [ends("masters")] : []),
+        rowName: ({ name }) => name,
+      }));
+
+      await deletePool("Masters");
+
+      expect(screen.getByRole("link", { name: "Masters, over" })).toHaveFocus();
+    });
+
+    it("stays where the person put it when they had moved on before the row left", async () => {
+      const client = new QueryClient();
+      let pools = POOLS;
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>{listPage({ read: readOf(() => Promise.resolve({ pools })), rowActions: ({ id }) => [deleteOf(() => undefined)(id)], rowName: ({ name }) => name, search: "Find a pool" })}</MemoryRouter>
+        </QueryClientProvider>,
+      );
+      (await screen.findByRole("button", { name: "Actions for Masters Pool" })).focus();
+      const search = screen.getByRole("searchbox", { name: "Find a pool" });
+      search.focus();
+
+      pools = [POOLS[1]];
+      await client.invalidateQueries();
+
+      await waitFor(() => expect(screen.queryByText("Masters Pool")).not.toBeInTheDocument());
+      expect(search).toHaveFocus();
+      search.blur();
+      pools = [];
+      await client.invalidateQueries();
+      expect(await screen.findByText("No pools yet.")).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+    });
+  });
+
   describe("a row that opens a dialog", () => {
     it("reads the row's detail only once it is opened, keeps it in the link, and Back closes it", async () => {
       getContest.mockResolvedValue({ data: { contest: { name: "Masters Pool" } } });
@@ -322,5 +447,59 @@ describe("ListPage", () => {
       </>
     );
     expect(refusedByTypes).toBeTypeOf("function");
+  });
+});
+
+describe("a list whose rows have no id", () => {
+  type Season = { year: number; note: string };
+  const SEASONS: Season[] = [{ year: 2026, note: "This year" }, { year: 2025, note: "Last year" }];
+  const LISTED = {
+    columns: [{ accessorKey: "note", header: "Season", meta: { type: { kind: "name" } } }] as DataGridColumns<Season>,
+    empty: "No seasons yet.",
+    header: { title: "Seasons" },
+    read: queryOptions({ queryKey: ["seasons"], queryFn: () => Promise.resolve(SEASONS) }),
+    rowNoun: "page.shared.gridRowYear",
+    testId: "seasons",
+  } as const;
+  const seasons = (
+    <ListPage<Season>
+      {...LISTED}
+      row={{ dialog: (rowId, close) => <Modal onOpenChange={close} open title={`Season ${rowId}`}>Details</Modal> }}
+      rowActions={({ year }) => [actionOf.goes({ label: "Open season", to: `/seasons/${String(year)}`, testId: "open-season" })]}
+      rowId={({ year }) => String(year)}
+      rowName={({ note }) => note}
+      urlKey="seasons"
+    />
+  );
+
+  it("opens the row by the key it was given, and keeps that key in the link", async () => {
+    inApp(seasons);
+
+    await userEvent.setup().click(within(await screen.findByTestId("seasons-row-2025")).getByRole("button", { name: "Open details" }));
+
+    expect(await screen.findByRole("dialog", { name: "Season 2025" })).toBeInTheDocument();
+    expect(screen.getByTestId("address")).toHaveTextContent("seasons-row=2025");
+  });
+
+  it("tells each row's menu apart by that key", async () => {
+    inApp(seasons);
+
+    expect(await screen.findByTestId("seasons-actions-2025")).toHaveAccessibleName("Actions for Last year");
+    expect(screen.getByTestId("seasons-actions-2026")).toHaveAccessibleName("Actions for This year");
+  });
+
+  it("opens the row its link names", async () => {
+    inApp(seasons, "/seasons?seasons-row=2026");
+
+    expect(await screen.findByRole("dialog", { name: "Season 2026" })).toBeInTheDocument();
+  });
+
+  it("holds by type: a row with no id must say what tells it apart, and a row with one may not", () => {
+    // @ts-expect-error a season has no id, so the list asks for `rowId`
+    const withoutKey = <ListPage<Season> {...LISTED} />;
+    // @ts-expect-error a pool has an id, so there is never a second key
+    const withSecondKey = <ListPage<Pool> {...LIST} rowId={({ name }: Pool) => name} />;
+
+    expect([withoutKey, withSecondKey]).toHaveLength(2);
   });
 });

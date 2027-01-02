@@ -31,6 +31,7 @@ import type {
   CupContestReader,
   CupRepository,
   EmailChangeUndoTokenRepository,
+  EmailMessageDelivery,
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
@@ -135,6 +136,7 @@ import {
   scoringFamilyDefinitions,
   slotKindDefinitions,
   syncFindingActionDefinitions,
+  syncWriteDispositionDefinitions,
   syncFindingKindDefinitions,
 } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
@@ -314,12 +316,18 @@ function buildEventPagesOwner(client: ClientFor<'eventPages'>) {
   return { eventPages };
 }
 
-/** The email owner: what each system email is (#4441), each one sent with what it was about, and who is not emailed. */
+/**
+ * The email owner: what each system email is (#4441), each one sent with what it was about, and who
+ * is not emailed. `emailDelivery` is the sender's side of the outbox (#4594): only the email sender
+ * is handed it, so it is not among `modulePorts`.
+ */
 function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
-  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(client, claims);
+  const outbox = new PrismaEmailMessageRepository(client, claims);
+  const emailMessages: EmailMessageRepository = outbox;
+  const emailDelivery: EmailMessageDelivery = outbox;
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(client);
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(client);
-  return { emailMessages, emailOptOuts, emailSuppressions, emailTemplateDefinitions };
+  return { emailMessages, emailDelivery, emailOptOuts, emailSuppressions, emailTemplateDefinitions };
 }
 
 /**
@@ -344,7 +352,7 @@ function buildIngestionOwner(client: ClientFor<'ingestion'>, deps: Omit<Provider
   const providerDefinitionMappings: ProviderDefinitionMappingRepository = new PrismaProviderDefinitionMappingRepository(client);
   const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(client, deps.jobQueue);
   const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(client, { ...deps, kindDefinitions: syncFindingKindDefinitions });
-  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings, syncFindingKindDefinitions, syncFindingActionDefinitions };
+  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings, syncFindingKindDefinitions, syncFindingActionDefinitions, syncWriteDispositionDefinitions };
 }
 
 /**
@@ -429,7 +437,7 @@ function contestsClientsOf(client: RepositoryClient): ContestsClients {
 function buildChampionshipOwner(client: ClientFor<'championship'>, deps: { readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
   const championshipYears: ChampionshipYearRepository = new PrismaChampionshipYearRepository(client);
   const leagueChampionshipYears: LeagueChampionshipYearRepository = new PrismaLeagueChampionshipYearRepository(client, deps.jobQueue);
-  const closedYears: ClosedYearReader = new PrismaClosedYearReader(client);
+  const closedYears: ClosedYearReader = new PrismaClosedYearReader(client, contestTypeDefinitions);
   const contestFinishes: ContestFinishRepository = new PrismaContestFinishRepository(client);
   return { championshipYears, leagueChampionshipYears, closedYears, contestFinishes };
 }
@@ -534,8 +542,8 @@ function buildContestsOwner({ contest: client, template, configurationRow }: Con
   const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(template, new TemplateConfigurationRows(configurationRow), contestTypeDefinitions);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client, configurationRows);
   const contests: ContestRepository = new PrismaContestRepository(client, { configurationRows, locks, jobQueue, seasons, typeDefinitions: contestTypeDefinitions });
-  const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
-  const contestYears: ContestYearReader = new PrismaContestYearReader(client);
+  const finalContests: FinalContestReader = new PrismaFinalContestReader(client, contestTypeDefinitions);
+  const contestYears: ContestYearReader = new PrismaContestYearReader(client, contestTypeDefinitions);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client, contestTypeDefinitions);
   const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(template, contestTypeDefinitions);
@@ -576,7 +584,7 @@ export interface SportCatalogOwnerDeps {
  * has played in a slot, a team's name and what a provider sends are their owners'.
  */
 function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: Omit<SportCatalogOwnerDeps, 'slotKinds'>) {
-  const championshipSeasons: ChampionshipSeasonReader = new PrismaChampionshipSeasonReader(client);
+  const championshipSeasons: ChampionshipSeasonReader = new PrismaChampionshipSeasonReader(client, contestTypeDefinitions);
   const sports: SportRepository = new PrismaSportRepository(client);
   const slotDefinitions: SlotDefinitionReader = new PrismaSlotDefinitionReader(client);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(client, deps);

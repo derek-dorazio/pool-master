@@ -1,14 +1,14 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { buildLeagueTeamAllTimePath, buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
-import { FilterPicker, PageTabs, SectionCard } from '@/features/shared/ui';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import { FilterPicker, SectionCard } from '@/features/shared/ui';
 import { useLeagueSquadNamesQuery } from '@/features/teams/use-league-squads-query';
 
 /**
  * What a team's two history pages share (#4122): the team's name, the picker of the league's
- * teams, and the two views, one championship year and All time, each at its own address. Picking a
- * team opens the same view of it.
+ * teams, and the switch between its two views, one championship year and All time, each at its own
+ * address. Picking a team opens the same view of it.
  */
 export function TeamHistorySection({
   children,
@@ -34,8 +34,8 @@ export function TeamHistorySection({
   const listed = new Set(teams.map((team) => team.id));
   const name = teamName ?? displayString('page.championships.teamHistoryTitle');
   const pathOf = (squadId: string) => (view === 'year' && year !== null
-    ? buildLeagueTeamYearPath(leagueCode, year, squadId)
-    : buildLeagueTeamAllTimePath(leagueCode, squadId));
+    ? pathTo('teamYear', { leagueCode, year, teamId: squadId })
+    : pathTo('teamAllTime', { leagueCode, teamId: squadId }));
 
   return (
     <SectionCard
@@ -56,15 +56,15 @@ export function TeamHistorySection({
           value={teamId}
         />
       )}
+      // A league with no championship year has one view, so no switch.
+      views={year === null ? undefined : {
+        label: displayString('page.championships.teamHistoryViews'),
+        links: [
+          { isChosen: view === 'year', label: String(year), testId: 'team-history-view-year', to: pathTo('teamYear', { leagueCode, year, teamId }) },
+          { isChosen: view === 'allTime', label: displayString('page.championships.teamHistoryAllTime'), testId: 'team-history-view-all-time', to: pathTo('teamAllTime', { leagueCode, teamId }) },
+        ],
+      }}
     >
-      <PageTabs
-        aria-label={displayString('page.championships.teamHistoryViews')}
-        items={[
-          ...(year === null ? [] : [{ isActive: view === 'year', label: String(year), testId: 'team-history-view-year', to: buildLeagueTeamYearPath(leagueCode, year, teamId) }]),
-          { isActive: view === 'allTime', label: displayString('page.championships.teamHistoryAllTime'), testId: 'team-history-view-all-time', to: buildLeagueTeamAllTimePath(leagueCode, teamId) },
-        ]}
-        variant="link"
-      />
       {children}
     </SectionCard>
   );

@@ -510,8 +510,7 @@ export class InMemoryContestWorld {
     if (events.some((event) => event.status === SportEventStatus.COMPLETED || event.status === SportEventStatus.CANCELLED)) {
       return true;
     }
-    const configuration = [...this.configurations.values()].find((row) => row.contestId === contest.id);
-    const cutoff = contestCutoff(configuration?.rules, contest);
+    const cutoff = contestCutoff(contest);
     return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, []), now));
   }
 
@@ -1115,6 +1114,10 @@ export class InMemoryContestWorld {
         [...this.standings.values()].filter((row) => row.contestId === contestId).sort(bestFirst),
       countFinishedPlacesOfSquad: unexercised('ContestEntryStandingRepository.countFinishedPlacesOfSquad'),
       findOfEntry: unexercised('ContestEntryStandingRepository.findOfEntry'),
+      findPlacesOfEntries: async (entryIds) => [...this.standings.values()]
+        .filter((row) => entryIds.includes(row.contestEntryId))
+        .flatMap(({ position }) => position ?? [])
+        .sort((left, right) => left - right),
       findSettledChampionOfEntry: unexercised('ContestEntryStandingRepository.findSettledChampionOfEntry'),
       findSettledSurvivorSeasonOfEntry: unexercised('ContestEntryStandingRepository.findSettledSurvivorSeasonOfEntry'),
       findSettledSurvivorStandings: async (contestId) => [...this.standings.values()]

@@ -125,10 +125,10 @@ describe('AuthService', () => {
 
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { timezone: 'Mars/Olympus' }),
-      ).rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN' });
+      ).rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN', details: { field: 'timezone' } });
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { locale: 'not a locale' }),
-      ).rejects.toMatchObject({ code: 'LOCALE_UNKNOWN' });
+      ).rejects.toMatchObject({ code: 'LOCALE_UNKNOWN', details: { field: 'locale' } });
       expect(users.create).not.toHaveBeenCalled();
     });
 
@@ -348,6 +348,24 @@ describe('AuthService', () => {
       await expect(service.login('userone', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
       });
+    });
+
+    it.each([
+      ['no account matches', null],
+      ['the account has no password', buildUser()],
+    ])('makes one password check at the cost passwords are stored at when %s, so the answer takes as long as a wrong password\'s', async (_case, found) => {
+      const compare = jest.spyOn(bcrypt, 'compare');
+      const service = authServiceOver(fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(found) }), createPorts(null));
+
+      await expect(service.login('someone', 'Password123!')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+
+      expect(compare.mock.calls).toHaveLength(1);
+      const [password, hash] = expectDefined(compare.mock.calls[0]);
+      expect(password).toBe('Password123!');
+      // A whole hash: bcrypt answers a malformed one at once, without doing the work.
+      expect(hash).toHaveLength(60);
+      expect(bcrypt.getRounds(hash)).toBe(TEST_PASSWORD_HASH_COST);
+      compare.mockRestore();
     });
 
     it('rejects a passwordless account without revealing that it exists', async () => {

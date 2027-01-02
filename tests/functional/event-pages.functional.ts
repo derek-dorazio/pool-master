@@ -1,6 +1,6 @@
-import { getEventPage, getEventPageAtSportAddress, listEventPages, type Client } from '@poolmaster/contract/sdk';
+import { getEventPage, getEventPageAtSportAddress, getEventPageScoringProfiles, listEventPages, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, EventPageOfferState, PeriodUnit, Sport } from '@poolmaster/shared/domain';
-import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaster/shared/dto';
+import { EventPageListResponseSchema, EventPageResponseSchema, EventPageScoringProfilesResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -60,13 +60,17 @@ describe('SDK Functional: event pages (#1007)', () => {
     const { eventPage: page, nextUp } = await readPage(visitor, league.urlSegment, urlSegment);
     const primary = expectDefined(page.offers.find((offer) => offer.isPrimary));
     expect([page.sportLeagueName, primary.template.templateKey]).toEqual([`Page League ${RUN}`, 'nfl-squares']);
-    expect([EventPageOfferState.NOT_YET, EventPageOfferState.OPEN]).toContain(primary.state);
     expect(page.offers.filter((offer) => offer.isPrimary)).toHaveLength(1);
+    // The page names the same offer by id, and an offer is open exactly when nothing refuses setting it up (#4566).
+    expect(page.primaryOfferId).toBe(primary.id);
+    expect(page.offers.every((offer) => (offer.state === EventPageOfferState.OPEN) === (offer.setUpRefusal === null))).toBe(true);
 
     // --- The list: the same page, among only pages with a primary edition coming, soonest first (#1202)
     const upcoming = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL } })).data);
     expect(upcoming.eventPages.find((listed) => listed.urlSegment === urlSegment)?.offers.find((offer) => offer.isPrimary)?.template.templateKey)
       .toBe('nfl-squares');
+    // On every listed page the id and the mark name the same offer.
+    expect(upcoming.eventPages.map((listed) => listed.primaryOfferId)).toEqual(upcoming.eventPages.map((listed) => listed.offers.find((offer) => offer.isPrimary)?.id ?? null));
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
     expect(starts).toEqual([...starts].sort((left, right) => (left ?? '\uffff').localeCompare(right ?? '\uffff')));
 
@@ -79,12 +83,15 @@ describe('SDK Functional: event pages (#1007)', () => {
     });
     expect(nextUp?.id ?? null).toBe(after?.id ?? null);
 
-    // --- Filtered by contest type: only that type's offers, each with its cutoff and no composite (#2507)
+    // --- Filtered by contest type: only that type's offers, each with its cutoff (#2507)
     const squares = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, contestType: ContestType.SQUARES } })).data);
     const filtered = expectDefined(squares.eventPages.find((listed) => listed.urlSegment === urlSegment));
     expect(squares.eventPages.every((listed) => listed.offers.length > 0 && listed.offers.every((offer) => offer.template.contestType === ContestType.SQUARES))).toBe(true);
     // A squares offer always names its next game's lock (#3079): with none left it is not offered.
-    expect(filtered.offers.map((offer) => [offer.scoringProfile, offer.closesAt !== null && !Number.isNaN(Date.parse(offer.closesAt))])).toEqual(filtered.offers.map(() => [null, true]));
+    // Asked on their own, squares' ways of scoring players are none.
+    const scoring = EventPageScoringProfilesResponseSchema.parse((await getEventPageScoringProfiles({ client: visitor, query: { contestType: ContestType.SQUARES } })).data);
+    expect(scoring.scoringProfiles).toEqual([]);
+    expect(filtered.offers.every((offer) => offer.closesAt !== null && !Number.isNaN(Date.parse(offer.closesAt)))).toBe(true);
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at the sport\'s old long address, now that football\'s pages live under /play/football', async () => {
@@ -108,15 +115,28 @@ describe('SDK Functional: event pages (#1007)', () => {
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
   });
 
-  it('answers 400 FST_ERR_VALIDATION, not a page or a 404, for an address whose page segment no page could have (upper case and a dot)', async () => {
-    const response = await getEventPage({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'Championship.Weekend' } });
+  // What a visitor types is an address, so one no page has is not found, never invalid (#4657).
+  it.each([
+    ['a letter in the wrong case', 'Championship-Weekend'],
+    ['a dot and an underscore', 'championship.week_end'],
+    ['a space, a quote and letters with accents', "championship week'énd"],
+    ['a character the database refuses', 'championship\u0000weekend'],
+    ['as many characters as the route takes', 'x'.repeat(100)],
+  ])('answers 404 EVENT_PAGE_NOT_FOUND, not a 400 or a 500, for a typed address with %s, with and without its league in it', async (_shape, typed) => {
+    const client = getSdkClient();
+    const answers = await Promise.all([
+      getEventPage({ throwOnError: false, client, path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: typed } }),
+      getEventPage({ throwOnError: false, client, path: { sportUrlSegment: 'football', sportLeagueUrlSegment: typed, urlSegment: 'championship-weekend' } }),
+      getEventPage({ throwOnError: false, client, path: { sportUrlSegment: typed, sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } }),
+      getEventPageAtSportAddress({ throwOnError: false, client, path: { sportUrlSegment: 'football', urlSegment: typed } }),
+      getEventPageAtSportAddress({ throwOnError: false, client, path: { sportUrlSegment: typed, urlSegment: 'championship-weekend' } }),
+    ]);
 
-    expect(response.response?.status).toBe(400);
-    expect(response.error?.error.code).toBe('FST_ERR_VALIDATION');
+    expect(answers.map(({ response, error }) => [response?.status, error?.error.code])).toEqual(answers.map(() => [404, 'EVENT_PAGE_NOT_FOUND']));
   });
 
-  it('answers 400 FST_ERR_VALIDATION at the address from before the league was in it when its sport segment no page could have', async () => {
-    const response = await getEventPageAtSportAddress({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'Foot_Ball', urlSegment: 'championship-weekend' } });
+  it('answers 400 FST_ERR_VALIDATION when the scoring profiles are asked for with no contest type', async () => {
+    const response = await getEventPageScoringProfiles({ throwOnError: false, client: getSdkClient(), query: {} as { contestType: ContestType } });
 
     expect(response.response?.status).toBe(400);
     expect(response.error?.error.code).toBe('FST_ERR_VALIDATION');

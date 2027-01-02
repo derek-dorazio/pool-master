@@ -4,6 +4,7 @@ import { Button } from "./button";
 import { StickyActionBar } from "./sticky-action-bar";
 import { Text } from "./text";
 import { FormPage } from "./form-page";
+import { LandingPage } from "./landing-page";
 import { PublicInviteJoinPage } from "./page-templates";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -34,10 +35,11 @@ const meta = {
         piece: { StickyActionBar },
         kind: "primitive",
         job: "The slim bar a phone keeps at the bottom while the block it stands in for is out of view. Wider screens never show it.",
-        useWhen: "A long page's one action must stay in reach on a phone, such as an event page's hero button or a pick page's submit section.",
+        useWhen: "A long page's one action must stay in reach on a phone, such as a pick page's submit section.",
         notWhen: [
           { when: "the page is a full-page edit, which brings it", use: { FormPage } },
           { when: "the page is an invite or join page, which brings it", use: { PublicInviteJoinPage } },
+          { when: "the page is a landing page, which brings it", use: { LandingPage } },
         ],
       },
     ],

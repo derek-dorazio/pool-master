@@ -7,17 +7,18 @@ import {
   getSettingsGroup,
   getContestOfferingAtSlot,
   getCreateContestMenu,
-  listContestOfferings,
+  getCreateContestSetUp,
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/contract/sdk';
-import { LeaguePlan, ContestType, PlanFeature, RefusalOffer, Sport } from '@poolmaster/shared/domain';
+import { LeaguePlan, ContestType, LeagueOfferRefusal, PlanFeature, RefusalOffer, Sport } from '@poolmaster/shared/domain';
 import { refusalOfferOf } from '@poolmaster/contract/error-details';
 import { AcceptInvitationResponseSchema, ContestOfferingAtSlotResponseSchema, CreateContestMenuResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { setUpStartsOf } from '../support/set-up-starts';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedRaces, releaseRace } from './loaded-race';
@@ -122,10 +123,10 @@ describe('SDK Functional: plan caps (#947)', () => {
       // Create contest's menu counts the year's sports leagues used, as the Plan page does.
       const usedYears = async () => CreateContestMenuResponseSchema.parse(expectDefined((await getCreateContestMenu({ client: commissioner.client, path: { id: league.id } })).data)).years;
       // Start asks whether one offer would put its year over the cap: the women's majors' tiered on a race.
-      const overPlanCap = async (eventId: string, templateId: string) => {
-        const offering = expectDefined(expectDefined((await listContestOfferings({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: eventId } })).data).offerings.find((each) => each.templateId === templateId));
-        const read = await getContestOfferingAtSlot({ client: commissioner.client, path: { id: league.id }, query: { templateId, seasonSlotId: offering.startingSlotId } });
-        return expectMatchesSchema(ContestOfferingAtSlotResponseSchema, read.data).overPlanCap;
+      const setUpRefusal = async (eventId: string, templateId: string) => {
+        const start = expectDefined(setUpStartsOf(expectDefined((await getCreateContestSetUp({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: eventId } })).data)).find((each) => each.templateId === templateId));
+        const read = await getContestOfferingAtSlot({ client: commissioner.client, path: { id: league.id }, query: { templateId, seasonSlotId: start.startingSlotId } });
+        return expectMatchesSchema(ContestOfferingAtSlotResponseSchema, read.data).setUpRefusal;
       };
 
       expect(await usedYears()).toEqual([]);
@@ -136,7 +137,7 @@ describe('SDK Functional: plan caps (#947)', () => {
 
       const ridge = await releasedRace(ridgeId);
       // Start says the women's majors would go over it, and createContest refuses the same.
-      expect(await overPlanCap(ridge, womenTemplate)).toBe(true);
+      expect(await setUpRefusal(ridge, womenTemplate)).toBe(LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED);
       const refused = await create('Ridge Picks', ridge, womenTemplate);
       expect(refused.response?.status).toBe(403);
       expect(refused.error?.error.code).toBe('PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
@@ -145,7 +146,7 @@ describe('SDK Functional: plan caps (#947)', () => {
 
       const valley = await releasedRace(valleyId);
       // The men's majors never go over: the year already uses them.
-      expect(await overPlanCap(valley, menTemplate)).toBe(false);
+      expect(await setUpRefusal(valley, menTemplate)).toBeNull();
       expect((await create('Valley Picks', valley, menTemplate)).response?.status).toBe(201);
       expect(await usedYears()).toEqual([{ championshipYear: SEASON, sportLeagueIds: [majorsMen.id] }]);
       // The Plan page counts each open championship year, read from the contests, never the clock.

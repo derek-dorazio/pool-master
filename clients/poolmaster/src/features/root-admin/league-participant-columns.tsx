@@ -1,13 +1,9 @@
-import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import { createColumnHelper } from '@tanstack/react-table';
+import { displayString, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { type ParticipantAddedBy, ParticipantAddedByOrder, ParticipantType } from '@poolmaster/contract';
-import { Text } from '@/features/shared/ui';
+import { formatRating, type DataGridColumns } from '@/features/shared/ui';
 import type { SportLeagueParticipantOverviewDto } from '@/lib/api';
-import { RatingCell } from './rating-cell';
 
 type ParticipantRow = SportLeagueParticipantOverviewDto;
-
-const columnHelper = createColumnHelper<ParticipantRow>();
 
 /** The participant columns a league can show beyond its name and when it was added. */
 export type ParticipantColumnId = 'ranking' | 'feedId' | 'lastInFeedAt' | 'nationality' | 'shortName' | 'abbreviation' | 'team' | 'position' | 'rating' | 'ratingAsOf';
@@ -41,75 +37,92 @@ export function leagueParticipantColumnIds(
   return wanted.filter(([, shown]) => shown).map(([id]) => id);
 }
 
-const OPTIONAL_COLUMNS = {
-  ranking: columnHelper.accessor('ranking', {
-    header: 'Rank',
-    meta: { info: 'Its rank in the league, 1 best. Blank when unranked.', type: { kind: 'number' } },
-  }),
-  nationality: columnHelper.accessor('nationality', {
-    header: 'Country',
-    meta: { info: 'The country the player represents.', type: { kind: 'enum' } },
-  }),
-  shortName: columnHelper.accessor('shortName', {
-    header: 'Short name',
-    meta: { info: 'The team\'s short name, where space is tight.', type: { kind: 'text' } },
-  }),
-  abbreviation: columnHelper.accessor('abbreviation', {
-    header: 'Abbreviation',
-    meta: { info: 'The team\'s abbreviation as its feed sends it.', type: { kind: 'text' } },
-  }),
-  team: columnHelper.accessor((participant) => participant.roster?.teamName ?? null, {
-    id: 'team',
-    header: 'Team',
-    meta: { info: 'The team the player is on in the current Season, as the roster sync last read it.', type: { kind: 'text' } },
-  }),
-  position: columnHelper.accessor((participant) => participant.roster?.positionCode ?? null, {
-    id: 'position',
-    header: 'Position',
-    meta: { info: 'The player\'s position in the current Season, as the roster sync last read it.', type: { kind: 'text' } },
-  }),
-  rating: columnHelper.accessor((participant) => participant.roster?.rating ?? null, {
-    id: 'rating',
-    header: 'Rating',
-    meta: { info: 'The player\'s rating: their average score over their team\'s latest completed games, as the league\'s rating profile counts it. What player tiers and prices order by.', type: { kind: 'number' } },
-    // One decimal place reads cleanly; the stored rating keeps two.
-    cell: ({ getValue }) => <RatingCell rating={getValue()} />,
-  }),
-  ratingAsOf: columnHelper.accessor((participant) => (participant.roster?.ratingAsOf == null ? null : slotLabel(participant.roster.ratingAsOf)), {
-    id: 'ratingAsOf',
-    header: 'Rated as of',
-    meta: { info: 'The latest completed slot the rating counts.', type: { kind: 'text' } },
-  }),
-  feedId: columnHelper.accessor('feedId', {
-    header: 'Feed id',
-    meta: { info: 'The provider\'s id for it, which the syncs match on. Blank when no provider knows it.', type: { kind: 'text' } },
-  }),
-  lastInFeedAt: columnHelper.accessor('lastInFeedAt', {
-    header: 'Last in feed',
-    meta: { info: 'When a sync last saw it in the provider\'s feed.', type: { kind: 'datetime', direction: 'past' } },
-  }),
-} satisfies Record<ParticipantColumnId, unknown>;
+/** The columns some leagues have and others do not, a rating written in the viewer's `locale`. */
+function optionalColumns(locale: string): Record<ParticipantColumnId, DataGridColumns<ParticipantRow>[number]> {
+  return {
+    ranking: {
+      accessorKey: 'ranking',
+      header: displayString('page.rootAdmin.leagueParticipantsRank'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsRankInfo'), type: { kind: 'number' } },
+    },
+    nationality: {
+      accessorKey: 'nationality',
+      header: displayString('page.rootAdmin.leagueParticipantsCountry'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsCountryInfo'), type: { kind: 'enum' } },
+    },
+    shortName: {
+      accessorKey: 'shortName',
+      header: displayString('page.rootAdmin.leagueParticipantsShortName'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsShortNameInfo'), type: { kind: 'text' } },
+    },
+    abbreviation: {
+      accessorKey: 'abbreviation',
+      header: displayString('page.rootAdmin.leagueParticipantsAbbreviation'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsAbbreviationInfo'), type: { kind: 'text' } },
+    },
+    team: {
+      id: 'team',
+      accessorFn: (participant) => participant.roster?.teamName ?? null,
+      header: displayString('page.rootAdmin.leagueParticipantsTeam'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsTeamInfo'), type: { kind: 'text' } },
+    },
+    position: {
+      id: 'position',
+      accessorFn: (participant) => participant.roster?.positionCode ?? null,
+      header: displayString('page.rootAdmin.leagueParticipantsPosition'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsPositionInfo'), type: { kind: 'text' } },
+    },
+    rating: {
+      id: 'rating',
+      accessorFn: (participant) => participant.roster?.rating ?? null,
+      header: displayString('page.rootAdmin.leagueParticipantsRating'),
+      // One decimal place reads cleanly; the stored rating keeps two.
+      meta: {
+        info: displayString('page.rootAdmin.leagueParticipantsRatingInfo'),
+        type: { kind: 'figure', text: ({ roster }) => (roster?.rating == null ? '' : formatRating(roster.rating, locale)) },
+      },
+    },
+    ratingAsOf: {
+      id: 'ratingAsOf',
+      accessorFn: (participant) => (participant.roster?.ratingAsOf == null ? null : slotLabel(participant.roster.ratingAsOf)),
+      header: displayString('page.rootAdmin.leagueParticipantsRatedAsOf'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsRatedAsOfInfo'), type: { kind: 'text' } },
+    },
+    feedId: {
+      accessorKey: 'feedId',
+      header: displayString('page.rootAdmin.leagueParticipantsFeedId'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsFeedIdInfo'), type: { kind: 'text' } },
+    },
+    lastInFeedAt: {
+      accessorKey: 'lastInFeedAt',
+      header: displayString('page.rootAdmin.leagueParticipantsLastInFeed'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsLastInFeedInfo'), type: { kind: 'datetime', direction: 'past' } },
+    },
+  };
+}
 
 /** The League page's Participants grid columns for the ids `leagueParticipantColumnIds` chose. */
-export function leagueParticipantColumns(columnIds: readonly ParticipantColumnId[]) {
+export function leagueParticipantColumns(columnIds: readonly ParticipantColumnId[], locale: string): DataGridColumns<ParticipantRow> {
+  const optional = optionalColumns(locale);
   return [
-    columnHelper.accessor('name', {
-      header: 'Participant',
-      meta: { info: 'The player or team. ⤢ opens its details.', type: { kind: 'text' } },
-      cell: ({ getValue }) => <Text variant="strong">{getValue()}</Text>,
-    }),
-    ...columnIds.map((id) => OPTIONAL_COLUMNS[id]),
-    columnHelper.accessor('addedBy', {
-      header: 'Added by',
+    {
+      accessorKey: 'name',
+      header: displayString('page.rootAdmin.leagueParticipantsName'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsNameInfo'), type: { kind: 'name' } },
+    },
+    ...columnIds.map((id) => optional[id]),
+    {
+      accessorKey: 'addedBy',
+      header: displayString('page.rootAdmin.leagueParticipantsAddedBy'),
       meta: {
-        info: 'Feed: a sync found it in the provider\'s feed. Admin: added by hand.',
+        info: displayString('page.rootAdmin.leagueParticipantsAddedByInfo'),
         type: { kind: 'enum', order: ParticipantAddedByOrder, label: (value) => enumLabel('ParticipantAddedBy', value as ParticipantAddedBy) },
       },
-      cell: ({ getValue }) => enumLabel('ParticipantAddedBy', getValue()),
-    }),
-    columnHelper.accessor('createdAt', {
-      header: 'Added',
-      meta: { info: 'When it joined the league.', type: { kind: 'date', direction: 'past' } },
-    }),
+    },
+    {
+      accessorKey: 'createdAt',
+      header: displayString('page.rootAdmin.leagueParticipantsAdded'),
+      meta: { info: displayString('page.rootAdmin.leagueParticipantsAddedInfo'), type: { kind: 'date', direction: 'past' } },
+    },
   ];
 }

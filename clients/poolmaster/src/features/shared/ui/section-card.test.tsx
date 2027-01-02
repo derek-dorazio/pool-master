@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { resizeAll } from "@/test/resize-observer";
+import { actionOf } from "./action-of";
+import { refusalOf } from "./refusal";
 import { rowValueOf } from "./row-value";
 import { SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows, SectionStack, SectionTitle } from "./section-card";
 import { SectionFooterLink } from "./section-footer-link";
@@ -32,7 +34,7 @@ describe("SectionCard", () => {
 
   it("draws one decorative icon before the title, and names the section by its words alone", () => {
     render(
-      <SectionCard testId="card" icon={{ icon: Award, tone: "primary" }} title="Champions Cup">
+      <SectionCard testId="card" icon={{ icon: Award, tone: "accent" }} title="Champions Cup">
         <p>Body</p>
       </SectionCard>,
     );
@@ -426,6 +428,32 @@ describe("SectionRow setting layout", () => {
     );
 
     expect(within(screen.getByTestId("results")).getByRole("button", { name: "Turn off" })).toBeInTheDocument();
+  });
+
+  it("ends a value and the line under it at the row's right edge, where any other row starts both at the left", () => {
+    const event = { kind: "text", text: "Masters Tournament", detail: { kind: "text", text: "Augusta National" } } as const;
+    render(
+      <SectionRows>
+        <SectionRow layout="setting" name="Event" testId="setting" value={event} />
+        <SectionRow name="Event" testId="plain" value={event} />
+      </SectionRows>,
+    );
+
+    expect(within(screen.getByTestId("setting")).getByText((_words, element) => element?.getAttribute("data-align") === "end")).toHaveTextContent("Masters TournamentAugusta National");
+    expect(within(screen.getByTestId("plain")).getByText((_words, element) => element?.getAttribute("data-align") === "start")).toHaveTextContent("Masters TournamentAugusta National");
+  });
+
+  it("keeps a row's value beside an action the API holds, with the reason under the action", () => {
+    render(
+      <MemoryRouter>
+        <SectionRows>
+          <SectionRow aside={[actionOf.opens({ label: "Change", opens: () => undefined, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") })]} layout="setting" name="Boxes per team" testId="boxes" value="10" />
+        </SectionRows>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("boxes")).toHaveTextContent(/Boxes per team10.*This league is inactive/);
+    expect(screen.getByRole("button", { name: "Change" })).toHaveAccessibleDescription(/This league is inactive/);
   });
 });
 

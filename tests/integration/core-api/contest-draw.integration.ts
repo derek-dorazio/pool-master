@@ -23,7 +23,7 @@ import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { RosterPickPool } from '@poolmaster/shared/db';
-import { JobSchedule, BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import { JobSchedule, BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, LeaguePlan, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -413,6 +413,21 @@ describe('sweepstakes receipts, sent by the job the draw queues (#1171)', () => 
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
   });
 
+  it.each([
+    ['queued on Pro', LeaguePlan.PRO, null],
+    ['kept as not in the plan on Free', LeaguePlan.FREE, 'NOT_IN_PLAN'],
+  ])('has each entry\'s receipt %s, where receipts start at Pro (#4545)', async (_case, plan, skipReason) => {
+    const fixture = await seedOwnedDraw();
+    const { selections, runJobs } = wiring();
+    await getPrisma().league.updateMany({ where: { contests: { some: { id: fixture.contestId } } }, data: { plan } });
+
+    await asWriteRoute(() => viaCommissioner(fixture.userId)(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId })));
+    await runJobs();
+
+    await expect(getPrisma().emailMessage.findMany({ where: { contestId: fixture.contestId, templateKey: 'CONTEST_ENTRY_COMPLETED' }, select: { skipReason: true } }))
+      .resolves.toEqual(fixture.ownerIds.map(() => ({ skipReason })));
+  });
+
   it('queues no receipts job for a draw that is refused, as the job is written in the draw\'s own transaction', async () => {
     const fixture = await seedOwnedDraw();
     const { selections } = wiring();
@@ -598,7 +613,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     const syncedSlot = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
-      // The slot locks five minutes before its posted start, as the lock-time job a moved start queues locks it.
+      // The slot locks five minutes before its posted start, as the lock-time step of its write locks it.
       for (const row of rows) await refreshSlotLockRows(prisma, row.sportLeagueSeasonCompetitionSlotId);
     };
     const earlyFeed = await seedDueDraw(60);

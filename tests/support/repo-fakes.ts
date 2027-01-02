@@ -405,7 +405,7 @@ export function fakeLeagueInvitationRepo(
     findOutstandingByLeague: many(),
     findByCode: one(),
     findPendingByEmails: many(),
-    create: echoCreate('league-invitation'),
+    create: echoCreateIn('league-invitation', { sender: null }),
     createMany: echoCreateMany('league-invitation'),
     // A status move applies to the invitation `findById` answers, only while it reads PENDING.
     revokePending: jest.fn(async (id: string) => {
@@ -414,7 +414,7 @@ export function fakeLeagueInvitationRepo(
     }),
     renewPending: jest.fn(async (id: string, terms: { inviteCode: string; expiresAt: Date }) => {
       const invitation = await repo.findById(id);
-      return invitation?.status === InvitationStatus.PENDING ? { ...invitation, ...terms } : null;
+      return invitation?.status === InvitationStatus.PENDING ? { ...invitation, ...terms, sender: null } : null;
     }),
     recordUse: jest.fn(async (seen: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }) => {
       const invitation = await repo.findById(seen.id);
@@ -744,25 +744,25 @@ export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | n
 /** The contest as `findStatusSourceById` reads it: its type, draw and squares Game, and its covered slots' times. */
 export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSource | null {
   if (contest === null) return null;
-  const { contestType, drawnAt, squaresGame } = contest;
+  const { typeDefinition, drawnAt, squaresGame } = contest;
   const coveredSlots = contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, playOrder }));
-  return { contestType, drawnAt, squaresGame, coveredSlots };
+  return { typeDefinition, drawnAt, squaresGame, coveredSlots };
 }
 
 /** The contest as `findCurrentByLeague` reads it for the league's list: what a row shows, and its slots' own facts. */
 export function listedOf(contest: ContestWithSport): ListedContest {
-  const { leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
+  const { contestType, leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
   return {
-    ...openWindowOf(contest), leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
+    ...openWindowOf(contest), contestType, leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
     coveredSlots: contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber, playOrder }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber, playOrder })),
   };
 }
 
 /** The contest as `findOpenWindowsByLeague` reads it: its name, and what decides whether it takes entries now. */
 export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
-  const { id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds, coveredSlots } = contest;
+  const { id, name, status, typeDefinition, leagueStatus, drawnAt, squaresGame, sportEventIds, coveredSlots } = contest;
   return {
-    id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds,
+    id, name, status, typeDefinition, leagueStatus, drawnAt, squaresGame, sportEventIds,
     coveredSlots: coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, locksAt })),
   };
 }
@@ -867,6 +867,7 @@ export function fakeContestEntryStandingRepo(
     findWinnersByContests: many(),
     findSettledChampions: many(),
     findOfEntry: one(),
+    findPlacesOfEntries: many(),
     findSettledChampionOfEntry: one(),
     findSettledSurvivorSeasonOfEntry: one(),
     findSettledSurvivorStandings: many(),

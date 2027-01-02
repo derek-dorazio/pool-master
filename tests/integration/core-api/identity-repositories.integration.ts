@@ -554,7 +554,13 @@ describe('identity cluster repositories (#202)', () => {
 
       await expect(repo.findById(first.id)).resolves.toEqual(expect.objectContaining({ id: first.id, leagueId: league.id }));
       await expect(repo.findById('00000000-0000-0000-0000-000000000000')).resolves.toBeNull();
-      expect((await repo.findOutstandingByLeague(league.id)).map((row) => row.id)).toEqual([second.id, first.id]);
+      const listed = await repo.findOutstandingByLeague(league.id);
+      expect(listed.map((row) => row.id)).toEqual([second.id, first.id]);
+      const sender = { id: user.id, firstName: user.firstName, lastName: 'Inviter', username: user.username, email: user.email };
+      expect(listed.map((row) => row.sender)).toEqual([sender, sender]);
+
+      await prisma.leagueInvitation.update({ where: { id: first.id }, data: { invitedBy: null } });
+      expect((await repo.findOutstandingByLeague(league.id)).map((row) => row.sender)).toEqual([sender, null]);
     });
 
     it('lists every pending invite as outstanding, email or link and past its expiry or not, leaving out accepted and revoked ones', async () => {
@@ -638,6 +644,7 @@ describe('identity cluster repositories (#202)', () => {
       const { result, statements } = await recordStatements(() => repo.createMany(given));
 
       expect(result.map((row) => row.id)).toEqual(given.map((row) => row.id));
+      expect(result.map((row) => row.sender?.id)).toEqual([user.id, user.id, user.id]);
       expect(result.map((row) => [row.email, row.status, row.expiresAt])).toEqual([
         ['zed@integration.test', InvitationStatus.PENDING, expiresAt],
         ['amy@integration.test', InvitationStatus.PENDING, expiresAt],

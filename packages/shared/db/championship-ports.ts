@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, TemplateCoverageMode } from '../domain';
+import type { BackgroundJobRequest, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, TemplateCoverageMode, ContestTypeDefinition } from '../domain';
 import type { TrophySlotDefinition } from './championship-season-ports';
 import type { ProfileDeletion } from './sport-catalog-ports';
 
@@ -123,6 +123,8 @@ export interface YearCloseContest {
   id: string;
   name: string;
   contestType: ContestType;
+  /** What its contest type is. */
+  typeDefinition: ContestTypeDefinition;
   /** The setup it was made from; null for a contest made from none, which earns no trophy. */
   template: { id: string; name: string; coverageMode: TemplateCoverageMode } | null;
   /** The definitions of the Season slots it covers, each once, in play order. */
@@ -152,7 +154,7 @@ export type ClosedYearContestFinishRecord =
     squadId: string;
     outcome: typeof ClosedYearFinishOutcome.PLACED;
     place: number;
-    /** Entries sharing the place, the squad's own included. */
+    /** Squads tied at the place, this one included; a squad's own entries never count twice (#4624). */
     tiedCount: number;
     /** Tenths of a point under the year's frozen points profile, whether or not the contest counted. */
     points: number;

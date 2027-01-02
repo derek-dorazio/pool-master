@@ -1,28 +1,20 @@
 import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
-import { ContestStatus, formatContestTypeName, LeagueStatus } from '@poolmaster/contract';
-import { useMemo } from 'react';
+import { assertNever, ContestStatus, formatContestTypeName, type ContestType } from '@poolmaster/contract';
 import { useParams } from 'react-router';
 import type { ContestSummaryDto, FinishedContestDto } from '@/lib/api';
-import {
-  buildLeagueAdminContestCreatePath,
-  buildLeagueAdminContestPath,
-  buildLeagueContestTypesPath,
-} from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
-  Chip,
   ListPage,
-  Text,
   actionOf,
-  formatNumber,
+  refusalOf,
   useAddressChoice,
-  useDisplayPreferences,
   useListView,
   yearPickerProps,
   type DataGridColumns,
   type DetailFact,
 } from '@/features/shared/ui';
-import { contestRowActions, finishedContestRowActions } from './manage-contests-row-actions';
+import { currentContestRowActions, finishedContestRowActions } from './manage-contests-row-actions';
 import {
   contestFinishedYearsQueryOptions,
   currentContestRowsQueryOptions,
@@ -43,91 +35,90 @@ const CONTEST_VIEWS = {
 /** History's season, kept in the link so it survives a reload or a shared link. */
 const HISTORY_YEAR_PARAM = 'year';
 
-/** A contest in setup, open or live, or one that has finished, as its championship year lists it. */
-type ContestRow = ContestSummaryDto | FinishedContestDto;
-
-function isFinished(contest: ContestRow): contest is FinishedContestDto {
-  return 'completedAt' in contest;
-}
-
-/** The contest a row opens: none once a closed year's contest is gone. */
-function contestIdOf(contest: ContestRow): string | null {
-  return isFinished(contest) ? contest.contestId : contest.id;
-}
-
-/**
- * What the Event column shows and searches by: what a current contest is played on, as the API
- * names it (`eventName`: its event, or its Season when it covers several), and a finished one's
- * sports league.
- */
-function eventOf(contest: ContestRow): string {
-  if (isFinished(contest)) return contest.sportLeagueName;
-  return contest.eventName === null ? displayString('page.contests.contestsNoEvent') : eventNameLabel(contest.eventName);
-}
-
-/**
- * The date under what a contest is on: when a current one's entries close (Open) or when it starts
- * (Set up, Live), as its row answers them; when a finished one went final. The words follow the
- * status the API sent. None while the contest has no such date. Each of a current contest's events
- * is on its own page (#3980).
- */
-function dateOf(contest: ContestRow): DetailFact | null {
-  if (isFinished(contest)) {
-    return { kind: 'labelledDate', label: displayString('page.contests.contestsFinished'), value: contest.completedAt };
-  }
-  const isOpen = contest.status === ContestStatus.OPEN;
-  const value = isOpen ? contest.locksAt : contest.startsAt;
-  if (value === null) return null;
-  const label = isOpen
-    ? displayString('page.contests.contestsEntriesClose')
-    : contest.status === ContestStatus.DRAFT ? displayString('page.contests.contestsStarts') : displayString('page.contests.contestsStarted');
-  return { kind: 'labelledDate', label, value };
-}
-
-/** How many entries a finished contest ranked. A current contest's entries are counted on its own page, which lists them (#3980). */
-function RankedEntriesCell({ contest }: { contest: FinishedContestDto }) {
-  const { locale } = useDisplayPreferences();
-  return <Text numeric size="inherit">{formatNumber(contest.rankedEntryCount, locale)}</Text>;
-}
-
-/** The rows keep the API's order (#3140), so no column sorts; the search reads the name and the event. */
-const COLUMNS: DataGridColumns<ContestRow> = [
-  {
+/** What a contest is and its type, for either view. The rows keep the API's order (#3140), so no column sorts. */
+function contestColumn<TRow extends { name: string; contestType: ContestType }>(): DataGridColumns<TRow>[number] {
+  return {
     id: 'contest',
     header: displayString('page.contests.contestsContest'),
     accessorFn: (contest) => contest.name,
     enableSorting: false,
     enableColumnFilter: false,
     meta: { type: { kind: 'name', detail: ({ contestType }) => ({ kind: 'text', text: formatContestTypeName(contestType) }) } },
-  },
-  {
+  };
+}
+
+/** Where a contest stands, as the enum's badge. */
+function statusColumn<TRow>(statusOf: (contest: TRow) => ContestStatus): DataGridColumns<TRow>[number] {
+  return {
     id: 'status',
     header: displayString('page.contests.contestsStatus'),
-    accessorFn: (contest) => (isFinished(contest) ? ContestStatus.COMPLETED : contest.status),
+    accessorFn: statusOf,
     enableColumnFilter: false,
     enableGlobalFilter: false,
     enableSorting: false,
     meta: { type: { kind: 'status', enumName: 'ContestStatus' } },
-  },
-  {
+  };
+}
+
+/** What a contest is on, which the search also finds it by, over the one date its row shows. */
+function eventColumn<TRow>(eventOf: (contest: TRow) => string, dateOf: (contest: TRow) => DetailFact | null): DataGridColumns<TRow>[number] {
+  return {
     id: 'event',
     header: displayString('page.contests.contestsEvent'),
     accessorFn: eventOf,
     enableColumnFilter: false,
     enableSorting: false,
     meta: { screen: 'foldsUnderName', type: { kind: 'text', detail: dateOf } },
-  },
+  };
+}
+
+/** A date with its words, or none while the API has no such date. */
+function labelledDate(label: string, value: string | null): DetailFact | null {
+  return value === null ? null : { kind: 'labelledDate', label, value };
+}
+
+/** The date a current contest's row shows, each status's own: when entries close while it is open, else when it starts or started. */
+function currentDateOf(contest: ContestSummaryDto): DetailFact | null {
+  switch (contest.status) {
+    case ContestStatus.DRAFT:
+      return labelledDate(displayString('page.contests.contestsStarts'), contest.startsAt);
+    case ContestStatus.OPEN:
+      return labelledDate(displayString('page.contests.contestsEntriesClose'), contest.locksAt);
+    case ContestStatus.ACTIVE:
+    case ContestStatus.COMPLETED:
+      return labelledDate(displayString('page.contests.contestsStarted'), contest.startsAt);
+    default:
+      return assertNever(contest.status);
+  }
+}
+
+/** Active: each contest by the one event or Season the API names it on. Its entries are counted on its own page (#3980). */
+const CURRENT_COLUMNS: DataGridColumns<ContestSummaryDto> = [
+  contestColumn(),
+  statusColumn((contest) => contest.status),
+  eventColumn(
+    ({ eventName }) => (eventName === null ? displayString('page.contests.contestsNoEvent') : eventNameLabel(eventName)),
+    currentDateOf,
+  ),
 ];
 
-/** Only History counts entries: the ones each finished contest ranked. */
-const HISTORY_COLUMNS: DataGridColumns<ContestRow> = [
-  ...COLUMNS,
+/** History: each finished contest by its sports league, with how many entries it ranked. */
+const FINISHED_COLUMNS: DataGridColumns<FinishedContestDto> = [
+  contestColumn(),
+  // Every contest this read answers has gone final; the row carries no status of its own.
+  statusColumn(() => ContestStatus.COMPLETED),
+  eventColumn(
+    ({ sportLeagueName }) => sportLeagueName,
+    ({ completedAt }) => labelledDate(displayString('page.contests.contestsFinished'), completedAt),
+  ),
   {
     id: 'entries',
     header: displayString('page.contests.contestsEntries'),
+    accessorFn: ({ rankedEntryCount }) => rankedEntryCount,
+    enableColumnFilter: false,
     enableGlobalFilter: false,
     enableSorting: false,
-    cell: ({ row }) => (isFinished(row.original) ? <RankedEntriesCell contest={row.original} /> : null),
+    meta: { type: { kind: 'number' } },
   },
 ];
 
@@ -140,53 +131,58 @@ const HISTORY_COLUMNS: DataGridColumns<ContestRow> = [
 export function ManageContestsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
-  const { league } = useLeagueContext(leagueCode);
+  const { changeRefusal, league } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const isHistory = useListView(CONTEST_VIEWS) === 'history';
   const { data: finishedYears } = useContestFinishedYearsQuery(leagueId);
-  const years = useMemo(() => finishedYears ?? [], [finishedYears]);
+  const years = finishedYears ?? [];
   const [chosenYear] = useAddressChoice(HISTORY_YEAR_PARAM, years.map(String));
+  const refusal = refusalOf('LeagueChangeRefusal', changeRefusal);
 
-  if (!league) {
-    return null;
+  // What the list is, whichever view is chosen.
+  const list = {
+    create: { label: displayString('page.contests.contestsCreateContest'), refusal, to: pathTo('createContest', { leagueCode }) },
+    firstUse: { title: displayString('page.contests.contestsNoneYet'), body: displayString('page.contests.contestsCreateFirst') },
+    header: {
+      title: displayString('page.contests.contestsTitle'),
+      actions: [actionOf.goes({
+        label: displayString('page.contests.contestsContestTypes'),
+        testId: 'manage-contests-contest-types-link',
+        to: pathTo('contestTypes', { leagueCode }),
+      })],
+    },
+    rowNoun: 'page.shared.gridRowContest',
+    search: displayString('page.contests.contestsFind'),
+    testId: 'manage-contests',
+    views: CONTEST_VIEWS,
+  } as const;
+
+  if (isHistory) {
+    return (
+      <ListPage<FinishedContestDto>
+        {...list}
+        {...historyRead(leagueId, chosenYear)}
+        columns={FINISHED_COLUMNS}
+        row={{ to: ({ contestId }) => (contestId === null ? null : pathTo('manageContest', { leagueCode, contestId })) }}
+        rowName={({ name }) => name}
+        rowActions={(contest) => finishedContestRowActions(contest, leagueCode)}
+        // History's season sits beside History, the view it narrows.
+        viewFilter={years.length > 0
+          ? yearPickerProps({ param: HISTORY_YEAR_PARAM, testId: 'manage-contests-history-year', years: years.map((year) => ({ year })) })
+          : undefined}
+      />
+    );
   }
-
   return (
-    <ListPage<ContestRow>
-      {...(isHistory ? historyList(leagueId, chosenYear) : { loading: displayString('page.contests.contestsLoading'), failed: displayString('page.contests.contestsLoadFailed'), read: currentContestRowsQueryOptions(leagueId) })}
-      columns={isHistory ? HISTORY_COLUMNS : COLUMNS}
-      create={league.status === LeagueStatus.ACTIVE
-        ? { label: displayString('page.contests.contestsCreateContest'), to: buildLeagueAdminContestCreatePath(leagueCode) }
-        : undefined}
-      firstUse={{ title: displayString('page.contests.contestsNoneYet'), body: displayString('page.contests.contestsCreateFirst') }}
-      header={{
-        title: displayString('page.contests.contestsTitle'),
-        ...(league.status === LeagueStatus.ACTIVE
-          ? {
-              actions: [actionOf.goes({
-                label: displayString('page.contests.contestsContestTypes'),
-                testId: 'manage-contests-contest-types-link',
-                to: buildLeagueContestTypesPath(leagueCode),
-              })],
-            }
-          : { status: <Chip tone="inactive">{displayString('page.contests.contestsLeagueInactive')}</Chip> }),
-      }}
-      row={{
-        to: (contest) => {
-          const contestId = contestIdOf(contest);
-          return contestId === null ? null : buildLeagueAdminContestPath(leagueCode, contestId);
-        },
-      }}
-      rowActions={(contest) => (isFinished(contest) ? finishedContestRowActions(contest, leagueCode) : contestRowActions(contest, { leagueCode, leagueId }))}
-      rowName={(contest) => contest.name}
-      rowNoun="page.shared.gridRowContest"
-      search={displayString('page.contests.contestsFind')}
-      testId="manage-contests"
-      // History's season sits beside History, the view it narrows.
-      viewFilter={isHistory && years.length > 0
-        ? yearPickerProps({ param: HISTORY_YEAR_PARAM, testId: 'manage-contests-history-year', years })
-        : undefined}
-      views={CONTEST_VIEWS}
+    <ListPage<ContestSummaryDto>
+      {...list}
+      columns={CURRENT_COLUMNS}
+      failed={displayString('page.contests.contestsLoadFailed')}
+      loading={displayString('page.contests.contestsLoading')}
+      read={currentContestRowsQueryOptions(leagueId)}
+      row={{ to: ({ id }) => pathTo('manageContest', { leagueCode, contestId: id }) }}
+      rowName={({ name }) => name}
+      rowActions={(contest) => currentContestRowActions(contest, { leagueCode, leagueId, refusal })}
     />
   );
 }
@@ -195,7 +191,7 @@ export function ManageContestsPage() {
  * History's read: the chosen year's finished contests. Until a year is known the list waits on the
  * league's finished years, and a league with none has nothing to list.
  */
-function historyList(leagueId: string, year: string | null) {
+function historyRead(leagueId: string, year: string | null) {
   const loading = displayString('page.contests.contestsLoadingFinished');
   if (year === null) {
     return { loading, read: { ...contestFinishedYearsQueryOptions(leagueId), select: (): FinishedContestDto[] => [] } };

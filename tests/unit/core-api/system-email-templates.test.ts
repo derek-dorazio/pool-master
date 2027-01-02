@@ -1,6 +1,7 @@
 import {
   BRAND_COLORS,
   EmailTemplateKey,
+  PRODUCT_NAME,
   ContestResultsKind,
   EntryReceiptKind,
   EntryReminderKind,
@@ -772,12 +773,16 @@ describe('pool-master-98i system email templates', () => {
       const line = 'commissioner sent you this reminder.';
       const data = { ...base, standing: { kind: EntryReminderKind.NOT_ENTERED } } as const;
 
-      const manual = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', { ...data, sentByCommissioner: true }, UTC);
+      const manual = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER_SEND', { ...data, sentByCommissioner: true }, UTC);
+      expect(manual.templateKey).toBe('CONTEST_ENTRY_REMINDER_SEND');
       expect(manual.text).toContain(line);
       expect(manual.html).toContain(line);
 
       const automatic = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', data, UTC);
+      expect(automatic.templateKey).toBe('CONTEST_ENTRY_REMINDER');
       expect(automatic.text).not.toContain(line);
+      // The same email but for that one line: nothing else is written twice.
+      expect(manual.subject).toBe(automatic.subject);
       expect(automatic.html).not.toContain(line);
     });
 
@@ -1348,5 +1353,59 @@ describe('the root admins\' automatic Re-settle email', () => {
     expect(notComplete.subject).toBe('Re-settle needs you: Week 12 of NFL Regular Season');
     expect(notComplete.text).toContain('have not completed it again for a day');
     expect(notComplete.text).not.toContain('Contests on the slot');
+  });
+});
+
+describe('the root admin event emails read their words from the display strings', () => {
+  const draft = EMAIL_TEMPLATE_FIXTURES.EVENT_STILL_DRAFT;
+  const resettled = EMAIL_TEMPLATE_FIXTURES.SLOT_RESETTLED_AUTOMATICALLY;
+
+  it.each([
+    { daysLeft: 1, stillNeeded: ['its prices have not been assigned'] },
+    { daysLeft: 6, stillNeeded: [] },
+  ])('writes the Still in draft email with $daysLeft day(s) left and $stillNeeded.length thing(s) needed in the display strings\' words', ({ daysLeft, stillNeeded }) => {
+    const data = { ...draft, daysLeft, stillNeeded };
+    const message = renderSystemEmailTemplate('EVENT_STILL_DRAFT', data, UTC);
+    const intro = displayString('email.eventStillDraft.intro', { count: daysLeft, event: data.eventName, day: 'Thu, Apr 8, 2027' });
+    const needed = stillNeeded.length > 0
+      ? `${displayString('email.eventStillDraft.stillNeeded')}:`
+      : displayString('email.eventStillDraft.ready');
+
+    expect(message.subject).toBe(displayString('email.eventStillDraft.subject', { event: data.eventName }));
+    expect(message.html).toContain(displayString('email.eventStillDraft.title'));
+    expect(message.text).toContain(intro);
+    expect(message.text).toContain(needed);
+    expect(message.text).toContain(`${displayString('email.eventStillDraft.openEvent')}: ${data.eventAdminUrl}`);
+  });
+
+  it.each(['RESETTLED', 'CONTESTS_NOT_RESETTLED', 'SLOT_NOT_COMPLETE', 'YEAR_CLOSED'] as const)(
+    'writes the automatic re-settle email for the %s outcome in the display strings\' words',
+    (outcome) => {
+      const message = renderSystemEmailTemplate('SLOT_RESETTLED_AUTOMATICALLY', { ...resettled, outcome }, UTC);
+      const what = displayString('email.slotResettledAutomatically.slotOfEvent', { slot: resettled.slotName, event: resettled.eventName });
+
+      expect(message.subject).toBe(displayString(`email.slotResettledAutomatically.subject_${outcome}`, { what }));
+      expect(message.html).toContain(displayString(`email.slotResettledAutomatically.title_${outcome}`));
+      expect(message.text).toContain(displayString(`email.slotResettledAutomatically.intro_${outcome}`, { what }));
+      expect(message.text).toContain(`${displayString('email.slotResettledAutomatically.contestsOnSlot')}:`);
+      for (const contest of resettled.contests) {
+        const state = displayString(`email.slotResettledAutomatically.state_${contest.state}`);
+        expect(message.text).toContain(`${contest.contestName} (${contest.leagueName}): ${state}`);
+      }
+      expect(message.text).toContain(`${displayString('email.slotResettledAutomatically.openEvent')}: ${resettled.eventAdminUrl}`);
+    },
+  );
+});
+
+describe('the root admin test email reads its words from the display strings', () => {
+  it('writes the subject, title and both sentences in the display strings\' words', () => {
+    const data = EMAIL_TEMPLATE_FIXTURES.EMAIL_TEST;
+    const message = renderSystemEmailTemplate('EMAIL_TEST', data, UTC);
+    const words = { environment: data.environment };
+
+    expect(message.subject).toBe(displayString('email.emailTest.subject', { product: PRODUCT_NAME, ...words }));
+    expect(message.html).toContain(displayString('email.emailTest.title'));
+    expect(message.text).toContain(displayString('email.emailTest.sent', { name: data.requestedBy, when: 'Oct 23, 2026, 4:20 PM UTC', ...words }));
+    expect(message.text).toContain(displayString('email.emailTest.working'));
   });
 });

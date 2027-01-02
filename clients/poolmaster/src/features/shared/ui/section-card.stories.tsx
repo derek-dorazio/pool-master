@@ -3,6 +3,8 @@ import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
 import { Award, Eye } from "lucide-react";
 import { Button } from "./button";
+import { actionOf } from "./action-of";
+import { refusalOf } from "./refusal";
 import { Checkbox } from "./form-field";
 import {
   SectionBody,
@@ -247,7 +249,7 @@ export const ReadsTryAgain: StoryObj = {
 /** One icon before the title, and before a row's name; a row's (?) says how it works. */
 export const WithIcons: Story = {
   args: {
-    icon: { icon: Award, tone: "primary" },
+    icon: { icon: Award, tone: "accent" },
     title: "Champions Cup",
     children: (
       <SectionRows>
@@ -289,6 +291,7 @@ export const RowValues: Story = {
       <SectionRows>
         <SectionRow layout="setting" name="Clock" value="24 hour" />
         <SectionRow layout="setting" name="Status" value={{ kind: "status", enumName: "UserStatus", value: UserStatus.ACTIVE }} />
+        <SectionRow layout="setting" name="Event" value={{ kind: "text", text: "Masters Tournament · Augusta National", detail: { kind: "labelledDate", label: "Starts", value: "2027-04-08T12:00:00.000Z" } }} />
         <SectionRow layout="setting" name="Description" valueNone="Not set" />
         <SectionRow layout="setting" name="Commissioners" valueState="loading" />
         <SectionRow layout="setting" name="Favorite sports" valueState="failed" />
@@ -297,3 +300,27 @@ export const RowValues: Story = {
     ),
   },
 };
+
+const leagueHolds = refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE");
+
+/** An action the API holds, in the title and on settings rows: its reason stands under it at the right edge, and every value stays on screen. */
+export const HeldActions: Story = {
+  args: {
+    title: "Contest",
+    trailing: [actionOf.edit({ refusal: leagueHolds, to: "/edit" })],
+    children: (
+      <SectionRows>
+        <SectionRow layout="setting" name="Name" value="Golf Tiered Pool" />
+        <SectionRow
+          aside={[actionOf.opens({ label: "Change", opens: () => undefined, refusal: leagueHolds })]}
+          layout="setting"
+          name="Event"
+          value={{ kind: "text", text: "Masters Tournament · Augusta National", detail: { kind: "labelledDate", label: "Starts", value: "2027-04-08T12:00:00.000Z" } }}
+        />
+        <SectionRow aside={[actionOf.opens({ label: "Change", opens: () => undefined, refusal: leagueHolds })]} layout="setting" name="Boxes per team" value="10" />
+      </SectionRows>
+    ),
+  },
+};
+/** Held actions on a phone: the action takes the line under its value. */
+export const HeldActionsOnAPhone: Story = { ...HeldActions, globals: { viewport: { value: "phone", isRotated: false } } };

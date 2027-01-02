@@ -7,8 +7,8 @@
  * `Tile` nested inside it. The one exception is the page's hero: a `PanelCard` with a `photo` whose
  * content holds the page's level 1 title. It compares each file's count with `scripts/titled-tile-baseline.json`, the titled tiles
  * member and event pages still hold until their own cleanup tickets reach them. Billing and site
- * admin hold none. Commissioner tools hold one: `contests/contest-status-card.tsx`, the contest
- * lifecycle panel that #1609 replaces; no other Commissioner tools file is ever listed.
+ * admin hold none. Commissioner tools hold one:
+ * `contests/components/lifecycle-panel.tsx`, the panel at the top of Manage contest; no other Commissioner tools file is ever listed.
  *
  * Like the text-style check it fails both ways: a file over its baseline has a new titled tile
  * (use `SectionCard`), and a file under it has been cleaned up, so its entry comes down in the

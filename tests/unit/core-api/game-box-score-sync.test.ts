@@ -1,6 +1,6 @@
 import { readingThenWriting } from '../../support/fetch-then-write';
 import type { GamePlayerStatRepository, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
-import { CodedError, ParticipantType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ProviderCode, SyncRowFailureReason, CodedError, ParticipantType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
@@ -11,6 +11,8 @@ import { syncedBy } from '../../support/selected-mapping';
 import { NO_STANDING_OVERRIDES } from '../../support/standing-overrides';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import type { WholeSportLeague } from '../../support/sport-league-reads';
+import type { FeedRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { allRead } from '../../support/feed-rows';
 
 /**
  * A league's box score read (#2026): a league must be on a provider plan with player stats, or it
@@ -31,7 +33,7 @@ const GAME: StatGame = {
   sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-chiefs' }, { sportEventRoundMatchSideId: 'side-2', participantId: 'team-bills' }],
 };
 
-function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: string, ids: readonly string[]) => Promise<ProviderPlayerGameStats[]>; league?: WholeSportLeague | null; years?: typeof OPEN_CHAMPIONSHIP_YEARS } = {}) {
+function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: string, ids: readonly string[]) => Promise<FeedRows<ProviderPlayerGameStats>>; league?: WholeSportLeague | null; years?: typeof OPEN_CHAMPIONSHIP_YEARS } = {}) {
   const league = options.league === undefined
     ? buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl', providerHasPlayerStats: options.hasPlayerStats ?? true })) })
     : options.league;
@@ -66,7 +68,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     boxScoreSource: {
       listBoxScores: (sportLeagueId, _eventReadId, ids) => {
         asked.push(ids);
-        return options.source?.(sportLeagueId, ids) ?? Promise.resolve([{ providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', teamExternalId: '12', stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }] }]);
+        return options.source?.(sportLeagueId, ids) ?? Promise.resolve(allRead([{ providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', teamExternalId: '12', stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }] }]));
       },
     },
     stats,
@@ -108,6 +110,16 @@ describe('GameBoxScoreSync', () => {
     expect(asked).toEqual([['7001']]);
     expect(rows().map((row) => `${row.participantId}:${row.sportEventRoundMatchSideId}:${row.stat}=${String(row.value)}`)).toEqual(['mahomes:side-1:PASSING_YARDS=291']);
     expect(resolved).toEqual([ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]);
+  });
+
+  it('counts a Game whose box score could not be read as a FAILED row, never as a Game read or one with no stats (#4494)', async () => {
+    const failed = { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, error: 'a line names no player', providerCode: ProviderCode.BALLDONTLIE, externalId: '7001' };
+    const { sync, rows } = harness({ source: () => Promise.resolve({ rows: [], failedRows: [failed] }) });
+
+    const result = await sync.syncGames('league-nfl', 'event-1', ['game-1']);
+
+    expect(result).toMatchObject({ usedRows: 0, gamesRead: 0, writeDiagnostics: { rows: [failed] } });
+    expect(rows()).toEqual([]);
   });
 
   it('writes no stat of an event whose championship year has begun to close, naming each Game the provider sent lines for in a YEAR_CLOSED row (#4017)', async () => {

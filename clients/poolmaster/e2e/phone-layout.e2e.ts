@@ -162,7 +162,7 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     });
     expect(saved.ok(), `PUT event email settings answered ${saved.status()}`).toBe(true);
     await page.goto(`/league/${leagueCode}/admin/contests/new`);
-    const picker = page.getByTestId('create-contest-league-picker');
+    const picker = page.getByTestId('create-contest-leagues-picker');
     await expect(picker).toBeInViewport({ ratio: 1 });
     const chosen = picker.locator('option:checked');
     await expect(chosen).toContainText(favorite.name);
@@ -233,6 +233,8 @@ test('a page opened from the foot of a long page opens at the top, and Back retu
   await page.getByTestId('app-shell-footer-how-to-play').tap();
   // The contest types are read from the API and fill most of the page: its foot is not in place before them.
   await expect(page.locator('[data-testid^="how-to-play-format-"]').first()).toBeVisible();
+  // The events coming up are a second read under them: a row arriving after the position is noted moves the foot down.
+  await page.waitForLoadState('networkidle');
   const plansLink = page.getByTestId('app-shell-footer-plans');
   await plansLink.scrollIntoViewIfNeeded();
   const leftAt = await scrolledTo();

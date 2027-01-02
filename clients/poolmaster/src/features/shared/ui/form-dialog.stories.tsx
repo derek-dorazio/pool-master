@@ -1,7 +1,10 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { queryOptions } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as isRefused, gallerySaves as saves } from "@/test/form-gallery-sample";
+import { apiWrite } from "@/lib/api-writes";
+import { answerAfter } from "@/test/gallery-sends";
 import { Button } from "./action-button";
 import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
@@ -58,7 +61,7 @@ const meta = {
         piece: { FormDialog },
         kind: "composite",
         job: "The one form, in a dialog. It checks from the API's request schema, saves, says a refusal at its top, keeps Save off until something changes, and asks before discarding changes.",
-        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. `creates` makes it a form for a new thing.",
+        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. `creates` makes it a form for a new thing. Give it `reads` when its choices are not on the page because most visits never open it: it reads them as it opens. A write that asks first is asked here.",
         notWhen: [
           { when: "there are more fields, a field that needs room, or sections", use: { FormPage } },
           { when: "it is a one-way action with nothing to fill in", use: { Button } },
@@ -79,3 +82,62 @@ export const Saves: Story = { args: { write: saves } };
 export const Refused: Story = { args: { write: isRefused } };
 /** The API rules the form out now: the button and every field are held, and the dialog says why above the fields. */
 export const RuledOut: Story = { args: { refusal: refusalOf("SquadChangeRefusal", "SQUAD_INACTIVE"), write: saves } };
+
+type Weeks = { id: string; label: string; isCurrent: boolean }[];
+const zMoveContest = z.object({ weekId: z.string().min(1) });
+
+/** The dialog with `reads`: its choices are read when it opens, by a read that stands in for a generated one. */
+function ChangeWeek({ name, send }: { name: string; send: () => Promise<Weeks> }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)} variant="secondary">Change week</Button>
+      <FormDialog
+        failed="We couldn't load the weeks."
+        fields={(field, weeks) => [field.select("weekId", { label: "Starts with", options: weeks.map(({ id, label }) => ({ value: id, label })) })]}
+        loading="Loading the weeks..."
+        onClose={() => setOpen(false)}
+        open={open}
+        reads={queryOptions({ queryKey: ["story", "form-dialog", name], queryFn: send, retry: false })}
+        request={(values) => ({ path: { id: "contest-1" }, body: values })}
+        schema={zMoveContest}
+        testId="change-week"
+        title="Change week"
+        values={(weeks) => ({ weekId: weeks.find(({ isCurrent }) => isCurrent)?.id ?? "" })}
+        write={saves}
+      />
+    </>
+  );
+}
+
+const WEEKS: Weeks = [{ id: "1", label: "Week 1", isCurrent: false }, { id: "2", label: "Week 2", isCurrent: true }];
+
+/** With `reads`, once the read has answered: the form starts from the answer, with the keyboard on its first field. */
+export const ReadAsItOpens: StoryObj = { render: () => <ChangeWeek name="answers" send={() => Promise.resolve(WEEKS)} /> };
+/** With `reads`, before the answer: the loading line stands in the fields' place, Save is off, and Cancel leaves without a question. */
+export const WaitingForItsRead: StoryObj = { render: () => <ChangeWeek name="waits" send={() => new Promise(() => undefined)} /> };
+/** With `reads`, when the read went wrong: the failed line with Try again stands in the fields' place. */
+export const ReadFailed: StoryObj = { render: () => <ChangeWeek name="fails" send={() => Promise.reject(new Error("offline"))} /> };
+
+const asksToSave = apiWrite<{ ok: boolean }, { path: { id: string }; body: z.output<typeof zUpdateTeamRequest> }>(() => ({ mutationFn: answerAfter(1500, () => ({ ok: true })) }), {
+  invalidates: () => [],
+  asks: { title: ({ body }) => `Rename the team to ${body.name}?`, confirmLabel: "Rename", sentence: () => "Everyone in the league sees the new name." },
+  log: { feature: "gallery", action: "gallery.rename" },
+});
+
+/** Its write asks: change the name and Save. Once the fields pass, the question opens with what was typed, and confirming saves. */
+export const AsksFirst: StoryObj = {
+  render: () => (
+    <FormDialog
+      fields={(field) => [field.text("name", { label: "Team name" })]}
+      onClose={() => undefined}
+      open
+      request={(body) => ({ path: { id: "team-1" }, body })}
+      schema={zUpdateTeamRequest}
+      testId="rename-team"
+      title="Rename team"
+      values={{ name: "Big Dawgs", motto: "", iconKey: "STAR" }}
+      write={asksToSave}
+    />
+  ),
+};

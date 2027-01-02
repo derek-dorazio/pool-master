@@ -5,7 +5,7 @@
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { type FastifyInstance } from 'fastify';
-import type { EventPageListResponse, EventPageResponse } from '@poolmaster/shared/dto';
+import type { EventPageListResponse, EventPageResponse, EventPageScoringProfilesResponse } from '@poolmaster/shared/dto';
 import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode, LeaguePhase, MatchFormat, SlotKind, type ContestTemplateSlot } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
@@ -88,6 +88,7 @@ async function appClosingAt(cutoffs: Array<() => Date | null>, now: () => Date =
   await app.register(etagPlugin, { now, publicLifetimes: TEST_TUNING.cache.public });
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);
+    scope.get('/scoring-profiles', handlers.getScoringProfiles);
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
     scope.get('/:sportUrlSegment/:urlSegment', handlers.getEventPageAtSportAddress);
   }, { prefix: '/api/v1/event-pages' });
@@ -158,6 +159,16 @@ describe('event page routes (#1181)', () => {
     await app.close();
   });
 
+  it('answers EVENT_PAGE_NOT_FOUND for an address whose league is empty, never the page kept from the address with no league in it (#4657)', async () => {
+    const { app } = await appClosingAt([inSeconds(7200)]);
+
+    const kept = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+    const empty = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football//championship-weekend' });
+
+    expect([kept.statusCode, empty.statusCode, empty.json<{ error: { code: string } }>().error.code]).toEqual([200, 404, 'EVENT_PAGE_NOT_FOUND']);
+    await app.close();
+  });
+
   it('reads a page afresh, rather than answering from this task\'s copy, once an offer in the copy has closed', async () => {
     let now = new Date();
     const closesFirst = new Date(now.getTime() + 20_000);
@@ -184,6 +195,21 @@ describe('event page routes (#1181)', () => {
 
     expect(computed()).toBe(1);
     await app.close();
+  });
+
+  it('answers a contest type\'s scoring profiles from the same kept read as its list of pages, with the same time to ask again', async () => {
+    const now = new Date('2026-12-01T12:00:00.000Z');
+    const closesAt = new Date(now.getTime() + 100_000);
+    const { app, computed } = await appClosingAt([() => closesAt], () => now);
+
+    const list = await app.inject({ method: 'GET', url: '/api/v1/event-pages?contestType=TIERED' });
+    const profiles = await app.inject({ method: 'GET', url: '/api/v1/event-pages/scoring-profiles?contestType=TIERED' });
+    await app.close();
+
+    expect(computed()).toBe(1);
+    expect(profiles.json<EventPageScoringProfilesResponse>()).toEqual({ scoringProfiles: [], answeredAt: now.toISOString(), checkAgainAt: closesAt.toISOString() });
+    expect(list.json<EventPageListResponse>().checkAgainAt).toBe(closesAt.toISOString());
+    expect(profiles.headers['cache-control']).toBe('public, max-age=100, s-maxage=100');
   });
 
   it('answers a page with its next up, and keeps it no longer than the next up\'s offers show as they do (#3140)', async () => {

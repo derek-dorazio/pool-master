@@ -1,6 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import type { QueryKey } from "@tanstack/react-query";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { ActionData } from "./action-data";
 import { DataGrid, type DataGridProps, type DataGridViews } from "./data-grid";
@@ -10,6 +10,7 @@ import { Page, type PageFacts } from "./page";
 import { RowActionsMenu } from "./row-actions-menu";
 import type { RowNoun } from "./row-count-text";
 import { ReadStates } from "./read-states";
+import { RowsLeaving } from "./row-focus";
 import { EmptyState } from "./state";
 import { useListCreate, type ListCreate } from "./use-list-create";
 import { useReads, type ReadsState } from "./use-reads";
@@ -61,7 +62,15 @@ type RowMenu<TRow> =
       rowName: (row: TRow) => string;
     };
 
-export type ListProps<TRow extends { id: string }> = {
+/**
+ * What tells one row from another: its `id`. A row the API knows by another key of its own (a
+ * year, a provider's code) says which with `rowId`, as text. It is one value the row already has,
+ * never two joined: a row that needs two is a gap in the API's answer.
+ */
+type RowKey<TRow> = [TRow] extends [{ id: string }] ? { rowId?: never } : { rowId: (row: TRow) => string };
+
+/** What the list runs on, whichever way its rows are told apart. */
+type ListParts<TRow extends object> = {
   columns: DataGridColumns<TRow>;
   /** What did not load, when the shared sentence is too little. */
   failed?: string;
@@ -79,17 +88,19 @@ export type ListProps<TRow extends { id: string }> = {
   search?: string;
   /**
    * The list's own test id, which names its parts: `-table`, `-row-<id>`, `-actions-<id>`,
-   * `-search`, `-create`, `-loading`, `-error`, `-empty` (nothing in it yet).
+   * `-search`, `-create`, `-loading`, `-error`, `-empty` and `-first-use` (nothing in it yet).
    */
   testId: string;
   /** Names what the list keeps in the link: its sort and filters, and `<urlKey>-row`. Two lists on one page take different ones. */
   urlKey?: string;
 } & EmptyWords<TRow> & RowMenu<TRow>;
 
+export type ListProps<TRow extends object> = ListParts<TRow> & RowKey<TRow>;
+
 /** `Omit` that keeps each side of an either-or. */
 type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Omit<TProps, TKey> : never;
 
-type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
+type ListPageProps<TRow extends object> = ListProps<TRow> & {
   /** What the list is for making: its one Create button, last in the header. */
   create?: ListCreate;
   /** The page's header as data, as `Page` takes it, its other actions made with `actionOf`. The list has its own search. */
@@ -105,7 +116,7 @@ type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
  * is chosen and gives that view's `read`, `loading` and `failed`, and the read's `select` passes on
  * the API's `noneInAnyView`, since an empty view does not say the others are empty. A
  * row that opens a dialog is kept in the link (`?<urlKey>-row=<id>`): the link opens it again, and
- * Back closes it. The rows keep the API's order until the person sorts or filters them.
+ * Back closes it. Rows with no `id` say what tells them apart with `rowId`. The rows keep the API's order until the person sorts or filters them.
  *
  * Use it for: a page whose body is one list that can grow (a league's contests, the customers'
  * leagues).
@@ -114,7 +125,7 @@ type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
  * searched or sorted (`SectionCard` rows, or `SimpleTable`); a leaderboard, or rows under group
  * headings (`DataGrid`).
  */
-export function ListPage<TRow extends { id: string }>({ create, header, ...list }: ListPageProps<TRow>) {
+export function ListPage<TRow extends object>({ create, header, ...list }: ListPageProps<TRow>) {
   const making = useListCreate(create, list.testId);
   return (
     <Page header={{ ...header, actions: [...making.actions, ...(header.actions ?? [])] }} testId={list.testId}>
@@ -125,44 +136,71 @@ export function ListPage<TRow extends { id: string }>({ create, header, ...list 
 }
 
 /** The one list behind `ListPage` and `ListSection`: a `DataGrid` given everything a list in this app always has. */
-export function List<TRow extends { id: string }>(props: ListProps<TRow>) {
+export function List<TRow extends object>(props: ListParts<TRow> & { rowId?: (row: TRow) => string }) {
+  const idOf = rowIdOf(props);
   const { columns, empty, failed, firstUse, loading, read, row, rowActions, rowName, rowNoun, search, testId, urlKey = "grid", viewFilter, views } = props;
   const state = useReads(read);
   const opened = useRowInLink(`${urlKey}-row`);
   const { noneInAnyView, rows } = rowsIn(state, views);
+  // Whether the grid left with the keyboard in one of its rows, until the first-use words that replace it take it.
+  const isFocusOwed = useRef(false);
+  const noteLeaving = useCallback((isFocusHeld: boolean) => { isFocusOwed.current = isFocusHeld; }, []);
+  const takeFocus = useCallback(() => {
+    const isOwed = isFocusOwed.current;
+    isFocusOwed.current = false;
+    return isOwed;
+  }, []);
   const noMatch = displayString("page.shared.gridNoMatch", { rows: displayString(rowNoun, { count: 0 }) });
   return (
     <>
       {firstUse && noneInAnyView ? (
         <ReadStates size="tile" state={state} testId={testId}>
-          {() => <EmptyState body={firstUse.body} testId={`${testId}-empty`} title={firstUse.title} />}
+          {() => (
+            <FirstUseWords takeFocus={takeFocus} testId={`${testId}-first-use`}>
+              <EmptyState body={firstUse.body} testId={`${testId}-empty`} title={firstUse.title} />
+            </FirstUseWords>
+          )}
         </ReadStates>
-      ) : <DataGrid
-        {...(row?.dialog ? { openRowDialog: ({ id }: TRow) => opened.open(id) } : { getRowLink: row?.to })}
+      ) : <RowsLeaving value={noteLeaving}><DataGrid
+        {...(row?.dialog ? { openRowDialog: (item: TRow) => opened.open(idOf(item)) } : { getRowLink: row?.to })}
         columns={columns}
         data={rows}
         emptyMessage={rows.length === 0 ? empty ?? noMatch : noMatch}
         filterTestIdPrefix={`${testId}-filter`}
-        getRowId={({ id }) => id}
+        getRowId={idOf}
         rowActions={rowActions && ((item) => (
           <RowActionsMenu
             actions={rowActions(item)}
             label={displayString("page.shared.rowActionsFor", { name: rowName(item) })}
-            testId={`${testId}-actions-${item.id}`}
+            testId={`${testId}-actions-${idOf(item)}`}
           />
         ))}
         rowNoun={rowNoun}
-        rowTestId={({ id }) => `${testId}-row-${id}`}
+        rowTestId={(item) => `${testId}-row-${idOf(item)}`}
         search={search === undefined ? undefined : { label: search, testId: `${testId}-search` }}
         tableTestId={`${testId}-table`}
         urlKey={urlKey}
         viewFilter={viewFilter}
         views={views}
         waits={{ failed, loading, state, testId }}
-      />}
+      /></RowsLeaving>}
       {row?.dialog && opened.rowId !== null ? row.dialog(opened.rowId, opened.close) : null}
     </>
   );
+}
+
+/** The first-use words, which take the keyboard when the grid they replace left with it in its last row. */
+function FirstUseWords({ children, takeFocus, testId }: { children: ReactNode; takeFocus: () => boolean; testId: string }) {
+  const wordsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (takeFocus()) wordsRef.current?.focus();
+  }, [takeFocus]);
+  return <div className="rounded-lg" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
+}
+
+/** How the list tells its rows apart: by what it was given, else by `id`, which a row without `rowId` has (`RowKey`). */
+function rowIdOf<TRow extends object>({ rowId }: { rowId?: (row: TRow) => string }): (row: TRow) => string {
+  return rowId ?? ((row) => (row as { id: string }).id);
 }
 
 /**

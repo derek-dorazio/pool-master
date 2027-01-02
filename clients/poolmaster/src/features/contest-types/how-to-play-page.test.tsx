@@ -3,12 +3,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseOption } from '@/test/choose-option';
-import { LeagueRole, LeagueStatus } from '@poolmaster/contract';
+import { ContestType, LeagueRole, LeagueStatus } from '@poolmaster/contract';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import type { SportLeagueDto } from '@/lib/api';
 import { bindApiMocks, type ApiMockResult } from '@/test/msw-api';
 import { championshipWeekendFixture } from '@/features/event-pages/event-page-test-fixtures';
+import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { HowToPlayPage } from './how-to-play-page';
 
 /** A test's template answer, the source the served catalog is grouped from. */
@@ -32,7 +33,8 @@ const { authState, listContestConfigTemplatesMock, listEventPagesMock, listLeagu
 /**
  * How to Play's answer as the API groups it (#3977), from the test's templates and sport leagues:
  * each active league's formats in its templates' order, each shown by its first template; each
- * sport's formats once, shown by its first league's. A failed template answer fails it.
+ * sport's formats once, shown by its first league's; and each contest type once, with the sports and
+ * leagues that offer it. A failed template answer fails it.
  */
 async function servedCatalog(): Promise<ApiMockResult | undefined> {
   const templatesAnswer = await listContestConfigTemplatesMock();
@@ -52,9 +54,19 @@ async function servedCatalog(): Promise<ApiMockResult | undefined> {
     const first = leagues.find((league) => league.sport === sport);
     const tiles = sportLeagues.flatMap((league) => league.tiles)
       .filter((tile, index, all) => all.findIndex((other) => other.contestType === tile.contestType) === index);
-    return sportLeagues.length && first ? [{ sport, name: first.sportName, urlSegment: first.sportUrlSegment, tiles, leagues: sportLeagues }] : [];
+    return sportLeagues.length && first ? [{ sport, name: first.sportName, urlSegment: first.sportUrlSegment, contestTypeCount: tiles.length, tiles, leagues: sportLeagues }] : [];
   });
-  return { data: { sports } };
+  const waysToPlay = [...new Set(sports.flatMap((sport) => sport.tiles.map((tile) => tile.contestType)))].map((contestType) => {
+    const offering = sports.filter((sport) => sport.tiles.some((tile) => tile.contestType === contestType));
+    return {
+      contestType,
+      featured: offering[0].tiles.find((tile) => tile.contestType === contestType)?.featured,
+      sports: offering.map(({ sport, name, urlSegment, leagues: own }) => ({
+        sport, name, urlSegment, leagueNames: own.filter((league) => league.tiles.some((tile) => tile.contestType === contestType)).map((league) => league.name),
+      })),
+    };
+  });
+  return { data: { waysToPlay, sports } };
 }
 
 bindApiMocks({ getHowToPlayCatalog: vi.fn(servedCatalog), listEventPages: listEventPagesMock, listLeagues: listLeaguesMock });
@@ -88,7 +100,7 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+  return <p data-state={JSON.stringify(location.state)} data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
 function renderPage(entry = '/how-to-play') {
@@ -158,7 +170,7 @@ function columnLines() {
 
 /** The line or chip the page shows as chosen. */
 /** A phone's picker of every sport and league, in place of the column. */
-const leaguePicker = () => screen.getByTestId('how-to-play-league-picker');
+const leaguePicker = () => screen.getByTestId('how-to-play-leagues-picker');
 
 function chosenIn(container: HTMLElement) {
   return within(container).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent);
@@ -211,6 +223,26 @@ describe('How to Play', () => {
     expect(within(closing).getByTestId('how-to-play-register')).toHaveTextContent('Create your account');
   });
 
+  it('opens the register form, not sign-in, from Create your account', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
+    renderPage();
+
+    fireEvent.click(within(await screen.findByTestId('how-to-play-cta')).getByTestId('how-to-play-register'));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+    expect(screen.getByTestId('location')).toHaveAttribute('data-state', JSON.stringify({ authMode: 'register' }));
+  });
+
+  it('closes an open way to play on a second press', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
+    renderPage();
+
+    const toggle = await screen.findByTestId('how-to-play-format-TIERED-toggle');
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('how-to-play-format-TIERED-details')).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('how-to-play-format-TIERED-details')).not.toBeInTheDocument();
+  });
+
   it('opens a way to play to its three steps and the sports that offer it, and choosing one of those sports narrows the page to it', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
     renderPage();
@@ -242,6 +274,14 @@ describe('How to Play', () => {
     expect(screen.getByTestId('how-to-play-format-TIERED-sport-GOLF')).toHaveTextContent('GolfPGA TOUR · LPGA Tour · DP World Tour + 1 more');
   });
 
+  it('names on a Play it on row only the leagues that offer the way to play', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('how-to-play-format-SQUARES-toggle'));
+    expect(screen.getByTestId('how-to-play-format-SQUARES-sport-FOOTBALL')).toHaveTextContent(/^FootballNFL$/);
+  });
+
   it('narrows the page to the sport its link names: its count and name in the heading, its line behind the (?), only its ways to play, and its default template inside each', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
     renderPage('/how-to-play?sport=football');
@@ -254,7 +294,7 @@ describe('How to Play', () => {
     expect(screen.getByTestId('how-to-play-formats-help-callout')).toHaveTextContent('Weekly pick\'em and survivor');
     expect(screen.getByTestId('how-to-play-format-SQUARES')).toBeInTheDocument();
     // With one sport shown, a tile needs no sport icons.
-    expect(screen.queryByTestId('how-to-play-format-SQUARES-sports-icons')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('how-to-play-format-SQUARES-icons')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('how-to-play-format-SQUARES-toggle'));
     expect(screen.getByTestId('how-to-play-format-SQUARES-details')).toHaveTextContent('nfl-squares name. nfl-squares description.');
@@ -269,7 +309,7 @@ describe('How to Play', () => {
   it('opens the way to play a contest page\'s link names, at its sport, and scrolls it into view', async () => {
     const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
-    renderPage('/how-to-play?sport=golf&format=TIERED');
+    renderPage(buildHowToPlayFormatPath('golf', ContestType.TIERED));
 
     const details = await screen.findByTestId('how-to-play-format-TIERED-details');
     expect(within(within(details).getAllByRole('list')[0]).getAllByRole('listitem')).toHaveLength(3);
@@ -362,7 +402,7 @@ describe('How to Play', () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
     renderPage();
 
-    const golf = within(await screen.findByTestId('how-to-play-league-picker')).getByRole('group', { name: 'Golf' });
+    const golf = within(await screen.findByTestId('how-to-play-leagues-picker')).getByRole('group', { name: 'Golf' });
     expect(within(golf).getAllByRole('option').map((option) => option.textContent)).toEqual(['All golf', 'PGA TOUR', 'LPGA Tour']);
 
     chooseOption(leaguePicker(), 'LPGA Tour');
@@ -377,6 +417,8 @@ describe('How to Play', () => {
 
     await screen.findByTestId('how-to-play-format-TIERED');
     expect(screen.getByTestId('how-to-play-leagues')).toHaveAttribute('href', '/welcome');
+    // The ways to play are the page's main action, so this one is outlined.
+    expect(screen.getByTestId('how-to-play-leagues')).toHaveAttribute('data-variant', 'secondary');
     expect(screen.queryByTestId('how-to-play-register')).not.toBeInTheDocument();
     expect(screen.queryByTestId('how-to-play-cta')).not.toBeInTheDocument();
   });
@@ -388,7 +430,7 @@ describe('How to Play', () => {
       renderPage('/how-to-play?sport=football&league=ncaamf');
 
       fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
-      expect(await screen.findByTestId('how-to-play-format-TIERED-create'))
+      expect(await screen.findByTestId('how-to-play-format-TIERED-create-OFFICE'))
         .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-cfp-tiered&sportLeague=cfp');
     });
 
@@ -398,7 +440,7 @@ describe('How to Play', () => {
       renderPage();
 
       fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
-      expect(await screen.findByTestId('how-to-play-format-TIERED-create'))
+      expect(await screen.findByTestId('how-to-play-format-TIERED-create-OFFICE'))
         .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
     });
 
@@ -519,8 +561,8 @@ describe('How to Play', () => {
       ] } });
       renderPage();
 
-      const icons = await screen.findByTestId('how-to-play-format-TIERED-sports-icons');
-      await vi.waitFor(() => expect(within(icons).getByTestId('how-to-play-format-TIERED-sports-icons-more')).toHaveTextContent('+2'));
+      const icons = await screen.findByTestId('how-to-play-format-TIERED-icons');
+      await vi.waitFor(() => expect(within(icons).getByTestId('how-to-play-format-TIERED-icons-more')).toHaveTextContent('+2'));
       expect(icons).toHaveAccessibleName('On Football, Basketball, Hockey, Golf');
     });
 
@@ -529,8 +571,8 @@ describe('How to Play', () => {
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
       renderPage();
 
-      const icons = await screen.findByTestId('how-to-play-format-TIERED-sports-icons');
-      expect(within(icons).queryByTestId('how-to-play-format-TIERED-sports-icons-more')).not.toBeInTheDocument();
+      const icons = await screen.findByTestId('how-to-play-format-TIERED-icons');
+      expect(within(icons).queryByTestId('how-to-play-format-TIERED-icons-more')).not.toBeInTheDocument();
       expect(icons).toHaveAccessibleName('On Football, Golf');
     });
   });
@@ -552,7 +594,7 @@ describe('How to Play', () => {
       expect(screen.queryByRole('link', { name: 'Create a Squares contest' })).not.toBeInTheDocument();
     });
 
-    it('asks which league from a menu when a commissioner runs several', async () => {
+    it('opens the tile on its choice of league when a commissioner runs several, saying so, with the keyboard on the first', async () => {
       signInTo([
         buildLeague({ id: 'office', leagueCode: 'OFFICE', name: 'Office pool' }),
         buildLeague({ id: 'family', leagueCode: 'FAMILY', name: 'Family pool' }),
@@ -560,12 +602,12 @@ describe('How to Play', () => {
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
       renderPage('/how-to-play?sport=football&league=nfl');
 
-      const create = await screen.findByRole('button', { name: 'Create a Tiered contest' });
-      fireEvent.pointerDown(create, { button: 0, ctrlKey: false, pointerType: 'mouse' });
-      const menu = await screen.findByTestId('how-to-play-format-TIERED-quick-create-menu');
-      expect(menu).toHaveTextContent('Create contest in');
-      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
-      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-FAMILY')).toHaveAttribute('href', '/league/FAMILY/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
+      const create = await screen.findByRole('button', { name: 'Choose a league to create a Tiered contest' });
+      expect(create).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(create);
+
+      expect(screen.getByTestId('how-to-play-format-TIERED-toggle')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('link', { name: 'Office pool' })).toHaveFocus();
     });
 
     it('shows a member who runs no league no "+ Create"', async () => {

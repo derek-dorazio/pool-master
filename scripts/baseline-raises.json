@@ -5251,6 +5251,12 @@
       "reason": "#4480: plans/plan-cards.tsx moved here; the same 1, a plan card is a tile with its plan as the title"
     },
     {
+      "file": "scripts/titled-tile-baseline.json",
+      "key": "clients/poolmaster/src/features/contests/components/lifecycle-panel.tsx",
+      "now": 1,
+      "reason": "#4584: contests/lifecycle-panel.tsx moved here; the same 1, the panel's title says where the contest stands"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "DrawReceiptsSweep",
       "now": 0,
@@ -6134,6 +6140,66 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "EMAIL_CONTEST_EVENT_CHANGED",
+      "now": 0,
+      "reason": "retired by #4545"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "needsGameChosen",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PICKS_BY_TIER_CONTEST_TYPES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksByPrice",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "VOIDING_CONTEST_TYPES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksWeekByWeek",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countSquaresEntries",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STILL_IN_PLAY_CANDIDATES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksByTier(",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lineupValueShown(",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "EmailUnsubscribeLinkInvalidError",
       "now": 0,
       "reason": "retired by #4456"
@@ -6155,6 +6221,114 @@
       "key": "EntryReminderSendError",
       "now": 0,
       "reason": "retired by #4456"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_SEASON_SLOT_DATES",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_EVENT_LOCKS",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_SLOT_TIEBREAKERS",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshSeasonSlotDatesJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshEventLocksJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshSlotTiebreakersJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenSlotDatesHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenLocksHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenSlotTiebreakersHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshLockProfileLocksHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshEventLocks",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_ROUND_NOT_IN_SLOT",
+      "now": 0,
+      "reason": "retired by #4494"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasErrorCode",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEADERBOARD_REFUSAL_CODES",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaderboardRefusalOf",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEAGUE_ACCESS_ERROR_CODES",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "retryCannotHelpLeagueLoad",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isAddressLeadingNowhere",
+      "now": 0,
+      "reason": "retired by #4436"
     }
   ]
 }

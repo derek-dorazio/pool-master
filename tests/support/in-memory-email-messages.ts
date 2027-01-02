@@ -1,11 +1,13 @@
 /**
- * An in-memory EmailMessageRepository (#844), for service and sender tests that assert what the
+ * An in-memory email outbox (#844), one object for both its ports (EmailMessageRepository and
+ * EmailMessageDelivery), for service and sender tests that assert what the
  * outbox holds rather than which repository calls were made. These fakes pass the same contract
  * cases as their Prisma adapters (contracts/email-outbox.contract.integration).
  */
 
 import type {
   EmailMessageClaim,
+  EmailMessageDelivery,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
@@ -13,6 +15,7 @@ import type {
   EmailMessageState,
   EmailOptOutRepository,
   EmailSendSummary,
+  FailedEmailKind,
   EmailSuppressionRepository,
   SentEmailContent,
 } from '@poolmaster/shared/db';
@@ -38,7 +41,7 @@ const SENT_STATUSES: readonly EmailMessageStatus[] = [
 
 const CLEARED_CONTENT = { subject: undefined, textBody: undefined, htmlBody: undefined, listUnsubscribeUrl: undefined };
 
-export interface InMemoryEmailMessages extends EmailMessageRepository {
+export interface InMemoryEmailMessages extends EmailMessageRepository, EmailMessageDelivery {
   /** Every recorded email, in the order recorded. */
   rows: EmailMessage[];
   /** What each recorded email is about (#2418), by its id: its subject table's row. */
@@ -88,9 +91,31 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
     return Promise.resolve(true);
   }
 
+  /** Each kind's FAILED emails queued no earlier than its newest sent one, as the adapter judges them open. */
+  function openFailures(): FailedEmailKind[] {
+    const sends = rows.filter((row) => row.adminCopyOfEmailMessageId === undefined);
+    const kinds = new Map<EmailTemplateKey, EmailMessage[]>();
+    for (const row of sends) {
+      if (row.status !== EmailMessageStatus.FAILED) continue;
+      if (sends.some((other) => other.templateKey === row.templateKey && SENT_STATUSES.includes(other.status) && other.createdAt > row.createdAt)) continue;
+      kinds.set(row.templateKey, [...kinds.get(row.templateKey) ?? [], row]);
+    }
+    return [...kinds].map(([templateKey, failed]) => {
+      const newestQueuedAt = new Date(Math.max(...failed.map((row) => row.createdAt.getTime())));
+      // Emails queued together tie: the error most of the failures share, then by its text.
+      const sharedBy = (error: string | undefined) => failed.filter((row) => row.lastError === error).length;
+      const [newest] = failed
+        .filter((row) => row.createdAt.getTime() === newestQueuedAt.getTime())
+        .sort((left, right) => sharedBy(right.lastError) - sharedBy(left.lastError) || (left.lastError ?? '').localeCompare(right.lastError ?? ''));
+      return { templateKey, failedCount: failed.length, newestQueuedAt, newestError: newest.lastError ?? null };
+    }).sort((left, right) => right.newestQueuedAt.getTime() - left.newestQueuedAt.getTime());
+  }
+
   return {
     rows,
     abouts,
+    findKindsWithOpenFailure: () => Promise.resolve(openFailures()),
+    countKindsWithOpenFailure: () => Promise.resolve(openFailures().length),
     findById(id: string): Promise<EmailMessage | undefined> {
       const row = rows.find((candidate) => candidate.id === id);
       return Promise.resolve(row ? { ...row } : undefined);

@@ -285,9 +285,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },
-  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: {
-    code: BackgroundJobType.REFRESH_SLOT_TIEBREAKERS,
-    description: 'Runs the tiebreaker game rule for each slot of one event after a write to its games.',
+  [BackgroundJobType.REFRESH_EVENT_DERIVATIONS]: {
+    code: BackgroundJobType.REFRESH_EVENT_DERIVATIONS,
+    description: 'Brings one event\'s slot dates, lock times, tiebreaker games and statuses up to date after a bracket write or its league\'s new lock profile.',
     kind: BackgroundJobKind.STATUS,
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
@@ -298,51 +298,12 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },
-  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: {
-    code: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
-    description: 'Dates each Season slot of one event from its placed Games\' kickoffs, after a write to its games.',
-    kind: BackgroundJobKind.STATUS,
-    recordsSyncRuns: false,
-    // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.REFRESH_EVENT_LOCKS]: {
-    code: BackgroundJobType.REFRESH_EVENT_LOCKS,
-    description: 'Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts.',
-    kind: BackgroundJobKind.STATUS,
-    recordsSyncRuns: false,
-    // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: {
-    code: BackgroundJobType.RECHECK_EVENT_REMINDERS,
-    description: 'Looks again at the entry reminders of one event\'s open and live contests, after a write that may have opened a slot\'s pick window.',
+  [BackgroundJobType.RECHECK_REMINDERS]: {
+    code: BackgroundJobType.RECHECK_REMINDERS,
+    description: 'Looks again at the entry reminders of open and live contests: one event\'s after a write that may have opened a slot\'s pick window, or every one after a root admin changed the entry reminder hours.',
     kind: BackgroundJobKind.EMAIL,
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.RECHECK_ALL_REMINDERS]: {
-    code: BackgroundJobType.RECHECK_ALL_REMINDERS,
-    description: 'Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours.',
-    kind: BackgroundJobKind.EMAIL,
-    recordsSyncRuns: false,
-    // Queued once, by the change to the reminder hours.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
     items: BackgroundJobItemKind.NONE,
     rerunBy: BackgroundJobRerunBy.QUEUE,

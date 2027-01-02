@@ -8,6 +8,7 @@ import {
 
   ContestOpening,
   ContestOpeningReason,
+  EventPageOfferRefusal,
   EventPageOfferState,
   ContestType,
   ScoringDefinition,
@@ -117,9 +118,12 @@ function build(options: {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
   const repo: EventPageServiceDeps['pages'] = {
-    findByUrlSegments: (lookup) => Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
-      && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
-      && page.urlSegment === lookup.urlSegment) ?? null),
+    findByUrlSegments: (lookup) => {
+      reads.pages += 1;
+      return Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
+        && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
+        && page.urlSegment === lookup.urlSegment) ?? null);
+    },
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
     findActiveOfEvents: (sportEventIds) => Promise.resolve(pages.filter((page) => page.isActive
       && (options.slots?.[page.sportLeagueCompetitionSlotId] ?? []).some((slot) => sportEventIds.includes(slot.sportEventId)))),
@@ -132,7 +136,7 @@ function build(options: {
     },
   };
   const asked: Array<{ sportEventId: string; setup: ContestOpeningSetup }> = [];
-  const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
+  const reads = { pages: 0, slots: 0, openings: 0, offering: 0, profiles: 0 };
   const service = new EventPageService({ contestTypeDefinitions, now: () => new Date(),
     pages: repo,
     sportEvents,
@@ -178,15 +182,6 @@ describe('EventPageService', () => {
     expect(view.offers.map((each) => each.offer.id)).toEqual(['tiered']);
   });
 
-  it('gives a composite-scored offer its league\'s scoring profile with the weights in the profile\'s order, and every other offer none', async () => {
-    const { service, reads } = build({ offers: [TIERED, CLUTCH], slots: CW_SLOTS, profiles: { nfl: NFL_PROFILE } });
-
-    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
-
-    expect(view.offers.map((each) => [each.offer.id, each.scoringProfile])).toEqual([['tiered', null], ['clutch', NFL_PROFILE]]);
-    expect(reads.profiles).toBe(1);
-  });
-
   it('keeps only the asked contest type\'s offers and drops the pages left with none, dating each kept page by its soonest such offer when only upcoming ones are asked for', async () => {
     const later = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', displayOrder: 30, sportLeagueCompetitionSlotId: 'super-bowl' };
     const none = { ...PAGE, id: 'page-wc', urlSegment: 'wild-card-weekend', displayOrder: 10, sportLeagueCompetitionSlotId: 'wild-card' };
@@ -223,7 +218,7 @@ describe('EventPageService', () => {
       [second.id, ['bracket']],
       [PAGE.id, ['tiered', 'squares']],
     ]);
-    expect(reads).toEqual({ slots: 1, openings: 1, offering: 1, profiles: 1 });
+    expect(reads).toEqual({ pages: 0, slots: 1, openings: 1, offering: 1, profiles: 0 });
     expect(asked).toHaveLength(3);
   });
 
@@ -294,6 +289,66 @@ describe('EventPageService', () => {
     expect([changeAfter(new Date('2027-01-17T00:00:00.000Z')), changeAfter(startsAt), changeAfter(endsAt)]).toEqual([startsAt, endsAt, null]);
   });
 
+  it('says why each offer cannot be set up now, and nothing for one that can, its state open exactly then', async () => {
+    const { service } = build({
+      slots: CW_SLOTS,
+      openings: { 'cw-2027:TIERED': ContestOpening.NOT_YET },
+      closesAt: { 'cw-2027:BRACKET': null },
+    });
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
+
+    expect(view.offers.map((each) => [each.offer.id, each.setUpRefusal, each.state])).toEqual([
+      ['tiered', EventPageOfferRefusal.NOT_OPEN_YET, EventPageOfferState.NOT_YET],
+      ['bracket', EventPageOfferRefusal.GAME_TIME_NOT_SET, EventPageOfferState.NOT_YET],
+      ['squares', null, EventPageOfferState.OPEN],
+    ]);
+  });
+
+  it('names the page\'s primary offer by id, and none when that offer has no slot left though others do, never another in its place', async () => {
+    const open = build({ slots: CW_SLOTS });
+    const over = build({ slots: CW_SLOTS, openings: { 'cw-2027:TIERED': ContestOpening.CLOSED } });
+    const address = { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' };
+
+    const views = [await open.service.getPage(address), await over.service.getPage(address)];
+
+    expect(views.map((view) => [view.primaryOfferId, view.offers.map((each) => each.offer.id)])).toEqual([
+      ['tiered', ['tiered', 'bracket', 'squares']],
+      [null, ['bracket', 'squares']],
+    ]);
+  });
+
+  it('gives each scoring profile the coming offers use once, with each sport league using it once, in the order the pages come up', async () => {
+    const ncaa = { ...PAGE, id: 'page-ncaa', urlSegment: 'college-semifinals', sportLeagueId: 'ncaaf', sportLeagueName: 'College Football', sportLeagueCompetitionSlotId: 'semifinals' };
+    const nba = { ...PAGE, id: 'page-nba', urlSegment: 'nba-finals', sportLeagueId: 'nba', sportLeagueName: 'NBA', sportLeagueCompetitionSlotId: 'finals' };
+    const superBowl = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', sportLeagueCompetitionSlotId: 'super-bowl' };
+    const clutchOn = (page: EventPage) => {
+      const placed = onPage(page, CLUTCH);
+      return { ...placed, id: `clutch-${page.id}`, template: { ...placed.template, sportLeagueId: page.sportLeagueId } };
+    };
+    const NBA_PROFILE: SportLeagueScoringProfile = { code: 'NBA_STANDARD', weights: [{ stat: SportStat.POINTS, points: 1, perUnits: 1 }] };
+    const { service, reads } = build({
+      pages: [PAGE, ncaa, nba, superBowl],
+      offers: [CLUTCH, TIERED, ...[ncaa, nba, superBowl].map(clutchOn)],
+      slots: {
+        semifinals: [nextSlot('ncaa-2027', '2027-01-10T18:00:00.000Z')],
+        ...CW_SLOTS,
+        'super-bowl': [nextSlot('sb-2027', '2027-02-07T23:30:00.000Z')],
+        finals: [nextSlot('nba-2027', '2027-06-03T23:30:00.000Z')],
+      },
+      profiles: { nfl: NFL_PROFILE, ncaaf: NFL_PROFILE, nba: NBA_PROFILE },
+    });
+
+    const profiles = await service.scoringProfilesOf(await service.listUpcomingPages(undefined, ContestType.CLUTCH_CARD));
+
+    expect(profiles).toEqual([
+      { profile: NFL_PROFILE, sportLeagueNames: ['College Football', 'NFL'] },
+      { profile: NBA_PROFILE, sportLeagueNames: ['NBA'] },
+    ]);
+    expect(reads.profiles).toBe(1);
+    expect(await service.scoringProfilesOf(await service.listUpcomingPages(undefined, ContestType.TIERED))).toEqual([]);
+  });
+
   it('asks about each offer by its template\'s contest type, scoring, the slots it would cover from its start and the Season slot it would start at (#2015, #4416)', async () => {
     const { service, asked } = build({ slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] } });
 
@@ -356,6 +411,18 @@ describe('EventPageService', () => {
 
     await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
     await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
+  });
+
+  it.each([
+    { sportUrlSegment: 'Football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: 'NFL', urlSegment: 'championship-weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship\u0000weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: null, urlSegment: 'Championship.Weekend' },
+  ])('refuses an address no page could have ($sportUrlSegment, $sportLeagueUrlSegment, $urlSegment) with EVENT_PAGE_NOT_FOUND, reading nothing (#4657)', async (lookup) => {
+    const { service, reads } = build({});
+
+    await expect(service.getPage(lookup)).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
+    expect(reads.pages).toBe(0);
   });
 
   it('refuses an address naming another league than the page\'s with EVENT_PAGE_NOT_FOUND', async () => {

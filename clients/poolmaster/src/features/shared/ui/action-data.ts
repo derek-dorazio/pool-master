@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { LinkProps } from "react-router";
+import type { ApiAction } from "@/lib/api-action";
 import type { StatedRefusal } from "./refusal";
 
 /** How the piece that draws an action as a button wants it: the size its place gives, and whether it is drawn as the place's main action. */
@@ -20,8 +21,15 @@ export type ActionInMenu =
 
 /** One action as the pieces that draw it see it, whatever its write's own types. */
 export type DrawnAction = {
+  /** What it is called: a menu row's words, and its button's unless `words` is given. */
   label: string;
+  /** Its button's words, where those on the button are fewer than `label`: "+ Create" for "Create a Survivor contest". */
+  words?: string;
+  /** For what opens in place: whether it is open now, which its button says. */
+  isOpen?: boolean;
   testId: string | undefined;
+  /** Drawn as `data-action`, on its button and on its row in a menu. */
+  apiAction: ApiAction | undefined;
   tone: "default" | "danger";
   /** Why it cannot be pressed now, or null; the piece shows the reason, as a button or as a menu's row. */
   refusal: StatedRefusal | null;

@@ -4,8 +4,11 @@ import type { PageRow } from './page-row';
 export const PUBLIC_PAGES = {
   // The landing page's head is the built shell's own.
   landing: { path: '/', guard: 'anyone', title: 'page.pageNames.landing', head: 'ownedByPage' },
-  howToPlay: { path: '/how-to-play', guard: 'anyone', title: 'page.pageNames.howToPlay', description: 'page.pageDescriptions.howToPlay' },
-  plans: { path: '/plans', guard: 'anyone', title: 'page.pageNames.plans' },
+  howToPlay: { path: '/how-to-play', guard: 'anyone', title: 'page.pageNames.howToPlay', description: 'page.pageDescriptions.howToPlay', purpose: 'Where anyone sees every way to play, by sport and league, and a commissioner starts a contest from one.' },
+  plans: {
+    path: '/plans', guard: 'anyone', title: 'page.pageNames.plans',
+    purpose: 'What each league plan allows, adds and costs, side by side, for anyone deciding whether to start a league or move one to another plan.',
+  },
   // A contest-type page, not an event page: its address was kept (rules/ux-rules.md §13 item 7).
   clutchCard: { path: '/play/clutch-card', guard: 'anyone', title: 'page.pageNames.clutchCard', head: 'ownedByPage' },
   eventPage: { path: '/play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', guard: 'anyone', title: 'page.pageNames.eventPage', head: 'ownedByPage' },
@@ -20,10 +23,50 @@ export const PUBLIC_PAGES = {
   joinTeam: { path: '/team-invite/:inviteCode', guard: 'anyone', title: 'page.pageNames.joinTeam' },
 } as const satisfies Record<string, PageRow>;
 
-/** A signed-in member's own pages, outside any league. */
+/** My account: one page for each part of it, which the shell draws as the row under its bar. */
+export const ACCOUNT_PAGES = {
+  myAccount: {
+    path: '/my-account',
+    guard: 'member',
+    title: 'page.pageNames.myAccount',
+    menuTitle: 'page.pageNames.myAccountProfile',
+    purpose: 'Where a member changes their own name, email and username.',
+  },
+  myAccountPreferences: {
+    path: '/my-account/preferences',
+    guard: 'member',
+    title: 'page.pageNames.myAccountPreferences',
+    purpose: 'Where a member sets their time zone, number and date style, clock and theme.',
+  },
+  myAccountSignIn: {
+    path: '/my-account/sign-in',
+    guard: 'member',
+    title: 'page.pageNames.myAccountSignIn',
+    purpose: 'Where a member changes their password.',
+  },
+  myAccountEmails: {
+    path: '/my-account/emails',
+    guard: 'member',
+    title: 'page.pageNames.myAccountEmails',
+    purpose: 'Where a member turns each kind of optional email on or off for every league.',
+  },
+  myAccountPayments: {
+    path: '/my-account/payments',
+    guard: 'member',
+    title: 'page.pageNames.myAccountPayments',
+    purpose: 'Where a member sees what they have paid in their leagues.',
+  },
+  myAccountAccount: {
+    path: '/my-account/account',
+    guard: 'member',
+    title: 'page.pageNames.myAccountAccount',
+    purpose: 'Where a member hides their account from their leagues, shows it again or deletes it.',
+  },
+} as const satisfies Record<string, PageRow>;
+
+/** A signed-in member's other pages, outside any league. */
 export const MEMBER_PAGES = {
   welcome: { path: '/welcome', guard: 'member', title: 'page.pageNames.welcome' },
-  myAccount: { path: '/my-account', guard: 'member', title: 'page.pageNames.myAccount' },
   // A link to a user, which opens that user where the viewer may see them.
   userLink: { path: '/users/:userId', guard: 'member', title: 'page.pageNames.userLink' },
   // A link to an entry that names no league, which opens the entry in its league.

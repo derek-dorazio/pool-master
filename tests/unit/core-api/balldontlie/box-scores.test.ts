@@ -1,6 +1,6 @@
 import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
-import { Sport, SportStat } from '../../../../packages/shared/domain';
+import { ProviderCode, Sport, SportStat, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { BOX_SCORE_ENDPOINTS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/box-score-contract';
@@ -176,7 +176,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(league);
     restore = harness.restore;
 
-    const lines = await harness.adapter.getBoxScores(league.sport, { providerLeague: balldontlieLeague(league.code), eventReadId: '2025', providerGameIds: [league.firstLine.providerGameId] });
+    const { rows: lines } = await harness.adapter.getBoxScores(league.sport, { providerLeague: balldontlieLeague(league.code), eventReadId: '2025', providerGameIds: [league.firstLine.providerGameId] });
 
     expect(lines[0]).toEqual(league.firstLine);
     expect(lines).toHaveLength(fixtureRows(league).length);
@@ -199,7 +199,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(nba);
     restore = harness.restore;
 
-    const lines = await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001'] });
+    const { rows: lines } = await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001'] });
 
     expect(lines[1]).toMatchObject({ playerExternalId: '176', stats: [{ stat: SportStat.POINTS, value: 0 }, { stat: SportStat.REBOUNDS, value: 0 }, { stat: SportStat.ASSISTS, value: 0 }] });
   });
@@ -209,7 +209,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(nhl);
     restore = harness.restore;
 
-    const lines = await harness.adapter.getBoxScores(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), eventReadId: '2025', providerGameIds: ['2025030411'] });
+    const { rows: lines } = await harness.adapter.getBoxScores(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), eventReadId: '2025', providerGameIds: ['2025030411'] });
 
     expect(lines[1]).toMatchObject({ playerExternalId: '8471679', stats: [] });
   });
@@ -218,8 +218,8 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(LEAGUES[0]);
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), eventReadId: '2025', providerGameIds: [] })).resolves.toEqual([]);
-    await expect(harness.adapter.getBoxScores(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), eventReadId: '2025', providerGameIds: ['1'] })).resolves.toEqual([]);
+    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), eventReadId: '2025', providerGameIds: [] })).resolves.toEqual({ rows: [], failedRows: [] });
+    await expect(harness.adapter.getBoxScores(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), eventReadId: '2025', providerGameIds: ['1'] })).resolves.toEqual({ rows: [], failedRows: [] });
     expect(harness.api.requests).toHaveLength(0);
   });
 
@@ -246,10 +246,24 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), eventReadId: '2025', providerGameIds: ['7001'] })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
   });
 
-  it('refuses a row that names no player, since its line cannot be placed', async () => {
-    const harness = setup(LEAGUES[2], () => ({ body: { data: [{ pts: 3, game: { id: 15001, status_state: 'final' } }], meta: { per_page: 100 } } }));
+  it('sets a Game aside as one failed row when a line of it cannot be read, and reads the other Games\' lines whole (#4494)', async () => {
+    const line = (gameId: number, player: { id: number } | undefined, pts: number) => ({ pts, ...(player && { player: { ...player, first_name: 'A', last_name: 'Player' } }), game: { id: gameId, status_state: 'final' } });
+    const harness = setup(LEAGUES[2], () => ({ body: { data: [line(15001, { id: 7 }, 3), line(15001, undefined, 2), line(15002, { id: 9 }, 11)], meta: { per_page: 100 } } }));
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001'] })).rejects.toThrow('a box score row names no player');
+    const read = await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001', '15002'] });
+
+    expect(read.rows.map((each) => [each.providerGameId, each.playerExternalId])).toEqual([['15002', '9']]);
+    expect(read.failedRows).toEqual([{
+      entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE,
+      providerCode: ProviderCode.BALLDONTLIE, externalId: '15001', error: 'player not named: a box score row names no player',
+    }]);
+  });
+
+  it('fails the whole read on a line that names no game, since no one can say whose box score is short of it', async () => {
+    const harness = setup(LEAGUES[2], () => ({ body: { data: [{ pts: 3, player: { id: 7, first_name: 'A', last_name: 'Player' } }], meta: { per_page: 100 } } }));
+    restore = harness.restore;
+
+    await expect(harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001'] })).rejects.toThrow('a box score row names no game');
   });
 });

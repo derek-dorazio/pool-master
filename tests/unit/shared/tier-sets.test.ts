@@ -269,40 +269,40 @@ describe('seasonPoolOf (#3075)', () => {
   const rowsOf = (teams: typeof seasonTeams) => teams.filter((team) => team.tiered || team.priced);
 
   it('names the Season teams holding no tier for a tiered contest, a price alone not counting, and is not valued', () => {
-    expect(seasonPoolOf({ seasonTeamIds: idsOf(seasonTeams), rows: rowsOf(seasonTeams) }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: ['team-priced-only', 'team-no-row'], outsideSeasonParticipantIds: [] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(seasonTeams), rows: rowsOf(seasonTeams) }, typeDefinitionOf(ContestType.TIERED))).toEqual({ valued: false, unvaluedParticipantIds: ['team-priced-only', 'team-no-row'], outsideSeasonParticipantIds: [] });
   });
 
   it('names the Season teams holding no price for a budget contest, a tier alone not counting', () => {
-    expect(seasonPoolOf({ seasonTeamIds: idsOf(seasonTeams), rows: rowsOf(seasonTeams) }, ContestType.BUDGET_PICK).unvaluedParticipantIds).toEqual(['team-tiered-only', 'team-no-row']);
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(seasonTeams), rows: rowsOf(seasonTeams) }, typeDefinitionOf(ContestType.BUDGET_PICK)).unvaluedParticipantIds).toEqual(['team-tiered-only', 'team-no-row']);
   });
 
   it('is valued when every Season team holds the value its contest picks by and every valued row is a Season team\'s', () => {
     const valued = seasonTeams.slice(0, 1);
-    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows: rowsOf(valued) }, ContestType.TIERED)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows: rowsOf(valued) }, typeDefinitionOf(ContestType.TIERED))).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
   });
 
   it('is not valued when the set values a team that is not one of the Season\'s, naming it, and ignores such a row holding no value its contest picks by', () => {
     const valued = seasonTeams.slice(0, 1);
     const rows = [...rowsOf(valued), { participantId: 'team-unplaced-conference', tiered: true, priced: false }, { participantId: 'team-unpriced-stranger', tiered: false, priced: false }];
-    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['team-unplaced-conference'] });
-    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows }, ContestType.BUDGET_PICK)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows }, typeDefinitionOf(ContestType.TIERED))).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['team-unplaced-conference'] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows }, typeDefinitionOf(ContestType.BUDGET_PICK))).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
   });
 
   it('is not valued for a Season holding no teams, a league of players, whose pool would be empty', () => {
-    expect(seasonPoolOf({ seasonTeamIds: [], rows: [{ participantId: 'golfer', tiered: true, priced: true }] }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['golfer'] });
-    expect(seasonPoolOf({ seasonTeamIds: [], rows: [] }, ContestType.TIERED).valued).toBe(false);
+    expect(seasonPoolOf({ seasonTeamIds: [], rows: [{ participantId: 'golfer', tiered: true, priced: true }] }, typeDefinitionOf(ContestType.TIERED))).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['golfer'] });
+    expect(seasonPoolOf({ seasonTeamIds: [], rows: [] }, typeDefinitionOf(ContestType.TIERED)).valued).toBe(false);
   });
 });
 
 describe('picksFromSeasonPool (#3075)', () => {
   it.each([ContestType.TIERED, ContestType.BUDGET_PICK])('is true for a %s contest covering a whole Season', (contestType) => {
-    expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, contestType)).toBe(true);
+    expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, typeDefinitionOf(contestType))).toBe(true);
   });
 
   it('is false for a whole-Season random draw, whose pool needs no value, and for a tiered contest on one slot', () => {
-    expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, ContestType.RANDOM_DRAW)).toBe(false);
-    expect(picksFromSeasonPool(TemplateCoverageMode.ONE_SLOT, ContestType.TIERED)).toBe(false);
-    expect(picksFromSeasonPool(TemplateCoverageMode.FROM_SLOT, ContestType.BUDGET_PICK)).toBe(false);
+    expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, typeDefinitionOf(ContestType.RANDOM_DRAW))).toBe(false);
+    expect(picksFromSeasonPool(TemplateCoverageMode.ONE_SLOT, typeDefinitionOf(ContestType.TIERED))).toBe(false);
+    expect(picksFromSeasonPool(TemplateCoverageMode.FROM_SLOT, typeDefinitionOf(ContestType.BUDGET_PICK))).toBe(false);
   });
 });
 

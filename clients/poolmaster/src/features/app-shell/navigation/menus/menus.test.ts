@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ACCOUNT_MENU } from './account-menu';
 import { LEAGUE_MENU } from './league-menu';
 import { MANAGE_MENU } from './manage-menu';
 import { resolveMenu, routeParam, type MenuViewer } from './menu';
@@ -123,7 +124,7 @@ describe('the Commissioner tools menu', () => {
     ]);
     expect(resolved.bar.current).toBe('settings');
     expect(resolved.bar.beneath).toBeUndefined();
-    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['General', 'Championships', 'Event emails', 'Plan']);
+    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['General', 'Championships', 'Event emails', 'Plan', 'League status']);
     expect(resolved.bar.second?.current).toBe('leagueSettings');
     expect(resolved.exit).toEqual({ label: 'League', testId: 'commissioner-tools-back', to: '/league/BIGDAWGS' });
   });
@@ -157,6 +158,25 @@ describe('the Commissioner tools menu', () => {
   });
 });
 
+describe('the My account menu', () => {
+  it('has one bar item, My account, with the six pages on its row and no way back', () => {
+    const resolved = resolveMenu(ACCOUNT_MENU, 'myAccountPayments', {}, member, unread);
+
+    expect(resolved.bar.items.map((item) => [item.label, item.to])).toEqual([['My account', '/my-account']]);
+    expect(resolved.bar.second?.items.map((item) => [item.label, item.to])).toEqual([
+      ['Profile', '/my-account'],
+      ['Preferences', '/my-account/preferences'],
+      ['Sign in and security', '/my-account/sign-in'],
+      ['Email notifications', '/my-account/emails'],
+      ['Payments', '/my-account/payments'],
+      ['Account', '/my-account/account'],
+    ]);
+    expect(resolved.bar.second?.current).toBe('myAccountPayments');
+    expect(resolved.bar.second?.wayBack).toBeUndefined();
+    expect(resolved.exit).toBeUndefined();
+  });
+});
+
 describe('the Manage menu', () => {
   const counted: MenuViewer = { ...commissioner, counts: { findingsNeedingAction: { value: 4, hint: 'Findings that need an action' } } };
 
@@ -185,9 +205,10 @@ describe('the Manage menu', () => {
     expect(resolved.bar.second?.items.map((item) => [item.label, item.to])).toEqual([
       ['Events', '/manage/sports/basketball/leagues/nba/events'],
       ['Participants', '/manage/sports/basketball/leagues/nba/participants'],
-      ['Activity', '/manage/sports/basketball/leagues/nba/activity'],
+      ['Season', '/manage/sports/basketball/leagues/nba/season'],
+      ['Definitions', '/manage/sports/basketball/leagues/nba/definitions'],
       ['Contest templates', '/manage/sports/basketball/leagues/nba/contest-templates'],
-      ['Structure', '/manage/sports/basketball/leagues/nba/structure'],
+      ['Activity', '/manage/sports/basketball/leagues/nba/activity'],
     ]);
     expect(resolved.bar.second?.wayBack).toEqual({ label: 'Sports', testId: 'navigation-way-back', to: '/manage/sports' });
   });

@@ -255,7 +255,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
         </div>
       ) : (
         <button
-          className="justify-self-start text-sm text-primary hover:underline"
+          className="justify-self-start text-sm text-foreground underline"
           data-testid={`${testId}-pick`}
           onClick={() => setPicking(true)}
           type="button"
