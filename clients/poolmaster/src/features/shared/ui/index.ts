@@ -25,7 +25,6 @@ export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
 export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type FilterPickerOption } from "./filter-picker";
 export { useListView, type ListView, type ListViews } from "./list-views";
 export { useAddressChoice, useChosenCard } from "./use-address-choice";
-export { YearPicker } from "./year-picker";
 export { yearPickerProps, type YearPickerYear } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
 export { ChoiceCards, type ChoiceCardsOption } from "./choice-cards";

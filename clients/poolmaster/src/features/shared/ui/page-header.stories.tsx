@@ -6,7 +6,8 @@ import { Button } from "./button";
 import { Input } from "./form-field";
 import { PageHeader, Breadcrumbs } from "./page-header";
 import { Chip } from "./status-badge";
-import { YearPicker } from "./year-picker";
+import { FilterPicker } from "./filter-picker";
+import { yearPickerProps } from "./year-picker-props";
 import { FormPage } from "./form-page";
 import { Page } from "./page";
 import { SectionCard } from "./section-card";
@@ -72,7 +73,7 @@ export const WithIconAndActions: Story = {
     facts: [{ kind: "text", text: "Every season's winners" }],
     actions: <Button size="sm" variant="secondary">Edit</Button>,
     status: <Chip tone="brandTint">3 seasons</Chip>,
-    tabsEnd: <YearPicker onChange={() => undefined} value={2026} years={[{ year: 2026 }, { year: 2025 }, { year: 2024 }]} />,
+    tabsEnd: <FilterPicker {...yearPickerProps({ onChange: () => undefined, value: 2026, years: [{ year: 2026 }, { year: 2025 }, { year: 2024 }] })} />,
   },
 };
 

@@ -17,7 +17,7 @@ import {
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { AllYearsPage } from './all-years-page';
 import { ChampionshipPage } from './championship-page';
-import { ChampionshipsLayout, ChampionshipsRedirect } from './championships-layout';
+import { ChampionshipsRedirect } from './championships-redirect';
 import { CupSquadPointsPage } from './cup-squad-points-page';
 import { PointsRaceOldLinkRedirect, PointsRacePage } from './points-race-page';
 import { TrophyCasePage } from './trophy-case-page';
@@ -297,7 +297,7 @@ describe('Championships', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
-    expect(await screen.findByTestId('championships-calendar-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('points-race-error')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
   });
@@ -309,6 +309,18 @@ describe('Championships', () => {
 
     expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/);
+  });
+
+  it('leads back to Welcome from the menu link\'s address in a league that is not there, rather than loading for ever', async () => {
+    primeViewer();
+    getLeagueByCodeMock.mockResolvedValue({
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found' } },
+      response: { status: 404 },
+    });
+
+    renderChampionships('/league/NOSUCH/championships');
+
+    expect(await screen.findByTestId('championships-not-found-back')).toHaveAttribute('href', '/welcome');
   });
 
   it('opens All years from the menu link for a league with no championship year at all', async () => {
@@ -1517,7 +1529,8 @@ describe('Championships › on a plan without them', () => {
     renderChampionships('/league/BIGDAWGS/championships/2025/race');
 
     expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Past years');
-    expect(screen.queryByTestId('points-race')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Cup' })).not.toBeInTheDocument();
+    expect(listCupsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('championships-year')).toHaveValue('2025');
   });
 

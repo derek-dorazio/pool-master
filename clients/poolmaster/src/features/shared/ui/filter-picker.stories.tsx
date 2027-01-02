@@ -2,7 +2,6 @@ import type { StoryObj } from "@storybook/react-vite";
 import { FilterPicker } from "./filter-picker";
 import { FormField } from "./form-field";
 import { ViewFilter } from "./view-filter";
-import { YearPicker } from "./year-picker";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -24,9 +23,8 @@ const meta = {
         piece: { FilterPicker },
         kind: "primitive",
         job: "A labelled drop-down filter, its choices flat or in named groups with a short pinned group first.",
-        useWhen: "A choice from data, or from more than four: for every tab or the whole page (the page header's `picker`), for the chosen view of a grid (`viewFilter`), or for one section (the end of its title row); on a phone, in place of a ChoiceList column. `param` keeps the choice in the address, options with `to` each go to their own link, and `value` with `onChange` leaves it to the page.",
+        useWhen: "A choice from data, or from more than four: for every tab or the whole page (the page header's `picker`), for the chosen view of a grid (`viewFilter`), or for one section (the end of its title row); on a phone, in place of a ChoiceList column. `param` keeps the choice in the address, options with `to` each go to their own link, and `value` with `onChange` leaves it to the page. The season's props come from `yearPickerProps`.",
         notWhen: [
-          { when: "the filter is the season", use: { YearPicker } },
           { when: "it is two to four fixed views of one list or card", use: { ViewFilter } },
           { when: "the choice is saved with a form", use: { FormField } },
         ],

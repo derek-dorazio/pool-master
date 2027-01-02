@@ -51,7 +51,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   leagueTeam: () => import('@/features/teams/team-page').then((module) => ({ Component: module.TeamPage })),
   allYears: () => import('@/features/championships/all-years-page').then((module) => ({ Component: module.AllYearsPage })),
   teamAllTime: () => import('@/features/championships/team-all-time-page').then((module) => ({ Component: module.TeamAllTimePage })),
-  leagueChampionships: () => import('@/features/championships/championships-layout').then((module) => ({ Component: module.ChampionshipsRedirect })),
+  leagueChampionships: () => import('@/features/championships/championships-redirect').then((module) => ({ Component: module.ChampionshipsRedirect })),
   championship: () => import('@/features/championships/championship-page').then((module) => ({ Component: module.ChampionshipPage })),
   trophyCase: () => import('@/features/championships/trophy-case-page').then((module) => ({ Component: module.TrophyCasePage })),
   championshipTeams: () => import('@/features/championships/team-year-redirect').then((module) => ({ Component: module.TeamYearRedirect })),
@@ -110,7 +110,6 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
 
 /** The module of every frame in the registry, loaded the same way. */
 export const FRAME_MODULES: Record<FrameKey, () => Promise<LoadedRoute>> = {
-  championshipYear: () => import('@/features/championships/championships-layout').then((module) => ({ Component: module.ChampionshipsLayout })),
   manageSport: () => import('@/features/root-admin/manage-sport-route').then((module) => ({ Component: module.ManageSportRoute })),
   manageLeague: () => import('@/features/root-admin/league-page-layout').then((module) => ({ Component: module.LeaguePageLayout })),
   manageEventRead: () => import('@/features/root-admin/manage-sport-event-route').then((module) => ({ Component: module.ManageSportEventRoute })),

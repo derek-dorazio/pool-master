@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { YearPicker } from "./year-picker";
+import { FilterPicker } from "./filter-picker";
+import { yearPickerProps, type YearPickerProps } from "./year-picker-props";
 
-describe("YearPicker", () => {
+/** A page's season picker, as its header draws it. */
+const YearPicker = (props: YearPickerProps) => <FilterPicker {...yearPickerProps(props)} />;
+
+describe("yearPickerProps", () => {
   it("shows a visible Season label naming the select, with the years offered in the order given and the current one chosen", () => {
     render(<YearPicker onChange={() => undefined} testId="picker" value={2025} years={[{ year: 2026 }, { year: 2025 }, { year: 2024 }]} />);
 

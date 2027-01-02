@@ -1,14 +1,8 @@
-import type { FrameRow, PageRow } from './page-row';
+import type { PageRow } from './page-row';
 
 /** Where every page of one league sits. */
 const LEAGUE = '/league/:leagueCode';
 const YEAR = `${LEAGUE}/championships/:year`;
-
-/** The frames a league's pages are drawn in. */
-export const LEAGUE_FRAMES = {
-  // One championship year: its header and year picker, over the year's pages.
-  championshipYear: { path: YEAR, guard: 'member' },
-} as const satisfies Record<string, FrameRow>;
 
 /** A league's pages, as its members see them. */
 export const LEAGUE_PAGES = {

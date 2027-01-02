@@ -4,12 +4,13 @@ import { Navigate, useParams } from 'react-router';
 import { pathTo } from '@/features/app-shell/navigation/pages';
 import { PlanLockedNotice } from '@/features/plans/components';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { QueryState, SectionCard, SectionEmpty, WinnersBanner, formatCupPointsCount, useDisplayPreferences } from '@/features/shared/ui';
+import { QueryState, SectionCard, SectionEmpty } from '@/features/shared/ui';
 import { CupRaceChart } from './components';
 import { ChampionshipYearPage, type ChampionshipYearView } from './championship-year-page';
 import { CupContestList } from './cup-contest-list';
 import { CupStandingsSection } from './cup-standings-section';
 import { buildRaceSeries, cupsOnShow, sportLeagueDefaultCup } from './cup-view';
+import { StandingsWinners } from './standings-winners';
 import { useSeasonCupsQuery } from './use-cups-query';
 
 /**
@@ -52,7 +53,6 @@ function ChosenCup({ cupId, cups, onOutdated, ...view }: ChampionshipYearView & 
   cups: NonNullable<ReturnType<typeof useSeasonCupsQuery>['data']>;
   onOutdated: () => void;
 }) {
-  const preferences = useDisplayPreferences();
   const { leagueCode, viewer, year } = view;
   // The picker offers the cups on show; a link straight to another cup still opens it.
   const shown = cupsOnShow(cups);
@@ -78,21 +78,10 @@ function ChosenCup({ cupId, cups, onOutdated, ...view }: ChampionshipYearView & 
       </SectionCard>
     );
   }
-  const mine = cup.standings.find((row) => row.squadId === viewer.mySquadId);
   return (
     <>
       {cup.crownedAt ? (
-        <WinnersBanner
-          kind="cup"
-          rows={cup.standings.map((row) => ({
-            id: row.squadId,
-            name: row.squadName,
-            podiumPlace: row.podiumPlace,
-            score: { kind: 'text', text: formatCupPointsCount(row.points, preferences.locale) },
-          }))}
-          testId="cup-winners"
-          yourFinish={mine ? { entryCount: cup.standings.length, rows: [mine] } : null}
-        />
+        <StandingsWinners kind="cup" mySquadId={viewer.mySquadId} standings={cup.standings} testId="cup-winners" />
       ) : null}
       <CupStandingsSection
         choices={shown.includes(cup) ? shown : [...shown, cup]}
