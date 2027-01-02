@@ -1,10 +1,11 @@
 import { PlanFeature } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { pathTo } from '@/features/app-shell/navigation/pages';
 import { PlanLockedNotice } from '@/features/plans/components';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { SectionCard } from '@/features/shared/ui';
+import { QueryState, SectionCard } from '@/features/shared/ui';
 import { ChampionshipYearPage, type ChampionshipYearView } from './championship-year-page';
 import { CupSquadContests } from './cup-squad-contests';
 import { cupSquadPointsQueryOptions } from './use-cups-query';
@@ -24,18 +25,21 @@ export function CupSquadPointsPage() {
   );
 }
 
-function SquadPoints({ league, leagueCode }: ChampionshipYearView) {
+function SquadPoints({ league, leagueCode, year }: ChampionshipYearView) {
   const { cupId = '', squadId = '' } = useParams<{ cupId: string; squadId: string }>();
+  const query = useQuery(cupSquadPointsQueryOptions(league.id, cupId, squadId));
   return (
-    <SectionCard
-      bare
-      failed={displayString('page.championships.cupSquadWeCouldnT')}
-      loading={displayString('page.championships.cupSquadLoadingCupPoints')}
-      reads={cupSquadPointsQueryOptions(league.id, cupId, squadId)}
-      testId="cup-squad-points-section"
-      title={displayString('page.pageNames.cupSquadPoints')}
-    >
-      {(squadPoints) => <CupSquadContests leagueCode={leagueCode} squadPoints={squadPoints} />}
+    <SectionCard bare testId="cup-squad-points-section" title={displayString('page.pageNames.cupSquadPoints')}>
+      <QueryState
+        error={displayString('page.championships.cupSquadWeCouldnT')}
+        loading={displayString('page.championships.cupSquadLoadingCupPoints')}
+        notFound={displayString('word.noSuchCup', { year })}
+        query={query}
+        size="tile"
+        testId="cup-squad-points-section"
+      >
+        {(squadPoints) => <CupSquadContests leagueCode={leagueCode} squadPoints={squadPoints} />}
+      </QueryState>
     </SectionCard>
   );
 }
