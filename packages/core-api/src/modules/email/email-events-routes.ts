@@ -66,7 +66,7 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
     switch (message.Type) {
       case 'SubscriptionConfirmation': {
         if (!message.SubscribeURL || !isSnsUrl(message.SubscribeURL)) {
-          return sendError(reply, 403, 'EMAIL_EVENT_UNVERIFIED', 'The subscription confirmation has no SNS subscribe URL.');
+          return sendError(reply, 'EMAIL_EVENT_UNVERIFIED');
         }
         await confirmSubscription(message.SubscribeURL);
         logger.info({ action: 'email.deliveryEvent.subscribed', data: { topicArn: message.TopicArn } }, 'Confirmed the SES events subscription');
@@ -98,7 +98,7 @@ function snsDeliveryVerifier(opts: Pick<EmailEventsModuleOptions, 'topicArn' | '
         action: 'email.deliveryEvent.unverified',
         data: { type: message?.Type ?? null, topicArn: message?.TopicArn ?? null, configured: Boolean(opts.topicArn) },
       }, 'Refused an SNS message that is not from this environment\'s SES events topic');
-      await sendError(reply, 403, 'EMAIL_EVENT_UNVERIFIED', 'This message is not from the SES events topic.');
+      await sendError(reply, 'EMAIL_EVENT_UNVERIFIED');
     },
   };
 }
