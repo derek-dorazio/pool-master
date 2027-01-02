@@ -128,7 +128,7 @@ describe('An entry\'s page once its picks have closed', () => {
     const { currentRoundNumber, games } = tournamentBracket({ playedRounds: 1 });
     renderEntry({
       contest: liveBracket(),
-      standing: bracketStandingFixture({ picks: { kind: 'BRACKET', currentRoundNumber, games: openedRowGames(games), tiebreakerValue: null } }),
+      standing: bracketStandingFixture({ picks: { kind: 'BRACKET', currentRoundNumber, games: openedRowGames(games), tiebreakerSeriesFormat: 'SINGLE_GAME', tiebreakerValue: null } }),
     });
 
     await screen.findByTestId('bracket-board');

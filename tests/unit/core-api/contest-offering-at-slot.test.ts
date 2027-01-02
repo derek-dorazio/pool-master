@@ -396,7 +396,7 @@ describe('ContestManagementService.listContestStarts', () => {
     return buildContest({
       id: 'contest-moving', leagueId: 'league-1', contestType: ContestType.CLUTCH_CARD, sportLeagueSeasonId: SEASON, status: ContestStatus.DRAFT,
       coveredSeasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl'],
-      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt, isTestData: false, gamesSettled: false, sportEventId: PLAYOFFS, competitionCode: 'PLAYOFFS', competitionName: null, playOrder: 0 }],
+      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, seriesFormat: wildCard.seriesFormat, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt, isTestData: false, gamesSettled: false, sportEventId: PLAYOFFS, competitionCode: 'PLAYOFFS', competitionName: null, playOrder: 0 }],
       ...overrides,
     });
   }

@@ -4,7 +4,7 @@
  * viewer's, so one answer serves every reader; `getContestEntryStanding` opens one row.
  */
 import { z } from 'zod';
-import { ContestStatus, PickEmMode, SportEventStatus } from '@poolmaster/contract';
+import { ContestStatus, PickEmMode, SeriesFormat, SportEventStatus } from '@poolmaster/contract';
 import { SurvivorContestRulesSchema } from '../domain/contest-rules';
 import { registerSchema } from './schema-registry';
 import { ContestCountingRuleDtoSchema, ContestLeaderboardEventDtoSchema } from './contests.dto';
@@ -41,8 +41,9 @@ const BracketLeaderboardResponseSchema = z.object({
   ...BOARD_FIELDS,
   ...EVENTS_FIELD,
   eventCancelled: z.boolean().describe('The event was cancelled: it counts for nothing, so every entry stands unscored.'),
-  finalTotalPoints: z.number().int().nullable().describe('The final\'s combined score, both teams together, once it is played: what the tiebreakers are measured against.'),
-  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted their bracket, best first: by points, then, once the final is played, by how close the tiebreaker was to the final\'s total points. An entry still in draft when the event started is left out. Never a page of them: without `mine` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
+  finalTotalPoints: z.number().int().nullable().describe('What the tiebreakers are measured against, once the final is played: its combined score, both teams together, over the games `tiebreakerSeriesFormat` names.'),
+  tiebreakerSeriesFormat: z.enum(SeriesFormat).nullable().describe('How the match the tiebreaker guesses is won (#4622), which says what the guess is measured against: SINGLE_GAME the game\'s combined score, BEST_OF that of the last game played of the series, AGGREGATE that of every leg together. The format of the slot the final is played in. Null where the contest covers no one final.'),
+  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted their bracket, best first: by points, then, once the final is played, by how close the tiebreaker was to `finalTotalPoints`. An entry still in draft when the event started is left out. Never a page of them: without `mine` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
 }).describe('A bracket contest\'s leaderboard.');
 export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
 

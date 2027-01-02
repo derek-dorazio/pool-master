@@ -11,6 +11,27 @@ export interface FinalCandidate {
 }
 
 /**
+ * The slots a final is played in, of the slots a bracket or an event plays: those of the FINAL
+ * kind, else the one slot of a bracket played in a single slot (a tennis Slam's TOURNAMENT slot).
+ * Empty when several slots hold none, so no final is known. The one rule for which slot it is,
+ * whether its games are read (`finalRoundNumbers`) or not (`finalSlotOf`).
+ */
+function finalSlotsOf<Slot extends FinalCandidate['slot']>(slots: readonly Slot[]): readonly Slot[] {
+  const inFinal = slots.filter((slot) => slot.slotKind === SlotKind.FINAL);
+  if (inFinal.length > 0) return inFinal;
+  return new Set(slots.map((slot) => slot.seasonSlotId)).size === 1 ? slots : [];
+}
+
+/**
+ * The slot a bracket contest's final is played in, from the slots it covers, with no game read
+ * (#4622): what a board says of its tiebreaker. Null when they name no one slot.
+ * Don't use for: a bracket whose games are in hand (`bracketFinal`, whose slot is this one).
+ */
+export function finalSlotOf<Slot extends FinalCandidate['slot']>(slots: readonly Slot[]): Slot | null {
+  return soleItem(finalSlotsOf(slots)) ?? null;
+}
+
+/**
  * The rounds an event's final is played in (#2006): the round of its FINAL slot. An event played
  * in one slot with no FINAL kind (a tennis Slam's TOURNAMENT slot) has its final in its last round:
  * where its bracket's links end, the round of its one game whose winner goes nowhere; and on a fed
@@ -21,10 +42,10 @@ export interface FinalCandidate {
  * count is not known (`eventRoundCount` null: a bracket contest's own reads, which need links).
  */
 export function finalRoundNumbers(games: readonly FinalCandidate[], eventRoundCount: number | null): Set<number> {
-  const inFinalSlot = games.filter((game) => game.slot.slotKind === SlotKind.FINAL);
-  if (inFinalSlot.length > 0) return new Set(inFinalSlot.map((game) => game.roundNumber));
-  const slots = new Set(games.map((game) => game.slot.seasonSlotId));
-  if (slots.size !== 1) return new Set();
+  const finalSlotIds = new Set(finalSlotsOf(games.map((game) => game.slot)).map((slot) => slot.seasonSlotId));
+  const inFinalSlot = games.filter((game) => finalSlotIds.has(game.slot.seasonSlotId));
+  if (inFinalSlot.length === 0) return new Set();
+  if (inFinalSlot.some((game) => game.slot.slotKind === SlotKind.FINAL)) return new Set(inFinalSlot.map((game) => game.roundNumber));
   if (!games.some((game) => game.advances)) {
     return eventRoundCount !== null && eventRoundCount > 1 ? new Set([eventRoundCount]) : new Set();
   }

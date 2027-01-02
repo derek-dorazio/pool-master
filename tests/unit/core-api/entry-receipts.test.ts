@@ -14,6 +14,7 @@ import {
   Sport,
   type ContestEntryRoundMatchPrediction,
   TiebreakerKind,
+  SeriesFormat,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryReceipts, type DrawnSquaresBoard, type EntryReceiptDeps } from '../../../packages/core-api/src/modules/notifications';
@@ -210,6 +211,7 @@ describe('EntryReceipts', () => {
       confidenceCount: null,
       confidenceValues: [],
       tiebreakerMatchId: null,
+      tiebreakerSeriesFormat: null,
       tiebreakerValue: null,
       points: null,
       maxPossiblePoints: null,
@@ -250,6 +252,7 @@ describe('EntryReceipts', () => {
       mode: PickEmMode.CONFIDENCE,
       againstTheSpread: true,
       tiebreakerMatchId: 'game-1',
+      tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME,
       tiebreakerValue: 45,
       games: [
         game({ id: 'game-1', away: 'Bills', home: 'Chiefs', picked: 'Chiefs', confidence: 2, homeSpread: -3.5 }),
@@ -269,6 +272,22 @@ describe('EntryReceipts', () => {
     expect(text).not.toContain('Jets at Giants');
     expect(text).toContain('Tiebreaker: 45 total points (Bills at Chiefs)');
     expect(text).toContain(`Review entry: https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/${entry.id}`);
+  });
+
+  it.each([
+    [SeriesFormat.BEST_OF, 'Tiebreaker: 212 total points in the last game (Celtics at Lakers)'],
+    [SeriesFormat.AGGREGATE, 'Tiebreaker: 212 total points over every leg (Celtics at Lakers)'],
+  ])('says what a guess counts of a match won as %s: "%s"', async (tiebreakerSeriesFormat, line) => {
+    const { contest, event, entry, owners } = await entryIn(ContestType.PICK_EM, { name: 'The Finals', sport: Sport.BASKETBALL, startDate: KICKOFF });
+
+    await submitted(view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
+      tiebreakerMatchId: 'series-1',
+      tiebreakerSeriesFormat,
+      tiebreakerValue: 212,
+      games: [game({ id: 'series-1', away: 'Celtics', home: 'Lakers', picked: 'Lakers' })],
+    }));
+
+    expect(textTo(owners[0].id)).toContain(line);
   });
 
   it('leaves off a pick whose team the game no longer shows, and lists the others', async () => {
@@ -310,6 +329,7 @@ describe('EntryReceipts', () => {
     await submitted(view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
       againstTheSpread: true,
       tiebreakerMatchId: 'game-9',
+      tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME,
       tiebreakerValue: 38,
       games: [neutral, undecided],
     }));

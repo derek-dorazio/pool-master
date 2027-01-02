@@ -385,6 +385,7 @@ describe('selection handlers', () => {
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: null,
+    tiebreakerSeriesFormat: null,
     tiebreakerValue: null,
     tiebreaker: null,
     points: null,

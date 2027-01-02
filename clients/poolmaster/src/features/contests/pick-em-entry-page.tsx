@@ -17,7 +17,7 @@ import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun, gamePickErrorValues } from './contest-sport';
 import { PickEmGames } from './components';
 import {
   isPlayoffSurvivor,
@@ -128,7 +128,7 @@ function WeekPicks({ closes, contest, entryId, gamePicks, slot, switcher }: {
 
   // The Name and submit card: the name, the tiebreaker while its game is open, and one button.
   const tiebreakerGameOpen = canChange && gamePicks.games.some((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId && !game.locked);
-  const tiebreakerFieldLabel = tiebreakerGameOpen ? tiebreakerLabel(gamePicks, contestScoreUnit(contest.sport)) : null;
+  const tiebreakerFieldLabel = tiebreakerGameOpen ? tiebreakerLabel(gamePicks, contest.sport) : null;
   const submits = canChange && !isSubmitted;
   const {
     cardError, hint, isChanged, press, tiebreakerInvalid, tiebreakerText,

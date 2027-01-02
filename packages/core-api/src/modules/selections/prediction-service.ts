@@ -179,6 +179,7 @@ import type {
   ContestScoring,
   SeasonSlotPoll,
   CheckTimes,
+  SeriesFormat,
   ContestTypeDefinition,
   PredictionContestTypeDefinition,
 } from '@poolmaster/shared/domain';
@@ -408,6 +409,8 @@ export interface GamePicksView {
   confidenceValues: number[];
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
   tiebreakerMatchId: string | null;
+  /** How that match is won, which says which of its Games the guess is measured against (#4622); null while there is none. */
+  tiebreakerSeriesFormat: SeriesFormat | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
   tiebreakerValue: number | null;
   /** The contest's tiebreaker (#368): what the guess is of and its range; null when it has none. */
@@ -488,6 +491,8 @@ export interface GamesPreview {
   /** The confidence values a pick may carry, largest first; empty where picks carry none (#2629). */
   confidenceValues: number[];
   tiebreakerMatchId: string | null;
+  /** How that match is won, which says which of its Games the guess is measured against (#4622); null while there is none. */
+  tiebreakerSeriesFormat: SeriesFormat | null;
   bracket: GamePicksBracketView | null;
   games: GamePreview[];
 }
@@ -1833,6 +1838,7 @@ export class PredictionService {
       confidenceValues: this.confidenceValues(context, lockedConfidences),
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
+      tiebreakerSeriesFormat: context.tiebreakerGame?.slot.seriesFormat ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
       points: everyPickShown ? score?.points ?? null : null,
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
@@ -1925,6 +1931,7 @@ export class PredictionService {
       confidenceCount: setup.mode === PickEmMode.CONFIDENCE ? setup.confidenceRange.games.length : null,
       confidenceValues,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
+      tiebreakerSeriesFormat: setup.tiebreakerGame?.slot.seriesFormat ?? null,
       bracket: bracketViewOf(typeDefinition, previewed),
       games: previewed,
     };

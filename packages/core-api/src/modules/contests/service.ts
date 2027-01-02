@@ -120,6 +120,7 @@ import {
   canDeleteContest,
   canOpenContest,
   contestPodiumPlace,
+  finalSlotOf,
   countedForContest,
   boardCheckTimesOf,
   soonestAfter,
@@ -1423,6 +1424,7 @@ export class ContestService {
         standsLevel,
         eventCancelled: event.status === SportEventStatus.CANCELLED,
         finalTotalPoints,
+        tiebreakerSeriesFormat: finalSlotOf(contest.coveredSlots)?.seriesFormat ?? null,
         entries: entries.sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName)),
       },
     });

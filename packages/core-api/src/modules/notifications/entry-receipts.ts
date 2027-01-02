@@ -11,7 +11,7 @@
  */
 
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
-import { eventNameLabel, roundLabels } from '@poolmaster/shared/display-strings';
+import { displayString, eventNameLabel, roundLabels, type DisplayStringKey } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryWithSquad,
@@ -30,6 +30,7 @@ import {
   formatSpread,
   type League,
   PickEmMode,
+  type SeriesFormat,
   ContestType,
   type SportEvent,
   type SportEventRoundMatchStructure,
@@ -346,11 +347,18 @@ function describeMatchup(game: GamePickGame): string {
   return names.join(game.isNeutralSite ? ' vs ' : ' at ');
 }
 
-/** "45 total points (Bills at Chiefs)": the guess of its game's total score, in the sport's unit. */
+/** The guess in words, by how its match is won (#4622). */
+const TIEBREAKER_GUESS = {
+  SINGLE_GAME: 'email.contestEntryCompleted.tiebreakerGuessSINGLE_GAME',
+  BEST_OF: 'email.contestEntryCompleted.tiebreakerGuessBEST_OF',
+  AGGREGATE: 'email.contestEntryCompleted.tiebreakerGuessAGGREGATE',
+} as const satisfies Record<SeriesFormat, DisplayStringKey>;
+
+/** "45 total points (Bills at Chiefs)": the guess, in the sport's unit, and its game; "212 total points in the last game (Celtics at Lakers)" for a series. None while no match is named for it to guess. */
 function describeTiebreaker(view: GamePicksView, sportEvent: SportEvent): string | null {
-  if (view.tiebreakerValue === null) return null;
-  const unit = sportVocabulary(sportEvent.sport).scoreUnit;
+  if (view.tiebreakerValue === null || view.tiebreakerSeriesFormat === null) return null;
+  const vocabulary = sportVocabulary(sportEvent.sport);
   const game = view.games.find((candidate) => candidate.match.id === view.tiebreakerMatchId);
-  const total = `${String(view.tiebreakerValue)} total ${unit}`;
+  const total = displayString(TIEBREAKER_GUESS[view.tiebreakerSeriesFormat], { value: view.tiebreakerValue, unit: vocabulary.scoreUnit, match: vocabulary.match.one });
   return game === undefined ? total : `${total} (${describeMatchup(game)})`;
 }

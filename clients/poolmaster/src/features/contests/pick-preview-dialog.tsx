@@ -14,7 +14,6 @@ import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView, PickEmGames } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
-import { contestScoreUnit } from './contest-sport';
 import {
   nextTrialIds,
   pickPreviewUnavailableReason,
@@ -132,7 +131,7 @@ function GamePickPreview({
   }
   const week = toPreviewWeek(preview, tiebreakerValue, setupTiebreaker);
   const isBusy = previewQuery.isFetching;
-  const tiebreaker = tiebreakerLabel(week, contestScoreUnit(event.sport));
+  const tiebreaker = tiebreakerLabel(week, event.sport);
   const error = previewQuery.isError
     ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
     : null;

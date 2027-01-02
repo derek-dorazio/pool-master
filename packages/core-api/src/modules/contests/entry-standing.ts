@@ -36,6 +36,7 @@ import {
   contestPodiumPlace,
   countedForContest,
   currentRoundNumber,
+  finalSlotOf,
   isActiveSquadMembership,
   lineupSpent,
   scoreRankOf,
@@ -353,7 +354,7 @@ export class ContestEntryStandingService {
     const { contest, entry, slot, completed } = opened;
     const shownOf = (bracket: BracketGames, picks: readonly ShownBracketPick[]): EntrySlotDetail => ({
       slotResult: null,
-      picks: { kind: LeaderboardKind.BRACKET, currentRoundNumber: currentRoundNumber(bracket.games), games: bracketSheetOf(bracket, picks).map(toEntryBracketGame), tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)) },
+      picks: { kind: LeaderboardKind.BRACKET, currentRoundNumber: currentRoundNumber(bracket.games), games: bracketSheetOf(bracket, picks).map(toEntryBracketGame), tiebreakerSeriesFormat: finalSlotOf(contest.coveredSlots)?.seriesFormat ?? null, tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)) },
     });
     if (!completed) {
       const { board, detail } = await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.BRACKET, DEFAULT_BOARD);

@@ -15,10 +15,11 @@ import { BracketView } from './components';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun, gamePickErrorValues } from './contest-sport';
 import { gameEntryFinish } from './game-entry-finish';
 import { bracketLinePick, gamePicksQueryOptions, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
+import { bracketTiebreakerLabel } from './tiebreaker-words';
 
 /**
  * A bracket contest's pick screen (#721): the viewer's own bracket to fill in and submit before
@@ -79,7 +80,6 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
     ? extractErrorMessage(error, { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
     : null);
   const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
-  const scoreUnit = contestScoreUnit(contest.sport);
   const submits = canPick && !isSubmitted;
   const {
     cardError, hint, isChanged, press, tiebreakerInvalid, tiebreakerText,
@@ -125,7 +125,7 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
           games={gamePicks.games}
           isOwnEntry
           mode={canPick ? { kind: 'pick', pressOf: (game, team) => ({ pick: bracketLinePick(contest, { entryId, contestSeasonSlotId }, game, team) }) } : undefined}
-          tiebreaker={canPick ? undefined : { value: gamePicks.tiebreakerValue, unit: scoreUnit }}
+          tiebreaker={canPick ? undefined : { value: gamePicks.tiebreakerValue, format: gamePicks.tiebreakerSeriesFormat, sport: contest.sport }}
         />
       </SectionCard>
 
@@ -151,10 +151,10 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
           statusTestId="bracket-finish-status"
           testId="bracket-finish"
         >
-          {canPick && gamePicks.tiebreaker ? (
+          {canPick && gamePicks.tiebreaker && gamePicks.tiebreakerSeriesFormat ? (
             <TiebreakerNumberField
               disabled={card.isBusy}
-              label={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
+              label={bracketTiebreakerLabel(gamePicks.tiebreakerSeriesFormat, contest.sport)}
               range={gamePicks.tiebreaker}
               onChange={tiebreaker.setDraft}
               testId="bracket-tiebreaker-input"

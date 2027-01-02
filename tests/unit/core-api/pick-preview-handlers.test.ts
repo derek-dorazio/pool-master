@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestEntryMethod, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryMethod, HomeAway, MatchSideOutcome, MatchStatus, SeriesFormat, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import { PredictionService, type GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -54,6 +54,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: GAME,
+    tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME,
     bracket: null,
     games: [{
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),

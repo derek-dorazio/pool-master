@@ -64,6 +64,7 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
     ownEntry: true,
     slate: preview.slate,
     tiebreakerMatchId: preview.tiebreakerMatchId,
+    tiebreakerSeriesFormat: preview.tiebreakerSeriesFormat,
     tiebreaker,
     tiebreakerValue,
     games: preview.games.map((game): PickEmGame => ({

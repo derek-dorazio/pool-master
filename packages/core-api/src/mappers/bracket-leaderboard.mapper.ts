@@ -4,7 +4,7 @@
  * answer adds its own times (`toBoardReadResponse`).
  */
 
-import { LeaderboardKind, markSharedPlaces, type ContestStatus, type PodiumPlace, type CheckTimes } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces, type ContestStatus, type PodiumPlace, type SeriesFormat, type CheckTimes } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BracketChampionPick } from '../modules/contests/bracket-standings';
 import { toContestLeaderboardEvent, type ContestLeaderboardEventRow } from './contests.mapper';
@@ -32,6 +32,8 @@ export interface BracketLeaderboardModel {
   standsLevel: boolean;
   eventCancelled: boolean;
   finalTotalPoints: number | null;
+  /** How the final is won, which says which of its Games `finalTotalPoints` is (#4622). */
+  tiebreakerSeriesFormat: SeriesFormat | null;
   entries: BracketLeaderboardEntryRow[];
 }
 
@@ -46,6 +48,7 @@ export function toBracketBoard(model: BracketLeaderboardModel): BracketBoard {
     standsLevel: model.standsLevel,
     eventCancelled: model.eventCancelled,
     finalTotalPoints: model.finalTotalPoints,
+    tiebreakerSeriesFormat: model.tiebreakerSeriesFormat,
     entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, podiumPlace, points, maxPossiblePoints, champion }) => ({
       id: entryId,
       name: entryName,

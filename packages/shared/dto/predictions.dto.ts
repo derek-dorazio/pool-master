@@ -7,7 +7,7 @@ import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { ContestEntryNameSchema } from './contests.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, GameSidePickRefusal, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PicksSubmitRefusal, PredictionVoidReason, ContestType, SurvivorWeekOutcome } from '@poolmaster/contract';
+import { ContestEntryStatus, GameSidePickRefusal, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PicksSubmitRefusal, PredictionVoidReason, ContestType, SeriesFormat, SurvivorWeekOutcome } from '@poolmaster/contract';
 
 // --- Requests ---
 
@@ -159,8 +159,9 @@ export const GamePicksResponseSchema = z.object({
   gameCount: z.number().int(),
   confidenceCount: z.number().int().nullable().describe('A confidence pool\'s values run 1 to this (#2674): the week\'s games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.'),
   confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry\'s voided picks keep (#2674) and those its picks on locked games hold, which can no longer give them up. They are what any pick that can still change may take. Empty where picks carry none. A client offers these and holds no range of its own.'),
-  tiebreakerMatchId: z.uuid().nullable().describe('The game whose total points the tiebreaker guesses: a bracket\'s final, a pick\'em week\'s last game by kickoff. Null while there is none.'),
-  tiebreakerValue: z.number().int().nullable().describe('The entry\'s tiebreaker for the event, the tiebreaker game\'s total points. Null when not given, and on another team\'s entry until that game\'s picks are revealed.'),
+  tiebreakerMatchId: z.uuid().nullable().describe('The game or series whose combined score the tiebreaker guesses, as `tiebreakerSeriesFormat` says: a bracket\'s final, a pick\'em week\'s last game by kickoff. Null while there is none.'),
+  tiebreakerSeriesFormat: z.enum(SeriesFormat).nullable().describe('How the match the tiebreaker guesses is won (#4622), which says what the guess is measured against: SINGLE_GAME the game\'s combined score, BEST_OF that of the last game played of the series, AGGREGATE that of every leg together. Null while there is no tiebreaker game.'),
+  tiebreakerValue: z.number().int().nullable().describe('The entry\'s tiebreaker for the event, the combined score `tiebreakerSeriesFormat` names. Null when not given, and on another team\'s entry until that game\'s picks are revealed.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.'),
   points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick; in a settled week, what the settlement saved. Null on another team\'s entry until all its picks are revealed, and in a settled week the entry did not submit or whose picks earn no points (a survivor pool).'),
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach, which in a settled week is `points`. Null where points is.'),

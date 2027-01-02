@@ -17,6 +17,7 @@ import {
   ParticipantStandingStatus,
   PickOutcome,
   PodiumPlace,
+  SeriesFormat,
   SportEventParticipantStatus,
   SportStat,
   SurvivorWeekOutcome,
@@ -231,7 +232,8 @@ const BracketPicksDtoSchema = z.object({
   kind: z.literal(LeaderboardKind.BRACKET),
   currentRoundNumber: z.number().int().nullable().describe('The round the bracket is on, a game\'s `roundNumber` (#4389): the first with a game still to be decided, a cancelled one not waited for. Null once every game is decided. A client opens a bracket too wide for its screen on this round. The champion picked is the row\'s own `standing.champion`.'),
   games: z.array(BracketStandingGameDtoSchema).describe('The bracket\'s games in bracket order, by round then match, which a client keeps. Bounded by the bracket.'),
-  tiebreakerValue: z.number().int().nullable().describe('The entry\'s guess of the final\'s total points; null when not given.'),
+  tiebreakerSeriesFormat: z.enum(SeriesFormat).nullable().describe('How the match the tiebreaker guesses is won (#4622), which says what the guess is measured against: SINGLE_GAME the game\'s combined score, BEST_OF that of the last game played of the series, AGGREGATE that of every leg together. The format of the slot the final is played in. Null where the contest covers no one final.'),
+  tiebreakerValue: z.number().int().nullable().describe('The entry\'s guess of the final\'s combined score, over the games `tiebreakerSeriesFormat` names; null when not given.'),
 }).describe('A bracket entry\'s picks, round by round. A bracket is one pick sheet, so every covered slot shows the same.');
 
 const PicksByTypeDtoSchema = z.discriminatedUnion('kind', [RosterPicksDtoSchema, BracketPicksDtoSchema, PickEmPicksDtoSchema, SurvivorPicksDtoSchema])

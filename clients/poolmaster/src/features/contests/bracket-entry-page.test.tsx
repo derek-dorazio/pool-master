@@ -386,7 +386,7 @@ describe('Bracket contest entry page', () => {
 
   it.each([
     ['PREDICTION_WEEK_INCOMPLETE', 'Every game needs a pick before your bracket can be submitted.'],
-    ['CONTEST_TIEBREAKER_MISSING', 'Enter your tiebreaker, the total points of the final, before you submit.'],
+    ['CONTEST_TIEBREAKER_MISSING', 'Enter a tiebreaker before you submit.'],
   ])('explains a submit refused with 409 %s in plain words', async (code, message) => {
     const filled = filledBracketGames();
     primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, submitRefusal: null }) });
@@ -409,6 +409,13 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Pick every match to submit: 7 still to pick.');
     expect(screen.getByLabelText('Tiebreaker · total sets in the final')).toBeInTheDocument();
     expect(screen.getByTestId('bracket-finish')).not.toHaveTextContent(/\bteams?\b|\bgames?\b/);
+  });
+
+  it('asks for the last game\'s total when the final is a best-of series, the score the board measures the guess against', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ tiebreakerSeriesFormat: 'BEST_OF' }) });
+    renderBracketEntry();
+
+    expect(await screen.findByLabelText('Tiebreaker · total points in the last game of the final')).toBe(screen.getByTestId('bracket-tiebreaker-input'));
   });
 
   it('refuses a tiebreaker above the highest guess the contest\'s tiebreaker takes, at the field and without saving it', async () => {

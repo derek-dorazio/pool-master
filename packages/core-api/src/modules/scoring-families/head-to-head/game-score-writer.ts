@@ -53,6 +53,7 @@ import {
   MatchStatus,
   gameNumbered,
   countsToSeries,
+  movesTiebreakerTotal,
   seriesGameStateOf,
   homeAwayOf,
   isMatchDecided,
@@ -278,8 +279,10 @@ async function writeGameScoresOnce(
   });
   const scores = scored.map((each) => each.write);
   const periods = gamePeriods(deps, placed, sidesOf, teamsOf, standingOf);
-  // A decided Game's periods changing may move a settled squares contest's box (#2019), raised before the write.
-  await deps.settledSlots.raiseIfSettled(sportEventId, [], periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
+  const { standings: series, unfit: unfitSeries, fitMatchIds: fitSeriesMatchIds, tiebreakerMovedSlotIds } = seriesStandings(placed, placement.overLength, storedGames, scored);
+  // A decided Game's periods changing may move a settled squares contest's box (#2019), and a decided
+  // series' Game rescored the total its slot's tiebreakers were measured against (#4622): raised before the write.
+  await deps.settledSlots.raiseIfSettled(sportEventId, tiebreakerMovedSlotIds, periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
   const decidedAt = deps.now();
   // A Game made in a slot, or moved out of one, changes the games its event's slots choose their tiebreaker games from.
   // A Game moved out of an event voids the picks on it there (#2016). A decided Game's periods
@@ -296,7 +299,6 @@ async function writeGameScoresOnce(
   }, gamesChanged.jobs);
   gamesChanged.queued();
 
-  const { standings: series, unfit: unfitSeries, fitMatchIds: fitSeriesMatchIds } = seriesStandings(placed, placement.overLength, storedGames, scored);
   const finals: FinalResult[] = [
     ...placed.flatMap(({ feed, match }) => (match.slot.seriesGames === 1 && feed.state === ProviderGameState.FINAL
       ? [{ match, externalId: feed.providerGameId, resultOn: (current: SportEventRoundMatchResults) => resultFromGame(feed, current, sidesOf, teamsOf, 1, matchIsNeutralSite(current)) }]
@@ -943,6 +945,8 @@ interface SeriesCounts {
   unfit: LiveScoreSeriesFinding[];
   /** The match of each other series counted: its SERIES_GAMES_DO_NOT_FIT, if open, is resolved. */
   fitMatchIds: string[];
+  /** The slot of each decided series whose Games' new scores move its tiebreaker total (`movesTiebreakerTotal`), whether or not its winner changes. */
+  tiebreakerMovedSlotIds: string[];
 }
 
 /**
@@ -978,11 +982,13 @@ function seriesStandings(
       ? { id: each.gameId, gameNumber: each.gameNumber, status: MatchStatus.SCHEDULED, winnerSideNumber: null, sides: [] }
       : seriesGameStateOf(each.stored));
   }
-  const counts: SeriesCounts = { standings: [], unfit: [], fitMatchIds: [] };
+  const counts: SeriesCounts = { standings: [], unfit: [], fitMatchIds: [], tiebreakerMovedSlotIds: [] };
   for (const match of seriesMatches.values()) {
     const placedHere = placed.filter((each) => each.match.id === match.id);
     const beyond = overLength.get(match.id)?.games ?? [];
     const games = [...gamesById.values()].flatMap((each) => (each.matchId === match.id ? [each.game] : []));
+    const before = storedGames.flatMap(({ game }) => (game.sportEventRoundMatchId === match.id ? [seriesGameStateOf(game)] : []));
+    if (movesTiebreakerTotal(match, before, games)) counts.tiebreakerMovedSlotIds.push(match.slot.seasonSlotId);
     const count = beyond.length > 0 ? null : seriesStandingOf(match, games);
     if (count === null || (match.status === MatchStatus.COMPLETED && count.winnerSideNumber === null)) {
       // The Games that count toward it (`countsToSeries`: won in a best-of series, played legs of a tie), with any past its length.

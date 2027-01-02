@@ -234,6 +234,67 @@ export function seriesScoresOf(match: SeriesMatch, games: readonly SeriesGameSta
   }
 }
 
+/**
+ * The Games a match's tiebreaker total is read from, by its slot's series format (#4622): a single
+ * game's own, the last one played of a best-of series, and every played leg of a tie over legs.
+ * The last one played is the COMPLETED Game with the highest number, never the slot's stored
+ * tiebreaker Game: that one is the latest scheduled, which closes the guess and may never be played.
+ */
+function tiebreakerGamesOf(match: SeriesMatch, games: readonly SeriesGameState[]): readonly SeriesGameState[] {
+  const played = games.filter((game) => game.status === MatchStatus.COMPLETED);
+  const format: SeriesFormat = match.slot.seriesFormat;
+  switch (format) {
+    case SeriesFormat.SINGLE_GAME:
+      return games.filter((game) => game.gameNumber === 1);
+    case SeriesFormat.BEST_OF: {
+      const last = Math.max(...played.map((game) => game.gameNumber));
+      return played.filter((game) => game.gameNumber === last);
+    }
+    case SeriesFormat.AGGREGATE:
+      return played;
+  }
+}
+
+/** Both sides' scores over the Games a tiebreaker total is read from (`tiebreakerGamesOf`), added together; null while there are none, or one lacks a side's score. */
+function tiebreakerTotalOfGames(match: SeriesMatch, games: readonly SeriesGameState[]): number | null {
+  const scores = tiebreakerGamesOf(match, games).flatMap((game) =>
+    match.sides.map(({ sideNumber }) => game.sides.find((side) => side.sideNumber === sideNumber)?.score ?? null));
+  const known = scores.filter((score): score is number => score !== null);
+  return scores.length === 0 || known.length < scores.length ? null : known.reduce((total, score) => total + score, 0);
+}
+
+/**
+ * What a contest's tiebreaker guesses are measured against (#4622): the combined score, both teams
+ * together, of the tiebreaker match's Game; of the last Game played when the match is a best-of
+ * series; and over every leg when it is a tie over legs. Null until the match completes, or while a
+ * score it needs is missing. The one computation of it: settlement saves it
+ * (`ContestSeasonSlot.tiebreakerActual`) and a live board reads it here.
+ *
+ * Don't use for: a settled contest (read what its settle saved), or a match's own score
+ * (`matchScoreOf`, which counts the Games won of a best-of series).
+ */
+export function tiebreakerTotalOf(match: Pick<SportEventRoundMatchResults, 'slot' | 'status' | 'sides' | 'games'>): number | null {
+  return match.status === MatchStatus.COMPLETED ? tiebreakerTotalOfGames(match, match.games.map(seriesGameStateOf)) : null;
+}
+
+/** What says whether a match is a decided series its slot's contests measured their tiebreakers against. */
+type TiebreakerSeriesMatch = SeriesMatch & Pick<SportEventRoundMatchStructure, 'id' | 'status'> & { slot: Pick<SportEventRoundMatchStructure['slot'], 'tiebreakerMatchId'> };
+
+/** Whether a match is a decided series of more than one Game that its slot's contests measure their tiebreakers against (#4622): one of its Games' scores can move that total and leave its result as it is. */
+export function isDecidedTiebreakerSeries(match: TiebreakerSeriesMatch): boolean {
+  return match.slot.seriesGames > 1 && match.status === MatchStatus.COMPLETED && match.slot.tiebreakerMatchId === match.id;
+}
+
+/** Whether a write that leaves a decided series' Games as `after` moves the total its slot's tiebreakers were measured against (#4622), whoever won it. */
+export function movesTiebreakerTotal(match: TiebreakerSeriesMatch, before: readonly SeriesGameState[], after: readonly SeriesGameState[]): boolean {
+  return isDecidedTiebreakerSeries(match) && tiebreakerTotalOfGames(match, before) !== tiebreakerTotalOfGames(match, after);
+}
+
+/** Whether a Game's score is one of those the tiebreaker total of its decided series is read from (#4622): what correcting it by hand says before the write. */
+export function isGameInTiebreakerTotal(match: TiebreakerSeriesMatch, games: readonly SeriesGameState[], gameId: string): boolean {
+  return isDecidedTiebreakerSeries(match) && tiebreakerGamesOf(match, games).some((game) => game.id === gameId);
+}
+
 /** Whether any of a match's Games has a period of play scored (#772): a game under way, though its status may not say so yet. A shoot-out is not a period of play. */
 export function hasPeriodScores(match: { games: readonly Pick<SportEventRoundMatchGame, 'sideResults'>[] }): boolean {
   return match.games.some((game) => game.sideResults.some((result) => result.periodScores.some((period) => period.kind !== PeriodKind.SHOOTOUT)));

@@ -196,10 +196,3 @@ export function slotTiebreakerGame<Match extends Pick<SportEventRoundMatchStruct
   return soleItem(named) ?? null;
 }
 
-/** A played game's combined score, both teams together: what a tiebreaker guesses. Null until it completes. */
-export function gameTotalPoints(game: SportEventRoundMatchResults | null | undefined): number | null {
-  if (game?.status !== MatchStatus.COMPLETED) return null;
-  const scores = game.sides.map((side) => matchScoreOf(game, side.sideNumber));
-  const known = scores.filter((score): score is number => score !== null);
-  return scores.length === 0 || known.length < scores.length ? null : known.reduce((total, score) => total + score, 0);
-}

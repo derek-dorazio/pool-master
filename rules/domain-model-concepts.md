@@ -184,6 +184,13 @@ Two readings of this chain have both been held at once, so it is worth stating p
   in a prediction contest, one guess of the slot's tiebreaker game's total points. The
   tiebreaker game is the slot's own (`SportEventSlot`, #2048): set by one rule (the latest
   scheduled start) unless a root admin chose it, and shared by every contest covering the slot.
+  Two Games are in play, and they can differ (#4622):
+  - **what closes the guess** is the slot's stored tiebreaker Game, the latest scheduled, through
+    the match it belongs to: the guess closes with the pick on that match, so a series' guess
+    closes when its first Game locks, and a bracket's when the bracket starts;
+  - **what the guess is measured against** is what was played, by the slot's `seriesFormat`
+    (`tiebreakerTotalOf`): a single game's combined score, the last Game played of a best-of
+    series (a Game 7 that was never needed has no score), every leg of a tie over legs.
   An entry of any type needs one to submit where the contest has a tiebreaker (#4323); a random
   draw, which submits every entry itself, asks for none. A roster contest's guess stays on its
   one slot row too.

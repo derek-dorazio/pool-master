@@ -8,6 +8,7 @@
  */
 
 import type {
+  SeriesFormat,
   TemplateCoverageMode,
   AuthProvider,
   ProviderCode,
@@ -441,6 +442,8 @@ export interface ContestCoveredSlot {
   /** The league's proper name for the slot, or a test slot's name with its label (`testSlotName`); null when the kind names it. */
   name: string | null;
   slotKind: SlotKind;
+  /** How a match of the slot is won, the Season slot's own: what a bracket board's tiebreaker line reads of its final (#4622). */
+  seriesFormat: SeriesFormat;
   /** For a WEEK slot, its week. */
   weekNumber: number | null;
   status: SeasonSlotStatus;

@@ -899,6 +899,7 @@ function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): ContestCover
     // round or week it plays (#2696).
     name: slot.label === null ? slot.definition.name : testSlotName({ ...slot.definition, label: slot.label }),
     slotKind: slot.definition.slotKind,
+    seriesFormat: slot.seriesFormat,
     weekNumber: slot.definition.weekNumber,
     status: slot.status,
     startsAt: slot.startsAt,

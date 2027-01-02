@@ -459,6 +459,12 @@ describe('Leaderboard of a bracket contest', () => {
     expect(screen.getByTestId('bracket-leaderboard-final-total')).toHaveTextContent('The final scored 138 total points');
   });
 
+  it('says the last game\'s score is the one measured when the final is a best-of series, never the final\'s games won', () => {
+    renderBoard(contest, readOf(bracketLeaderboardFixture({ finalTotalPoints: 212, tiebreakerSeriesFormat: 'BEST_OF' })));
+
+    expect(screen.getByTestId('bracket-leaderboard-final-total')).toHaveTextContent('The last game of the final scored 212 total points: tiebreakers are measured against it.');
+  });
+
   it('says a cancelled event scores nothing, with no settled note and no winners, once the contest is final', () => {
     const board = bracketLeaderboardFixture();
     renderBoard({ ...contest, status: 'COMPLETED' }, readOf({ ...board, eventCancelled: true, events: board.events.map((event) => ({ ...event, status: 'CANCELLED' })) }));

@@ -61,6 +61,7 @@ import {
   ContestFormat,
   TemplateCoverageMode,
   SeasonSlotStatus,
+  SeriesFormat,
   SlotKind,
   ProviderCode,
   ProviderSyncStart,
@@ -261,6 +262,7 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     key: 'TOURNAMENT',
     name: null,
     slotKind: SlotKind.TOURNAMENT,
+    seriesFormat: SeriesFormat.SINGLE_GAME,
     weekNumber: null,
     status: SeasonSlotStatus.SCHEDULED,
     startsAt: null,
@@ -418,7 +420,7 @@ export function buildBracketLeaderboard(overrides: Partial<BracketBoard> = {}): 
   return {
     contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: true,
     events: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: '2026-03-19T16:15:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
-    eventCancelled: false, finalTotalPoints: null, entries: [], ...overrides,
+    eventCancelled: false, finalTotalPoints: null, tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME, entries: [], ...overrides,
   };
 }
 
