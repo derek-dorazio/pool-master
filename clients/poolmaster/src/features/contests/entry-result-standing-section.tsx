@@ -3,9 +3,8 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { BackButton, ErrorState, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
-import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { extractErrorMessage, isNotThere, isRefusal } from '@/lib/errors';
 import type { ContestCoveredSlot } from './contest-events';
-import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
 import { slotResultOf } from './entry-slot-result';
 import { EntryStandingBody } from './components';
 import { useContestEntryStandingQuery } from './use-contest-leaderboard';
@@ -81,14 +80,14 @@ function StandingPending({ contestId, error, onRetry }: { contestId: string; err
   const leagueCode = useContestLeagueCode();
   if (error === null) return <LoadingState body={displayString('page.contests.standingLoading')} testId="entry-result-loading" />;
   // The entry itself was just read, so a standing without it means it was never submitted.
-  if (hasErrorCode(error, 'CONTEST_ENTRY_NOT_FOUND')) return <Notice data-testid="entry-result-not-submitted">{displayString('page.contests.standingNotSubmitted')}</Notice>;
+  if (isNotThere(error)) return <Notice data-testid="entry-result-not-submitted">{displayString('page.contests.standingNotSubmitted')}</Notice>;
   // Reading again cannot reveal picks before their time.
-  const refusal = LEADERBOARD_REFUSAL_CODES.find((code) => hasErrorCode(error, code));
+  const isRefused = isRefusal(error);
   return (
     <ErrorState
-      action={refusal ? <BackButton label={displayString('page.contests.standingBackToBoard')} to={buildLeagueContestPath(leagueCode, contestId)} /> : undefined}
-      body={refusal ? errorCodeMessage(refusal) : extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
-      onRetry={refusal ? null : onRetry}
+      action={isRefused ? <BackButton label={displayString('page.contests.standingBackToBoard')} to={buildLeagueContestPath(leagueCode, contestId)} /> : undefined}
+      body={extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
+      onRetry={isRefused ? null : onRetry}
       testId="entry-result-error"
     />
   );

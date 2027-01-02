@@ -1891,7 +1891,7 @@ export const enUS = {
     PLATFORM_RATING_PROFILE_NOT_FOUND: 'Rating profile not found.',
     PLATFORM_LOCK_PROFILE_NOT_FOUND: 'Lock profile not found.',
     PLATFORM_TIER_PROFILE_CODE_TAKEN: 'A tier profile already uses that code.',
-    PLATFORM_TIER_PROFILE_INVALID: 'A capped last tier needs the most it takes, and one that takes everyone left has no cap.',
+    PLATFORM_TIER_PROFILE_INVALID: 'These tiers do not fit together. Ranges follow on from each other with no gap or overlap, and order by seed or rank first. Only a capped last tier has a most.',
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
     PLATFORM_TIER_PROFILE_NAME_TAKEN: 'A tier profile already uses that name.',
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
