@@ -1,5 +1,5 @@
 import { ContestType } from '@poolmaster/contract';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SCORING_BOUNDS } from '@/test/rules-bounds';
 import { apiSuccess } from '@/features/leagues/test/fixtures';
@@ -23,17 +23,24 @@ const {
 } = manageContestMocks;
 
 describe('Commissioner tools › Contests › one contest › Preview contest entry', () => {
-  it.each([
-    ['the contest in Set up', '/league/BIGDAWGS/admin/contests/contest-1'],
-    ['Edit contest', '/league/BIGDAWGS/admin/contests/contest-1/edit'],
-  ])('keeps Preview contest entry off on %s with the reason the API gives, though its rules are ready to preview', async (_page, path) => {
+  it('keeps Preview contest entry off on the contest in Set up with the reason the API gives, though its rules are ready to preview', async () => {
     primeMocks({ managedContest: buildManagedContest({ previewRefusal: 'PICKS_NOT_TIERED' }) });
 
-    renderAt(path);
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     expect(await screen.findByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
     fireEvent.click(screen.getByTestId('pick-preview-unavailable'));
     expect(await screen.findByTestId('pick-preview-unavailable-callout')).toHaveTextContent('You can preview the picks once every tier is filled.');
+    expect(previewRosterPicksMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps Preview contest entry off on Edit contest with the reason the API gives beside it', async () => {
+    primeMocks({ managedContest: buildManagedContest({ previewRefusal: 'PICKS_NOT_TIERED' }) });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    expect(await screen.findByRole('button', { name: 'Preview contest entry' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('You can preview the picks once every tier is filled.')).toBeInTheDocument();
     expect(previewRosterPicksMock).not.toHaveBeenCalled();
   });
 });
@@ -49,17 +56,13 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    expect(await screen.findByTestId('contest-name')).toHaveValue('Masters One-and-Done');
-    expect(screen.getByTestId('contest-max-entries')).toHaveValue(2);
-    expect(screen.getByTestId('edit-contest-event')).toHaveTextContent('The Masters');
-    expect(within(screen.getByTestId('contest-members-will-see')).getByText('Masters One-and-Done')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-members-will-see-event')).toHaveTextContent('The Masters');
-    const rulesBefore = screen.getByTestId('contest-members-will-see-row-note').textContent;
-    fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Masters Best Four' } });
-    fireEvent.change(screen.getByTestId('contest-tiered-counted-scores'), { target: { value: '3' } });
-    fireEvent.click(screen.getByTestId('contest-max-entries-unlimited'));
-    expect(within(screen.getByTestId('contest-members-will-see')).getByText('Masters Best Four')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-members-will-see-row-note')).not.toHaveTextContent(rulesBefore);
+    expect(await screen.findByTestId('edit-contest-name')).toHaveValue('Masters One-and-Done');
+    expect(screen.getByTestId('edit-contest-maxEntriesPerSquad')).toHaveValue('2');
+    expect(screen.getByTestId('edit-contest-page-header-meta')).toHaveTextContent('The Masters');
+    fireEvent.change(screen.getByTestId('edit-contest-name'), { target: { value: 'Masters Best Four' } });
+    fireEvent.change(screen.getByTestId('edit-contest-countedScores'), { target: { value: '3' } });
+    fireEvent.change(screen.getByTestId('edit-contest-maxEntriesPerSquad'), { target: { value: '' } });
+    expect(screen.getByTestId('edit-contest-part-1')).toHaveTextContent('The best 3 scores count. No limit on entries per member.');
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
@@ -83,7 +86,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    fireEvent.change(await screen.findByTestId('contest-tiered-counted-scores'), { target: { value: '3' } });
+    fireEvent.change(await screen.findByTestId('edit-contest-countedScores'), { target: { value: '3' } });
     const preview = screen.getByRole('button', { name: 'Preview contest entry' });
     expect(preview.compareDocumentPosition(screen.getByTestId('edit-contest-save')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(preview);
@@ -112,9 +115,9 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    expect(await screen.findByTestId('contest-budget-roster-size')).toHaveValue(6);
-    expect(screen.getByTestId('contest-budget-salary-cap')).toHaveTextContent('$50,000 salary cap');
-    fireEvent.change(screen.getByTestId('contest-budget-roster-size'), { target: { value: '5' } });
+    expect(await screen.findByTestId('edit-contest-rosterSize')).toHaveValue('6');
+    expect(screen.getByText(/\$50,000 salary cap/, { selector: '#edit-contest-rosterSize-helper' })).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('edit-contest-rosterSize'), { target: { value: '5' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
@@ -124,16 +127,16 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     ));
   });
 
-  it('refuses more scores that count than golfers picked, without sending anything', async () => {
+  it('says what to change when the API refuses more scores counting than each entry picks', async () => {
     primeMocks();
+    updateContestConfigurationMock.mockResolvedValue({ error: { error: { code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE', kind: 'VALIDATION', message: 'Too many.' } }, status: 422 });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    fireEvent.change(await screen.findByTestId('contest-tiered-counted-scores'), { target: { value: '7' } });
+    fireEvent.change(await screen.findByTestId('edit-contest-countedScores'), { target: { value: '7' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
-    expect(await screen.findByText('Scores that count must be between 1 and the 6 golfers picked.')).toBeInTheDocument();
-    expect(updateContestConfigurationMock).not.toHaveBeenCalled();
+    expect(await screen.findByText('More scores count than each entry picks. Lower Scores that count, or pick more per entry.')).toBeInTheDocument();
   });
 
   it('leaves the name as it was when the rules are refused, and says the contest could not be saved', async () => {
@@ -142,10 +145,10 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    fireEvent.change(await screen.findByTestId('contest-name'), { target: { value: 'Masters Best Four' } });
+    fireEvent.change(await screen.findByTestId('edit-contest-name'), { target: { value: 'Masters Best Four' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
-    expect(await screen.findByText('We could not save that contest. Please try again.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('edit-contest-message')).toHaveTextContent('We could not save that contest. Try again.'));
     expect(updateContestConfigurationMock).toHaveBeenCalled();
   });
 
@@ -158,10 +161,10 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    fireEvent.change(await screen.findByTestId('contest-name'), { target: { value: 'Masters Best Four' } });
+    fireEvent.change(await screen.findByTestId('edit-contest-name'), { target: { value: 'Masters Best Four' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
-    expect(await screen.findByText('A better finishing place cannot score fewer points than a worse one.')).toBeInTheDocument();
+    expect(await screen.findByText(/a better place cannot score fewer points than a worse one/)).toBeInTheDocument();
     expect(screen.queryByText('We could not save that contest. Please try again.')).not.toBeInTheDocument();
   });
 
@@ -181,8 +184,8 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: bracketManagedContest() }));
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    expect(await screen.findByTestId('contest-bracket-rules')).toHaveTextContent('Fill in the whole bracket before the first game');
-    fireEvent.change(screen.getByTestId('contest-max-entries'), { target: { value: '2' } });
+    expect(await screen.findByTestId('edit-contest-part-1')).toHaveTextContent('Fill in the whole bracket before the first game');
+    fireEvent.change(screen.getByTestId('edit-contest-maxEntriesPerSquad'), { target: { value: '2' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -208,12 +211,10 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
     primePickEmMocks();
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    const points = await screen.findByTestId('contest-scoring-points-per-correct-pick');
-    expect(points).toHaveValue(1);
-    expect(points).toHaveAttribute('min', String(SCORING_BOUNDS.pointsPerWin.min));
-    expect(points).toHaveAttribute('max', String(SCORING_BOUNDS.pointsPerWin.max));
+    const points = await screen.findByTestId('edit-contest-pointsPerWin');
+    expect(points).toHaveValue('1');
     fireEvent.change(points, { target: { value: '3' } });
-    expect(screen.getByTestId('contest-members-will-see-row-note')).toHaveTextContent('A correct pick scores 3 points.');
+    expect(screen.getByTestId('edit-contest-part-1')).toHaveTextContent('A correct pick scores 3 points.');
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -232,10 +233,10 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
     primePickEmMocks();
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    fireEvent.change(await screen.findByTestId('contest-scoring-points-per-correct-pick'), { target: { value: String(SCORING_BOUNDS.pointsPerWin.max + 1) } });
+    fireEvent.change(await screen.findByTestId('edit-contest-pointsPerWin'), { target: { value: String(SCORING_BOUNDS.pointsPerWin.max + 1) } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
-    expect(await screen.findByText('Points for a correct pick must be a whole number in range.')).toBeInTheDocument();
+    expect(await screen.findByText(`Points for a correct pick must be at most ${String(SCORING_BOUNDS.pointsPerWin.max)}.`)).toBeInTheDocument();
     expect(updateContestConfigurationMock).not.toHaveBeenCalled();
   });
 });

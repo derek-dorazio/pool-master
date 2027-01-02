@@ -54,7 +54,12 @@ export const TOOLS_PAGES = {
     title: 'page.pageNames.createContest',
     purpose: 'Where a commissioner browses the events of one sport league to set up a contest on, those ready now and those coming soon.',
   },
-  setUpContest: { path: `${TOOLS}/contests/new/:sportEventId`, guard: 'commissioner', title: 'page.pageNames.setUpContest' },
+  setUpContest: {
+    path: `${TOOLS}/contests/new/:sportEventId`,
+    guard: 'commissioner',
+    title: 'page.pageNames.setUpContest',
+    purpose: 'Where a commissioner sets up a new contest on one event: its format, the preset it starts from, where it starts, its rules and its name.',
+  },
   contestTypes: { path: `${TOOLS}/contest-types`, guard: 'commissioner', title: 'page.pageNames.contestTypes', purpose: 'Every contest the league could run all year, by sport and league, for a commissioner choosing one to create.' },
   manageContest: {
     path: `${TOOLS}/contests/:contestId`,
@@ -62,5 +67,10 @@ export const TOOLS_PAGES = {
     title: 'page.pageNames.manageContest',
     purpose: 'Where a commissioner runs one contest: what it needs next, its settings while they can change, opening it, running its draw, and deleting it before it opens.',
   },
-  editContest: { path: `${TOOLS}/contests/:contestId/edit`, guard: 'commissioner', title: 'page.pageNames.editContest' },
+  editContest: {
+    path: `${TOOLS}/contests/:contestId/edit`,
+    guard: 'commissioner',
+    title: 'page.pageNames.editContest',
+    purpose: 'Where a commissioner changes the name, rules and scoring of a contest that is not open yet.',
+  },
 } as const satisfies Record<string, PageRow>;

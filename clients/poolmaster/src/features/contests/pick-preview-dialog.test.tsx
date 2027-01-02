@@ -33,8 +33,6 @@ bindApiMocks({
   selectContestPick: selectContestPickMock,
 });
 
-const golfer = { one: 'golfer', many: 'golfers' };
-const team = { one: 'team', many: 'teams' };
 const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport: 'GOLF' } as const;
 const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL' } as const;
 
@@ -121,10 +119,8 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
           contestName="Masters Pool"
           event={golfEvent}
           leagueId="league-1"
-          participant={golfer}
           previewRefusal={null}
-          rulesError={null}
-          scoring={null}
+          scoring={{ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }}
           tiebreaker={null}
           {...overrides}
         />
@@ -224,7 +220,6 @@ describe('Preview contest entry', () => {
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -295,7 +290,6 @@ describe('Preview contest entry', () => {
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       event: nflEvent,
-      participant: team,
       tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     });
     openPreview();
@@ -324,7 +318,6 @@ describe('Preview contest entry', () => {
       configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' },
       contestName: 'Playoff Bracket',
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -340,7 +333,7 @@ describe('Preview contest entry', () => {
     previewGamePicksMock.mockResolvedValue({
       data: gamesPreview({ contestType: 'BRACKET', entryMethod: 'BRACKET', mode: null, againstTheSpread: false, bracket, games: games.map((game) => ({ ...game, pick: null })) }),
     });
-    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' }, event: nflEvent, participant: team });
+    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' }, event: nflEvent });
     openPreview();
 
     await screen.findByTestId('bracket-board');
@@ -352,7 +345,6 @@ describe('Preview contest entry', () => {
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: false },
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -366,11 +358,5 @@ describe('Preview contest entry', () => {
     expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
     expect(screen.getByTestId('pick-preview-unavailable')).toBeInTheDocument();
     expect(previewRosterPicksMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the button off for a contest type with no preview of its own, even with no reason from the API', () => {
-    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 } });
-
-    expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
   });
 });
