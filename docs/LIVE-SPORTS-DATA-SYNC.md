@@ -1688,7 +1688,8 @@ rows of the field run, and the override's moves are written with the field
 A root admin enters these through the field's existing routes: the grid save
 (`updateEventParticipants`) for ranking, seed and odds, and the row's status move
 (`setEventParticipantStatus`) for status. On a synced event each changed value is an entry with
-the admin's note (422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): a ranking, seed or odds the
+the admin's note (422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one, and 422
+`ADMIN_OVERRIDE_NOTE_UNUSED` for a note on a save that records no override): a ranking, seed or odds the
 feed states is refused (409 `FIELD_ROW_VALUE_FROM_FEED`), a value is cleared only by removing its
 override (422 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correction of the fed
 status. A test event's own writes need no note and open no override. A player row's status follows
@@ -1764,7 +1765,8 @@ names the row holds. The league's row is not taken: a Clutch Card's create and a
 hold it, and a feed's write of the league's participants never waits on them.
 
 A root admin enters these through the participant's own edit (`updateParticipant`, with a
-`note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): each changed value is a correction of the
+`note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one, and 422 `ADMIN_OVERRIDE_NOTE_UNUSED` for a
+note that no override would keep): each changed value is a correction of the
 fed value, under the participant's row lock, and an edit that changes nothing is 409
 `ADMIN_OVERRIDE_SAME_AS_FEED`. A participant no feed writes (added by hand, with no provider
 mapping: `participantAddedByOf`, the League page's `addedBy`) takes them as a plain write, with no
@@ -1799,7 +1801,8 @@ fed value with `decideAutoWrite`, writes them through the event's one writer of 
 raises the override flags and settles the findings of the overrides it closed; its dates go on
 through the event update as before. An event the feed changed nothing on is still decided where an
 override stands on it, so a feed that comes to agree closes it. A root admin enters them through
-the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one; a
+the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one, and 422
+`ADMIN_OVERRIDE_NOTE_UNUSED` for a note on an edit that records no override; a
 value sent as it stands is not entered; a cleared venue is 422 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`);
 a test event's are a plain write with no note and no override. Removing a correction writes the
 feed's value it held at once, where it holds one; otherwise it queues the league's events sync

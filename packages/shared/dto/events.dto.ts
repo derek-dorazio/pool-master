@@ -211,7 +211,7 @@ export const UpdateSportEventRequestSchema = z.object({
   venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears it on an event made by hand that no provider feeds, whose venue is the admin\'s (#3870), and is refused on any other (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
   location: z.string().nullable().optional().describe('null clears it.'),
   autoLifecycleEnabled: z.boolean().optional(),
-  note: z.string().trim().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); an event made by hand that no provider feeds needs none, its name and venue being the admin\'s (#3870).'),
+  note: z.string().trim().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); an event made by hand that no provider feeds needs none, its name and venue being the admin\'s (#3870). Refused (422 ADMIN_OVERRIDE_NOTE_UNUSED) when the save records no override.'),
 }).describe('Changes to an event; omitted fields are left alone. Its dates are its Season slots\', so none is here.');
 export type UpdateSportEventRequest = z.infer<typeof UpdateSportEventRequestSchema>;
 
@@ -314,7 +314,7 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
     tierKey: z.string(),
     tierOrderIndex: z.number().int(),
   })).min(1).describe('The full desired placement, applied all or none.'),
-  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers. Refused (422 ADMIN_OVERRIDE_NOTE_UNUSED) when the save moves no participant to another tier.'),
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
 
@@ -439,13 +439,13 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
     ...SportEventParticipantPatchShape,
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; an entered value is cleared by removing its override, on every event (#3870).'),
-  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a tier (then held by hand against the calculation, #3287).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a tier (then held by hand against the calculation, #3287). Refused (422 ADMIN_OVERRIDE_NOTE_UNUSED) when the save changes no value it records an override for.'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
 const SetFieldRowStatusRequestSchema = z.object({
   toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantAdminActions offers.'),
-  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286). Refused (422 ADMIN_OVERRIDE_NOTE_UNUSED) on a move to the status the row already holds.'),
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 

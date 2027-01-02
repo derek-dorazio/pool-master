@@ -214,6 +214,7 @@ function participant(overrides: Partial<SportLeagueParticipantOverviewDto>): Spo
     feedId: '2',
     lastInFeedAt: '2027-01-01T00:00:00.000Z',
     addedBy: 'FEED',
+    correctionTakesNote: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     roster: null,
     ...overrides,
@@ -843,6 +844,16 @@ describe('League page', () => {
     await waitFor(() => expect(updateParticipantMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { name: 'Boston', shortName: '', nationality: 'CAN', ranking: null, note: 'Renamed.' },
     })));
+  });
+
+  it('draws no note field for a participant whose correction takes none, such as one added by hand', async () => {
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({ addedBy: 'ADMIN', correctionTakesNote: false, feedId: null })] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants?participants-row=p-bos');
+
+    const dialog = await screen.findByTestId('root-admin-league-participant-dialog');
+
+    expect(within(dialog).getByTestId('root-admin-league-participant-name')).toBeInTheDocument();
+    expect(within(dialog).queryByTestId('root-admin-league-participant-note')).not.toBeInTheDocument();
   });
 
   it('gives a league\'s Participants grid an Abbreviation column when a team has one', async () => {

@@ -7,7 +7,7 @@
  * write over the feed, and it is the one writer of these facts the override actions write through.
  */
 import type { AdminOverrideRepository, ParticipantFactValues, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository } from '@poolmaster/shared/db';
-import { CodedError, AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type SportLeagueParticipant, type ParticipantStatus, AdminEntryRefusal } from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, participantAddedByOf, participantCorrectionTakesNote, unheldFactsWriteOf, type FactSource, type SportLeagueParticipant, type ParticipantStatus, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import { decideAdminEntry, editChangesNothing, refusalError, requireNoteRecorded, type AdminEditBeside, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
@@ -68,7 +68,7 @@ export class ParticipantFactEntries {
     const participant = await this.deps.participants.findById(participantId);
     if (participant === null) throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant not found: ${participantId}`);
     const sent = enteredOf(participant, entry);
-    if (participantAddedByOf(await this.deps.mappings.hasMapping(participantId)) === ParticipantAddedBy.ADMIN) {
+    if (!participantCorrectionTakesNote(participantAddedByOf(await this.deps.mappings.hasMapping(participantId)))) {
       // No feed writes a participant added by hand: its facts are the admin's alone, written as
       // sent, with no note and no override, which nothing could ever close.
       requireNoteRecorded(admin.note, 0);
