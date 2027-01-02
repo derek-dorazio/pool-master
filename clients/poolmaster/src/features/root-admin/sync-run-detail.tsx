@@ -9,7 +9,7 @@ import {
 } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import type { SyncWriteSubject } from '@poolmaster/contract';
+import type { SyncRowFailureReason, SyncWriteSubject } from '@poolmaster/contract';
 import { syncRunOutcomeText } from './sync-run-outcome-text';
 import { extractErrorMessage } from '@/lib/errors';
 import {
@@ -27,6 +27,8 @@ export type SyncRunEvidenceRow = {
   /** The row's place in the run's list: the list is the run's stored snapshot, shown as stored, so the place names it on screen and nothing else. */
   position: number;
   disposition: WriteDisposition;
+  /** Why a FAILED row could not be used; null on every other row. */
+  failureReason: SyncRowFailureReason | null;
   entityType: SyncWriteSubject;
   identifier: string;
   name: string;
@@ -107,6 +109,7 @@ export function SyncRunDetail({
                       <Text variant="strong">{enumLabel('SyncWriteSubject', row.entityType)}</Text>
                       <Text>{row.name}</Text>
                       <Text variant="meta">{row.identifier}</Text>
+                      {row.failureReason === null ? null : <Text>{enumLabel('SyncRowFailureReason', row.failureReason)}</Text>}
                     </span>
                   )}
                 >

@@ -20,10 +20,10 @@ import type {
   SportEventDetail,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { EventGrouping, ProviderCode, SportEventParticipantStatus, ProviderEventIdKind, ProviderSeasonType } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { reg } from '../../support/provider-places';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedScope } from '../../support/balldontlie-feed-scope';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -110,7 +110,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
 
   getUpcomingEvents = jest.fn().mockResolvedValue([]);
 
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
+  async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
     this.callCount += 1;
     const label = this.callCount === 1 ? 'first' : 'second';
     this.record(`/capture/${label}/start`);
@@ -119,7 +119,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
       this.releaseResolvers.set(label, resolve);
     });
     this.record(`/capture/${label}/end`);
-    return { category: 'GOLF', externalEventId: eventId, rounds: [] };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] };
   }
 
   getEventDetails = jest.fn().mockResolvedValue(null);
@@ -160,6 +160,7 @@ describe('EventFeedSync', () => {
   describe('ingestion jobs', () => {
     it('carries write diagnostics from the persistence callback into the completed participant-sync job', async () => {
       const detail: SportEventDetail = {
+        failedRows: [],
         externalId: 'evt-1',
         idKind: ProviderEventIdKind.EVENT,
         providerCode: ProviderCode.BALLDONTLIE,
@@ -261,6 +262,18 @@ describe('EventFeedSync', () => {
       expect(job.errorLog[0]).toEqual(
         expect.objectContaining({ error: 'API timeout' }),
       );
+    });
+
+    it('answers the provider\'s own error beside the FAILED record, so the job that read it fails of that error (#4494)', async () => {
+      const refused = new Error('API timeout');
+      const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockRejectedValue(refused), getEventDetails: jest.fn().mockRejectedValue(refused) });
+      const sync = new EventFeedSync(createMockRegistry(provider), mockCallbacks, () => new Date());
+
+      const scores = await sync.fetchEventScores('GOLF', ProviderCode.BALLDONTLIE, 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
+      const field = await sync.fetchEventField('GOLF', ProviderCode.BALLDONTLIE, 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
+
+      expect(scores).toEqual({ failed: expect.objectContaining({ status: 'FAILED' }), error: refused });
+      expect(field).toEqual({ failed: expect.objectContaining({ status: 'FAILED' }), error: refused });
     });
 
     it('logs a failed ingestion job with its job type, provider, sport and error message', async () => {
@@ -368,8 +381,10 @@ describe('EventFeedSync', () => {
 
   describe('pollLiveScores', () => {
     it('pool-master-rop.78.3 — calls getLiveScores and forwards typed LiveScoreResult to onLiveScores', async () => {
-      const mockResult: LiveScoreResult = {
+      const mockResult: ProviderLiveScores = {
         category: 'GOLF',
+        notStartedExternalIds: [],
+        failedRows: [],
         externalEventId: 'evt-1',
         rounds: [
           {
@@ -434,7 +449,7 @@ describe('EventFeedSync', () => {
     });
 
     it('succeeds with empty results', async () => {
-      const empty: LiveScoreResult = { category: 'GOLF', externalEventId: 'evt-1', rounds: [] };
+      const empty: ProviderLiveScores = { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-1', rounds: [] };
       const provider = fakeSportDataProvider({
         getLiveScores: jest.fn().mockResolvedValue(empty),
       });
@@ -462,6 +477,7 @@ describe('EventFeedSync', () => {
   describe('runEventSync', () => {
     it('runs only the requested event-level feeds, asking the provider for the event by where it is in its schedule as well as by its id (#2182)', async () => {
       const detail: SportEventDetail = {
+        failedRows: [],
         externalId: 'evt-1',
         idKind: ProviderEventIdKind.EVENT,
         providerCode: ProviderCode.BALLDONTLIE,
@@ -483,6 +499,8 @@ describe('EventFeedSync', () => {
         getEventDetails: jest.fn().mockResolvedValue(detail),
         getLiveScores: jest.fn().mockResolvedValue({
           category: 'GOLF',
+          notStartedExternalIds: [],
+          failedRows: [],
           externalEventId: 'evt-1',
           rounds: [
             {
@@ -493,7 +511,7 @@ describe('EventFeedSync', () => {
               status: null,
             },
           ],
-        } satisfies LiveScoreResult),
+        } satisfies ProviderLiveScores),
       });
       const registry = createMockRegistry(provider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
@@ -545,6 +563,7 @@ describe('EventFeedSync', () => {
 
 describe('EventFeedSync job outcomes', () => {
   const detail = (participants: SportEventDetail['participants']): SportEventDetail => ({
+    failedRows: [],
     externalId: 'evt-1',
     idKind: ProviderEventIdKind.EVENT,
     providerCode: ProviderCode.BALLDONTLIE,
@@ -588,8 +607,8 @@ describe('EventFeedSync job outcomes', () => {
   });
 
   it.each([
-    [{ category: 'GOLF', externalEventId: 'evt-1', rounds: [{}, {}] }, 2],
-    [{ category: 'GOLF', externalEventId: 'evt-1', rounds: [] }, 0],
+    [{ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-1', rounds: [{}, {}] }, 2],
+    [{ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-1', rounds: [] }, 0],
   ])('counts a golf live-score result\'s rounds as the records the job processed (%o)', async (result, expected) => {
     const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockResolvedValue(result) });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
@@ -601,7 +620,7 @@ describe('EventFeedSync job outcomes', () => {
 });
 
 describe('EventFeedSync with two providers running', () => {
-  const liveScores = (eventId: string): LiveScoreResult => ({ category: 'GOLF', externalEventId: eventId, rounds: [] });
+  const liveScores = (eventId: string): ProviderLiveScores => ({ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] });
 
   function twoGolfProviders() {
     const primary = fakeSportDataProvider({

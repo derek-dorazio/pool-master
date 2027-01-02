@@ -63,7 +63,7 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     const harness = setup(league, { [path]: () => ({ body: readBalldontlieFixture(league, 'players-active.json') }) });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(sport, { providerLeague: balldontlieLeague(league), providerSeasonId: '2026' });
+    const { rows: roster } = await harness.adapter.getRoster(sport, { providerLeague: balldontlieLeague(league), providerSeasonId: '2026' });
 
     expect(roster[0]).toEqual(first);
     expect(roster.map((player) => player.positionCode)).toEqual(codes);
@@ -75,7 +75,7 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     const harness = setup('nhl', { '/nhl/v1/players': () => ({ body: readBalldontlieFixture('nhl', 'players-2025.json') }) });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), providerSeasonId: '2025' });
+    const { rows: roster } = await harness.adapter.getRoster(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), providerSeasonId: '2025' });
 
     expect(roster).toEqual([
       // Listed with his 2024 team too: only the Season's is read.

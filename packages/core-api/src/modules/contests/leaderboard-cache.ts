@@ -171,6 +171,16 @@ export function narrowedEtag(etag: string, mineOf: string | null | undefined, se
   return `"lb-${hash}"`;
 }
 
+/**
+ * The tag of a board answered with something of the viewer's beside its rows (a bracket's own best
+ * entry, #4270): the kept board's tag with the viewer's team (null when they hold none), so a 304
+ * never says another team's answer still stands. The kept board keeps its one tag.
+ */
+export function viewerEtag(etag: string, squadId: string | null): string {
+  const hash = createHash('sha256').update(JSON.stringify(['viewer', etag, squadId])).digest('base64url');
+  return `"lb-${hash}"`;
+}
+
 type CacheLogger = Pick<FastifyBaseLogger, 'info' | 'warn'>;
 
 export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board, Batch = undefined, Key extends LeaderboardKey = LeaderboardKey> {

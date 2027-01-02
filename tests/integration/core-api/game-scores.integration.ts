@@ -15,7 +15,7 @@ import type { SportDataProvider } from '../../../packages/core-api/src/modules/i
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
@@ -58,6 +58,7 @@ import { selectSyncProvider } from '../../support/league-sync';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { JOB_UNIT_OF_WORK, TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -261,7 +262,7 @@ function queuedScoresJob(sportEventId: string) {
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
-async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations(), from: { providerCode: ProviderCode; providerRowId: string } = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID }) {
+async function publishResult(result: ProviderLiveScores, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations(), from: { providerCode: ProviderCode; providerRowId: string } = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID }) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(

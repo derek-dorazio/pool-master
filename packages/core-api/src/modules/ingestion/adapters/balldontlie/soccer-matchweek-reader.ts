@@ -16,6 +16,7 @@
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient } from './balldontlie-client';
 import type { GamesEndpoint } from './provider-slot-places';
 import { readTeamRosters } from './roster-read';
@@ -53,6 +54,7 @@ export class SoccerMatchweekReader {
       ...toMatchweekGamesEvent(this.matches, this.sport, eventId, matches),
       participants: toMatchweekFieldParticipants(this.matches, this.sport, matches, teams.data, this.paths.teams),
       games: toMatchweekScheduledGames(this.matches, matches),
+      failedRows: [],
     };
   }
 
@@ -76,7 +78,7 @@ export class SoccerMatchweekReader {
    * a time, so the season's teams list is read first; a player the team lists as no longer active
    * is left out, as an active players endpoint leaves him out.
    */
-  async roster(season: number | undefined): Promise<ProviderRosterPlayer[]> {
+  async roster(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>> {
     const teams = await this.client.get(this.paths.teams, season === undefined ? {} : { season }, soccerTeamListSchema);
     const names = new Map(teams.data.flatMap((team) => (team.id === undefined ? [] : [[team.id, team.name] as const])));
     return readTeamRosters(this.client, this.paths.rosters, [...names.keys()], season, soccerRosterListSchema, (entry) => (entry.is_active === false ? null : {
