@@ -16,7 +16,6 @@ import {
   getLeagueByCodeData,
 } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { ChampionshipsLayout } from './championships-layout';
 import { TeamAllTimePage } from './team-all-time-page';
 import { TeamYearPage } from './team-year-page';
 import { TeamYearRedirect } from './team-year-redirect';
@@ -76,10 +75,8 @@ function renderHistory(path: string) {
           {/* The app shell draws the Championships views over every page (#4309). */}
           <ShellNavigation />
           <Routes>
-            <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
-              <Route element={<TeamYearRedirect />} path="teams" />
-              <Route element={<TeamYearPage />} path="teams/:teamId" />
-            </Route>
+            <Route element={<TeamYearRedirect />} path="/league/:leagueCode/championships/:year/teams" />
+            <Route element={<TeamYearPage />} path="/league/:leagueCode/championships/:year/teams/:teamId" />
             <Route element={<TeamAllTimePage />} path="/league/:leagueCode/history/teams/:teamId" />
           </Routes>
         </MemoryRouter>
@@ -150,7 +147,7 @@ describe('Team history › one year', () => {
   it('says the league has no teams rather than opening an empty page', async () => {
     prime({ mySquadId: null, teams: [] });
     renderHistory(`${LEAGUE}/championships/2026/teams`);
-    expect(await screen.findByTestId('team-history-no-teams')).toHaveTextContent('No teams in this league yet.');
+    expect(await screen.findByTestId('team-history-teams-empty')).toHaveTextContent('No teams in this league yet.');
   });
 
   it('says the teams could not load, with a retry, for a viewer with no team', async () => {
@@ -176,16 +173,18 @@ describe('Team history › one year', () => {
   it('shows the place alone in an open year, the gap and movement, the medal counts, each cup, and the contests the answer carries', async () => {
     prime();
     getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory({
+      championship: { lockedBy: null, place: buildSquadChampionship({}, { finishes: [3, 4, 5, 0, 0, 0, 0, 0, 0, 0], podiums: 12, topTens: 15, played: 17 }) },
       cups: { lockedBy: null, places: [buildSquadCup({}, { movement: 2 })] },
       contests: { areCounted: true, results: [buildContestResult({ squadFinish: { place: 2, tied: false, displayPlace: '2', points: 800 } })] },
     }) }));
 
     renderHistory(MY_YEAR);
 
-    expect(await screen.findByTestId('team-year-championship-standing')).toHaveTextContent('2nd · 180 points · 6 behind 1st');
+    expect(await screen.findByTestId('team-year-championship')).toHaveTextContent('2nd · 180 points · 6 behind 1st');
     expect(screen.getByTestId('team-year-championship')).toHaveAttribute('href', `${LEAGUE}/championships/2026`);
     expect(screen.getByTestId('team-year-championship')).toHaveTextContent('▲1');
-    expect(screen.getByTestId('team-year-tile-played')).toHaveTextContent('2');
+    // Every tile reads its own count, so each number here differs.
+    expect(screen.getByTestId('team-year-tiles')).toHaveTextContent('1sts32nds43rds5Podiums12Top tens15Played17');
     expect(screen.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('1st · 160 points · ▲2');
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveAttribute('href', `${LEAGUE}/championships/2026/race/cups/cup-1/squads/team-1`);
@@ -204,8 +203,8 @@ describe('Team history › one year', () => {
 
     renderHistory(`${LEAGUE}/championships/2025/teams/team-1`);
 
-    expect(await screen.findByTestId('team-year-championship-standing')).toHaveTextContent('3rd of 14');
-    expect(screen.getByTestId('team-year-championship')).not.toHaveTextContent('–');
+    expect(await screen.findByTestId('team-year-championship')).toHaveTextContent('3rd of 14');
+    expect(screen.getByTestId('team-year-championship')).not.toHaveTextContent(/[▲▼–]/);
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('3rd of 14');
     expect(screen.getByTestId('team-year-cup-cup-1')).not.toHaveTextContent('–');
     expect(screen.getByTestId('team-year-contests-empty')).toHaveTextContent("Casey Crushers didn't place in a counted contest in 2025.");
@@ -231,7 +230,7 @@ describe('Team history › one year', () => {
 
     renderHistory(`${MY_YEAR}?place=1`);
 
-    expect(await screen.findByTestId('team-year-contests-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-year-contests-section-error')).toBeInTheDocument();
     expect(screen.getByTestId('team-year-championship')).toBeInTheDocument();
   });
 
@@ -303,8 +302,7 @@ describe('Team history › All time', () => {
 
     renderHistory(MY_ALL_TIME);
 
-    expect(await screen.findByTestId('team-history-medal-firsts')).toHaveTextContent('4');
-    expect(screen.getByTestId('team-history-medal-top-tens')).toHaveTextContent('9');
+    expect(await screen.findByTestId('team-history-medals')).toHaveTextContent('Contest 1sts4Contest 2nds2Contest 3rds1Contest top 10s9');
     expect(screen.getByTestId('team-history-medals-scope')).toHaveTextContent('All contests');
     expect(screen.getByTestId('team-history-trophy-2025-championship')).toHaveTextContent('2025 Derek\'s Pool CupRunner-up');
     expect(screen.getByTestId('team-history-trophy-2025-championship')).toHaveAttribute('href', `${LEAGUE}/championships/2025`);
@@ -430,7 +428,7 @@ describe('Team history › All time', () => {
 
     renderHistory(MY_ALL_TIME);
 
-    expect(await screen.findByTestId('team-history-medal-firsts')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-history-medals')).toBeInTheDocument();
     expect(screen.queryByTestId('team-history-view-year')).not.toBeInTheDocument();
   });
 });

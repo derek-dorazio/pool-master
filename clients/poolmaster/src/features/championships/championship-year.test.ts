@@ -84,7 +84,6 @@ describe('championship year', () => {
     expect(championshipsYearTabPaths('BIGDAWGS', 2025)).toEqual({
       trophies: '/league/BIGDAWGS/championships/2025/trophies',
       race: '/league/BIGDAWGS/championships/2025/race',
-      teams: '/league/BIGDAWGS/championships/2025/teams',
     });
   });
 

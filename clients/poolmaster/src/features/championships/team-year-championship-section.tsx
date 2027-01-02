@@ -1,21 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import { buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
 import type { SquadYearHistoryDto } from '@/lib/api';
-import { buildLeagueChampionshipsPath, buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
 import { MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { ChampionshipStandingsGrid } from './championship-standings-grid';
+import type { ChampionshipYearView } from './championship-year-page';
 import { describeMovement } from './cup-view';
 import { SQUAD_MEDAL_TILES, describeSquadChampionship } from './squad-year-view';
-import { useChampionshipsRoute } from './use-championships-route';
 
 /** A team's championship place in one year (#4122), with its medal counts and its finish matrix row, whose counts pick a place. */
-export function TeamYearChampionshipSection({ championship, squadId }: {
+export function TeamYearChampionshipSection({ championship, leagueCode, viewer, year }: ChampionshipYearView & {
   championship: SquadYearHistoryDto['championship']['place'];
-  squadId: string;
 }) {
-  const { leagueCode, viewer, year } = useChampionshipsRoute();
   const { locale } = useDisplayPreferences();
-  // A closed year has no movement to show.
-  const movement = championship === null || championship.standing.movement === null ? null : describeMovement(championship.standing.movement);
   return (
     <SectionCard headingLevel={3} title={displayString('page.championships.yearChampionship')}>
       {championship === null ? (
@@ -24,24 +21,23 @@ export function TeamYearChampionshipSection({ championship, squadId }: {
         <>
           <SectionRows>
             <SectionRow
-              facts={<span data-testid="team-year-championship-standing">{describeSquadChampionship(championship, locale)}</span>}
+              facts={describeSquadChampionship(championship, locale)}
               name={championship.name}
               testId="team-year-championship"
-              to={buildLeagueChampionshipsPath(leagueCode, year)}
-              value={movement === null ? undefined : <span aria-label={movement.description}>{movement.label}</span>}
+              to={pathTo('championship', { leagueCode, year })}
+              // A closed year has no movement to show.
+              value={championship.standing.movement === null ? undefined : describeMovement(championship.standing.movement).label}
             />
           </SectionRows>
           <SectionBody>
-            <MetricGrid columns={6}>
+            <MetricGrid columns={6} testId="team-year-tiles">
               {SQUAD_MEDAL_TILES.map((tile) => (
-                <div data-testid={`team-year-tile-${tile.key}`} key={tile.key}>
-                  <MetricTile label={tile.label()} value={tile.count(championship.standing)} />
-                </div>
+                <MetricTile key={tile.key} label={tile.label()} value={tile.count(championship.standing)} />
               ))}
             </MetricGrid>
 
             <ChampionshipStandingsGrid
-              contestsPath={(_squadId, place) => buildLeagueTeamYearPath(leagueCode, year, squadId, place)}
+              contestsPath={(squadId, place) => buildLeagueTeamYearPath(leagueCode, year, squadId, place)}
               focusSquadId={viewer.mySquadId}
               places={championship.standing.finishes.length}
               rows={[championship.standing]}

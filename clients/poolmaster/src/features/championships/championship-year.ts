@@ -1,7 +1,7 @@
 import { slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
 import { formatAndList, type DisplayPreferences, formatDateDisplay, formatDayDisplay, type YearPickerYear } from '@/features/shared/ui';
-import { buildLeaguePointsRaceIndexPath, buildLeagueTeamYearIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
+import { buildLeaguePointsRaceIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 
 /** A year from the route, such as "2026"; null for anything else. */
 export function parseChampionshipYearParam(value: string | undefined): number | null {
@@ -29,14 +29,13 @@ export function championshipsTitle(year: number, isClosed: boolean) {
 }
 
 /** The Championships tabs that read one year, which the season picker moves between years; All years is the other one. */
-export type ChampionshipsYearTab = 'trophies' | 'race' | 'teams';
+export type ChampionshipsYearTab = 'trophies' | 'race';
 
 /** Where each year-based tab opens for a year. */
 export function championshipsYearTabPaths(leagueCode: string, year: number): Record<ChampionshipsYearTab, string> {
   return {
     trophies: buildLeagueTrophyCasePath(leagueCode, year),
     race: buildLeaguePointsRaceIndexPath(leagueCode, year),
-    teams: buildLeagueTeamYearIndexPath(leagueCode, year),
   };
 }
 

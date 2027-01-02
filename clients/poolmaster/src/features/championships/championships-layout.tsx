@@ -1,9 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { PlanFeature } from '@poolmaster/contract';
 import { useEffect, useMemo } from 'react';
-import { matchPath, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
-import { buildLeagueChampionshipsPath, buildLeagueHistoryPath, buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeagueHistoryPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/components';
@@ -42,7 +42,7 @@ export function ChampionshipsRedirect() {
  * Championships (#841, #863, #1543): the shared Championships header over the year's pages.
  * Championship, where every year lands, is the league championship
  * across every sport; Trophy case has a card per sports league cup; Points race is one cup's
- * standings, race chart and contests; Teams is one team's year (#4122). The year picker (#837) changes every tab to another year
+ * standings, race chart and contests. The year picker (#837) changes every tab to another year
  * the league has a championship or a cup in; the year is in the path, so a year can be shared.
  * Each year the league has not closed is marked Open (#2021). It lists every year whatever the
  * league's plan: without PAST_YEARS a closed one shows the locked note in place of its page (#948).
@@ -84,20 +84,14 @@ export function ChampionshipsLayout() {
   const isClosed = isChampionshipYearClosed(calendar, year);
 
   const paths = championshipsYearTabPaths(leagueCode, year);
-  const tab: ChampionshipsYearTab = pathname.startsWith(paths.race)
-    ? 'race'
-    : pathname.startsWith(paths.teams)
-      ? 'teams'
-      : 'trophies';
-  // A team's year moves to the same team in the year picked (#4122).
-  const teamId = matchPath(buildLeagueTeamYearPath(':leagueCode', year, ':teamId'), pathname)?.params['teamId'] ?? null;
+  const tab: ChampionshipsYearTab = pathname.startsWith(paths.race) ? 'race' : 'trophies';
   const isPastYearLocked = isClosed && !hasPastYears;
 
   return (
     <section className="space-y-6" data-testid="championships-page">
       <ChampionshipsHeader
         season={{
-          onChange: (nextYear) => void navigate(teamId === null ? championshipsYearTabPaths(leagueCode, nextYear)[tab] : buildLeagueTeamYearPath(leagueCode, nextYear, teamId)),
+          onChange: (nextYear) => void navigate(championshipsYearTabPaths(leagueCode, nextYear)[tab]),
           year,
           years: championshipYears(calendar),
         }}

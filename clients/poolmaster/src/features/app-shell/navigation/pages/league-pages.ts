@@ -30,8 +30,8 @@ export const LEAGUE_PAGES = {
   championship: { path: YEAR, guard: 'member', title: 'page.pageNames.championship' },
   trophyCase: { path: `${YEAR}/trophies`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.trophyCase' },
   // The year's Teams view, which opens the viewer's own team.
-  championshipTeams: { path: `${YEAR}/teams`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.championshipTeams' },
-  teamYear: { path: `${YEAR}/teams/:teamId`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.teamYear' },
+  championshipTeams: { path: `${YEAR}/teams`, guard: 'member', title: 'page.pageNames.championshipTeams' },
+  teamYear: { path: `${YEAR}/teams/:teamId`, guard: 'member', title: 'page.pageNames.teamYear' },
   // The Points race, which opens the year's first cup on show.
   pointsRace: { path: `${YEAR}/race`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.pointsRace' },
   cupPointsRace: { path: `${YEAR}/race/cups/:cupId`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.pointsRace' },
