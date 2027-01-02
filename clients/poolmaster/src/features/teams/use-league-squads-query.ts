@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getLeagueSquadQueryKey, listLeagueSquadNamesOptions, listLeagueSquadNamesQueryKey, listLeagueSquadsOptions, listLeagueSquadsQueryKey } from '@/lib/api';
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
@@ -11,11 +11,12 @@ export function teamReads(leagueId: string) {
   ];
 }
 
-/** Every team in a league, with its owners. Don't use for: a list to pick a team from (`useLeagueSquadNamesQuery`). */
-export function useLeagueSquadsQuery(leagueId: string) {
-  return useQuery({
-    ...readWhenKnown(listLeagueSquadsOptions, leagueId ? { path: { id: leagueId } } : null),
-    select: (answer) => answer.squads,
+/** Every team in a league, with its owners, as a list page takes it. Don't use for: a list to pick a team from (`useLeagueSquadNamesQuery`). */
+export function leagueSquadsQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...listLeagueSquadsOptions({ path: { id: leagueId } }),
+    enabled: Boolean(leagueId),
+    select: ({ squads }) => squads,
     retry: false,
   });
 }
