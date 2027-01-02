@@ -155,6 +155,7 @@ function ScoreAndWinners({ board, contest, myEntryIds }: {
   return (
     <SectionCard
       headingLevel={3}
+      padded
       testId="squares-tabs"
       title={displayString('page.contests.squaresScoreAndWinners')}
       views={views}
