@@ -14,7 +14,7 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
-import { dayBefore, easternDayBounds, easternDayOf } from './overnight-day';
+import { dayBefore, easternDayBounds, easternDayOf } from '../../core/eastern-day';
 import { untoldJoins } from './member-joined-notices';
 import { memberJoinedNextDayJob } from './member-joined-job';
 

@@ -9,6 +9,7 @@ import {
   ContestStatus,
   ContestType,
   currentCoveredSlot,
+  slotsPlayed,
   entrySlotScope,
   isOutBeforeSlot,
   latestLockedSlot,
@@ -137,10 +138,11 @@ export async function entrySlotRefusals(
  * Don't use for: the slot a contest's own page opens on. Use `currentCoveredSlot`.
  */
 export function entryPageSlot(contest: Pick<ContestWithDraw, 'typeDefinition' | 'coveredSlots'>, refusals: ReadonlyMap<string, SlotPicksRefusal | null>, now: Date): ContestCoveredSlot | undefined {
-  const current = currentCoveredSlot(contest.coveredSlots, now);
+  const slots = slotsPlayed(contest.coveredSlots);
+  const current = currentCoveredSlot(slots, now);
   // A contest picked once keeps its one row on its first slot, whichever slot is current.
   const canEditCurrent = contest.typeDefinition.picksSlotBySlot ? current !== undefined && refusals.get(current.contestSeasonSlotId) === null : [...refusals.values()].includes(null);
-  return canEditCurrent ? current : latestLockedSlot(contest.coveredSlots, now) ?? current;
+  return canEditCurrent ? current : latestLockedSlot(slots, now) ?? current;
 }
 
 /**
@@ -158,7 +160,7 @@ export function entryResultSlots(contest: ContestWithDraw, sportEvents: readonly
   if (contest.typeDefinition.entryMethod === ContestEntryMethod.BOXES) return [];
   const slotBySlot = contest.typeDefinition.picksSlotBySlot;
   const showsOwnWeeks = own && slotBySlot && contest.status === ContestStatus.ACTIVE;
-  return contest.coveredSlots.flatMap((slot) => {
+  return slotsPlayed(contest.coveredSlots).flatMap((slot) => {
     if (slot.sportEventId === null) return [];
     const offered = windowOn(contest, sportEvents, slot.sportEventId, slotBySlot ? [slot] : contest.coveredSlots)
       .some((window) => areEventPicksRevealed(contest, window, now) || (showsOwnWeeks && window.startDate !== null));

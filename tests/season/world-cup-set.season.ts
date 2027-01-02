@@ -16,11 +16,13 @@
  * The full-tournament survivor and pick'em (#2971 slice E) are made on matchday 1 too, each covered
  * slot a week across both competitions: a survivor's eight (the third-place play-off left out), a
  * pick'em's nine. The member picks the three matchdays and the round of 32, whose seats are known
- * before a ball is kicked; the commissioner's survivor entry picks matchday 1 alone. The group stage
+ * before a ball is kicked, and a companion's survivor entry picks the same; the commissioner's picks
+ * matchday 1 alone. The group stage
  * is played first: the commissioner's entry is out, and stays out in the knockout, its round of 32
- * pick refused. Then the knockout is played, four of its matches settled by shoot-outs, and both
- * pools complete after the final: the member's survivor run ends at its first pick that did not win,
- * or at the round of 16, which it left without a pick, and its pick'em scores a point for each game
+ * pick refused. Then the knockout is played, four of its matches settled by shoot-outs. The
+ * survivor is over with the round of 16, which the member and the companion left without a pick after
+ * four winners: nobody is left, and they share first;
+ * the pick'em completes after the final, and the member's scores a point for each game
  * side 1 won, a shoot-out win included.
  *
  * Its full-tournament tiered and budget contests (#3075) are made on matchday 1 too: each entry
@@ -29,7 +31,7 @@
  * every team counting in each event and the events summed.
  */
 import { gameOneScores } from '../support/game-results';
-import { getContest, getEvent, getEventSchedule, getGamePicks, getPickEmLeaderboard, getSelectionState, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventSchedule, getGamePicks, getPickEmLeaderboard, getSelectionState, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
@@ -53,6 +55,8 @@ const SCORED_ROUNDS = ['ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL'
  */
 const MATCHDAY_ONE_WON_BY_SIDE_ONE = 3;
 const MATCHDAY_ONE_DRAWN = 9;
+/** A team that won its game in each matchday and in the round of 32, each a different one and each in the round of 32. */
+const WON_BY_WEEK = ['Germany', 'Brazil', 'Netherlands', 'France'] as const;
 
 let run: SeasonRun | undefined;
 
@@ -100,7 +104,8 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const north = (await seasonCast(started, 'world-cup-set')).at(0);
   const commissioner = north?.commissioner;
   const member = north?.members.at(1);
-  if (north === undefined || commissioner === undefined || member === undefined) throw new Error('The cast has no league with a member');
+  const companion = north?.members.at(2);
+  if (north === undefined || commissioner === undefined || member === undefined || companion === undefined) throw new Error('The cast has no league with a member');
 
   // --- Matchday pick'em straight up: the member backs side 1 in every game ---------------------------
   const pickEm = await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'world-cup-matchday-pick-em-straight-up', [matchdayId], 'Matchday 1 Pick\'em');
@@ -154,17 +159,23 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect(pickEmWeeks.map((week) => week.key)).toEqual(['WEEK_1', 'WEEK_2', 'WEEK_3', ...KNOCKOUT_WEEKS.slice(0, -1), 'THIRD_PLACE', 'FINAL']);
   expect(survivorWeeks.map((week) => week.sportEventId)).toEqual([...MATCHDAYS.map(eventIdOf), ...KNOCKOUT_WEEKS.map(() => knockoutId)]);
   const memberSurvivor = await enter(member, survivor.id);
+  const companionSurvivor = await enter(companion, survivor.id);
   const commissionerSurvivor = await enter(commissioner, survivor.id);
   const memberPickEm = await enter(member, pickEmAll.id);
   // The three matchdays and the round of 32, each a team never picked before; the commissioner matchday 1 alone.
-  const PICKED_WEEKS = 4;
+  const PICKED_WEEKS = WON_BY_WEEK.length;
   const survivorPicks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null }> = [];
-  for (const week of survivorWeeks.slice(0, PICKED_WEEKS)) {
-    const picked = await pickBySeed(member, survivor.id, memberSurvivor, week.entrySlotId, 'BEST');
-    expect(picked.status).toBe('SUBMITTED');
-    const kept = picked.games.flatMap((game) => (game.pick === null ? [] : [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: game.pick.sportEventParticipantId }]));
-    expect(kept).toHaveLength(1);
-    survivorPicks.push(...kept);
+  for (const [index, team] of WON_BY_WEEK.entries()) {
+    const week = survivorWeeks[index];
+    const { games } = await must(getGamePicks({ client: member.client, path: { contestId: survivor.id, entryId: memberSurvivor, contestSeasonSlotId: week.entrySlotId } }), `Read survivor week ${week.key}`);
+    const pick = expectDefined(games.flatMap((game) => game.sides.flatMap((side) => (side.team?.name === team ? [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.team.sportEventParticipantId }] : []))).at(0), `${team}'s ${week.key} game`);
+    survivorPicks.push(pick);
+    // The companion picks the same, so two are in once the commissioner is out and the pool plays on (#4625).
+    for (const [entrant, entryId] of [[member, memberSurvivor], [companion, companionSurvivor]] as const) {
+      const path = { contestId: survivor.id, entryId, contestSeasonSlotId: week.entrySlotId };
+      await must(saveGamePicks({ client: entrant.client, path, body: { picks: [pick] } }), `${entrant.key} picks ${team}`);
+      expect((await must(submitGamePicks({ body: {}, client: entrant.client, path }), `${entrant.key} submits ${week.key}`)).status).toBe('SUBMITTED');
+    }
   }
   expect(new Set(survivorPicks.map((pick) => pick.sportEventParticipantId)).size).toBe(PICKED_WEEKS);
   // Each team once across both competitions, by team and not by field row (#2971 slice E): the round
@@ -339,18 +350,21 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     expect(match.sides.filter((side) => side.outcome === 'WON')).toHaveLength(1);
   }
   const winnerOf = new Map(playedMatches.map((match) => [match.id, match.sides.find((side) => side.outcome === 'WON') ?? null]));
-  // The member's survivor run: survived while each pick won; out at the first that did not, or at
-  // the round of 16, which it left without a pick.
+  // The member's survivor run, and the companion's with the same picks: every pick won, and both went
+  // out in the round of 16, which they left without a pick. Nobody was left then, so the pool ended
+  // on that week (#4625) and the two share first.
   const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
   const won = survivorPicks.map((pick) => winnerOf.get(pick.sportEventRoundMatchId)?.sportEventParticipantId === pick.sportEventParticipantId);
-  const outAt = won.includes(false) ? won.indexOf(false) : PICKED_WEEKS;
-  const expectedRun = survivorWeeks.map((_, index) => (index < outAt ? S : index === outAt ? E : null));
+  expect(won).toEqual(WON_BY_WEEK.map(() => true));
+  const outAt = PICKED_WEEKS;
+  const playedWeeks = survivorWeeks.slice(0, outAt + 1);
+  const expectedRun = playedWeeks.map((_, index) => (index < outAt ? S : E));
   expect((await must(getContest({ client: member.client, path: { contestId: survivor.id } }), 'Read the survivor')).contest.status).toBe(ContestStatus.COMPLETED);
   const survivorBoard = await openedSurvivorBoard(member.client, survivor.id);
-  expect(survivorBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(survivorWeeks.map((week) => week.contestSeasonSlotId));
+  expect(survivorBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(playedWeeks.map((week) => week.contestSeasonSlotId));
   const runOf = (entryId: string) => survivorBoard.entries.find((entry) => entry.id === entryId);
   expect(runOf(memberSurvivor)?.weeks.map((week) => week.outcome)).toEqual(expectedRun);
-  expect([runOf(memberSurvivor)?.alive, runOf(memberSurvivor)?.totalText]).toEqual([false, String(outAt)]);
+  for (const entryId of [memberSurvivor, companionSurvivor]) expect([runOf(entryId)?.alive, runOf(entryId)?.totalText, runOf(entryId)?.displayPosition]).toEqual([false, String(outAt), 'T1']);
   expect(runOf(commissionerSurvivor)?.alive).toBe(false);
   expect(runOf(commissionerSurvivor)?.weeks.slice(2).every((week) => week.outcome === null)).toBe(true);
   // The member's pick'em: a point for each game side 1 won in the four weeks it picked, nothing after.

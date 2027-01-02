@@ -13,7 +13,10 @@ export const Tabs = TabsPrimitive.Root as (props: Unstyled<ComponentProps<typeof
 /** A tab's content that still takes classes, for `PanelTabbedCard`. Not exported from `index.ts`. */
 export const TabsContentFrame = TabsPrimitive.Content;
 
-export const TabsContent = TabsPrimitive.Content as (props: Unstyled<ComponentProps<typeof TabsPrimitive.Content>>) => ReactNode;
+/** A tab's content, which takes the keyboard as a whole. */
+export function TabsContent(props: Unstyled<ComponentProps<typeof TabsPrimitive.Content>>) {
+  return <TabsPrimitive.Content {...props} className="rounded-lg focus-ring" />;
+}
 
 type SegmentedControlOption = {
   disabled?: boolean;
@@ -63,7 +66,7 @@ export function SegmentedControl({
           aria-describedby={option.refusal ? `${reasonId}-${option.value}` : undefined}
           aria-disabled={option.refusal ? true : undefined}
           className={cn(
-            "min-h-11 rounded-xl px-4 py-2 text-sm font-medium sm:min-h-0 text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
+            "min-h-11 rounded-xl px-4 py-2 text-sm font-medium sm:min-h-0 text-muted-foreground transition focus-ring disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
             value === option.value
               ? "bg-selected text-on-inverse"
               : !option.refusal && "hover:bg-muted/40",

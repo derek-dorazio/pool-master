@@ -48,9 +48,7 @@ function bringIntoView(refusal: HTMLElement | null) {
  * the footer is out of view, a bar at the bottom of the screen keeps Save in reach.
  * A refused save scrolls its message into view and focuses it.
  *
- * - Props that matter: `help` for how the form works; `preview` under the fields. A
- *   `HandWiredFormPage` saved by one write takes its submit, pending state and error from
- *   `formPageSave` in `@/lib/form-page-save`.
+ * - Props that matter: `help` for how the form works; `preview` under the fields.
  * - On a phone: Save stays in the `StickyActionBar` while the footer is out of view, with its test
  *   id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused save
  *   scrolls `errorMessage` into view and focuses it, wherever Save was pressed.
@@ -112,7 +110,7 @@ export function HandWiredFormPage({
       />
       <TileFrame className="space-y-5 p-5" data-testid={testId ? `${testId}-fields` : undefined} padding="none">{children}</TileFrame>
       {preview}
-      {errorMessage ? <div className="rounded-lg" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
+      {errorMessage ? <div className="rounded-lg focus-ring" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
       <div ref={footer}>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {extraAction}

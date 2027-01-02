@@ -3,7 +3,7 @@
  * its own read of the definitions a root admin picks and for the contests owner's setup reads, which
  * join it up from the setup's own row to the definition it lists (#3995).
  */
-import type { ContestTemplateSlot, MatchFormat, SlotKind } from '@poolmaster/shared/domain';
+import { slotPeriodsOf, type ContestTemplateSlot, type MatchFormat, type PeriodUnit, type SeriesFormat, type SlotKind } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 
 /** A slot definition as a template lists it (#2010), with where it sits in play (#2153). */
@@ -14,6 +14,10 @@ export const TEMPLATE_SLOT_DEFINITION_SELECT = {
   slotKind: true,
   weekNumber: true,
   matchFormat: true,
+  seriesFormat: true,
+  canEndTied: true,
+  periodUnit: true,
+  periodCount: true,
   ...SLOT_PLACE_SELECT,
 } as const;
 
@@ -25,6 +29,10 @@ export interface TemplateSlotDefinitionRow extends SlotPlaceRow {
   slotKind: SlotKind;
   weekNumber: number | null;
   matchFormat: MatchFormat;
+  seriesFormat: SeriesFormat;
+  canEndTied: boolean;
+  periodUnit: PeriodUnit | null;
+  periodCount: number | null;
 }
 
 /** A slot definition row as a setup lists it. */
@@ -37,5 +45,8 @@ export function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplate
     weekNumber: row.weekNumber,
     ...slotPlaceOf(row),
     matchFormat: row.matchFormat,
+    seriesFormat: row.seriesFormat,
+    canEndTied: row.canEndTied,
+    periods: slotPeriodsOf(row),
   };
 }

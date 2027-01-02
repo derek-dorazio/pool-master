@@ -33,3 +33,14 @@ export async function gamesWonOf(client: Client, match: ReadMatch): Promise<Map<
   }
   return won;
 }
+
+/** The combined score of each Game of the match that was played, in Game order, from each Game's own result. */
+export async function playedTotalsOf(client: Client, match: ReadMatch): Promise<number[]> {
+  const totals: number[] = [];
+  for (const game of [...match.games].sort((left, right) => left.gameNumber - right.gameNumber)) {
+    const { sideResults } = await gameResultOf(client, match.sportEventId, game.id);
+    const scores = sideResults.flatMap((side) => (side.score === null ? [] : [side.score]));
+    if (scores.length === 2) totals.push(scores[0] + scores[1]);
+  }
+  return totals;
+}

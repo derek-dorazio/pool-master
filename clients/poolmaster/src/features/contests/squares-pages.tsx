@@ -8,7 +8,7 @@ import { useLinkedEntry } from './use-linked-entry';
 
 /** A squares contest's rules sentence, once its board has loaded with the box limit. */
 function squaresRules(board: SquaresBoardResponse | undefined) {
-  return board ? describeSquaresRules(board.maxSquaresPerEntry) : null;
+  return board ? describeSquaresRules(board.maxSquaresPerEntry, board.periods) : null;
 }
 
 /**

@@ -639,6 +639,14 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/** Why a league can send no more invitation emails now (#4628), as both invitation lists answer it and every send and resend refuses by. */
+export const InvitationSendRefusal = {
+  /** The league has sent the most invitation emails it may in one US Eastern day. */
+  DAILY_LIMIT_REACHED: 'DAILY_LIMIT_REACHED',
+} as const;
+export type InvitationSendRefusal = (typeof InvitationSendRefusal)[keyof typeof InvitationSendRefusal];
+export const InvitationSendRefusalOrder = alphabeticalOrder('InvitationSendRefusal');
+
 /** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
 export const SlotWindowRefusal = {
   /** Its championship year is closing or settled. */
@@ -3914,8 +3922,8 @@ export const PlanFeature = {
   /** The reminder a commissioner sends by hand, with its button (#4545). */
   EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND',
   EMAIL_CONTEST_STANDINGS: 'EMAIL_CONTEST_STANDINGS',
-  EMAIL_EVENT_COMING_UP: 'EMAIL_EVENT_COMING_UP',
-  EMAIL_EVENT_READY_FOR_CONTESTS: 'EMAIL_EVENT_READY_FOR_CONTESTS',
+  /** An event coming up, then ready for contests, for commissioners; or the weekly digest a league chose instead (#4562). */
+  EMAIL_EVENT_NOTICES: 'EMAIL_EVENT_NOTICES',
   EMAIL_CONTEST_NOT_OPEN: 'EMAIL_CONTEST_NOT_OPEN',
   EMAIL_YEAR_IN_REVIEW: 'EMAIL_YEAR_IN_REVIEW',
   EMAIL_LEAGUE_MEMBER_JOINED: 'EMAIL_LEAGUE_MEMBER_JOINED',
@@ -4060,7 +4068,6 @@ export const EmailTemplateKey = {
   LEAGUE_MEMBER_INVITE: 'LEAGUE_MEMBER_INVITE',
   LEAGUE_JOIN_SUCCESS: 'LEAGUE_JOIN_SUCCESS',
   SQUAD_OWNER_INVITE: 'SQUAD_OWNER_INVITE',
-  SQUAD_OWNER_ADDED: 'SQUAD_OWNER_ADDED',
   CONTEST_ENTRY_COMPLETED: 'CONTEST_ENTRY_COMPLETED',
   CONTEST_STARTED_SUMMARY: 'CONTEST_STARTED_SUMMARY',
   /** An entry reminder that goes by itself before entries close. */
@@ -4071,8 +4078,8 @@ export const EmailTemplateKey = {
   CONTEST_STANDINGS: 'CONTEST_STANDINGS',
   CONTEST_RESULTS: 'CONTEST_RESULTS',
   CONTEST_EVENT_CHANGED: 'CONTEST_EVENT_CHANGED',
-  EVENT_COMING_UP: 'EVENT_COMING_UP',
-  EVENT_READY_FOR_CONTESTS: 'EVENT_READY_FOR_CONTESTS',
+  /** An event coming up, then ready for contests (`EventNoticeStage`), for a league's commissioners (#4562). */
+  EVENT_NOTICE: 'EVENT_NOTICE',
   CONTEST_NOT_OPEN: 'CONTEST_NOT_OPEN',
   EVENT_STILL_DRAFT: 'EVENT_STILL_DRAFT',
   PASSWORD_RESET: 'PASSWORD_RESET',
@@ -4355,6 +4362,23 @@ export const ActivityViewOrder = explicitOrder<ActivityView>({
   [ActivityView.ALL]: 1,
 });
 
+/**
+ * What a root admin's retry of a job runs (#4495), by `JobRetryConsequence`: the whole job, or only
+ * the items of it that failed.
+ */
+export const JobRetryRuns = {
+  /** The job itself, with the same input: a job with no items, or one whose list or close threw with no failed item. */
+  WHOLE_JOB: 'WHOLE_JOB',
+  /** Failed items on the same job. Its items that are done are not run again. */
+  FAILED_ITEMS: 'FAILED_ITEMS',
+} as const;
+export type JobRetryRuns = (typeof JobRetryRuns)[keyof typeof JobRetryRuns];
+/** The order the values are declared in. */
+export const JobRetryRunsOrder = explicitOrder<JobRetryRuns>({
+  [JobRetryRuns.WHOLE_JOB]: 0,
+  [JobRetryRuns.FAILED_ITEMS]: 1,
+});
+
 /** Where one background job stands. */
 export const BackgroundJobStatus = {
   /** Waiting for its run time, first time or after a failed try. */
@@ -4365,15 +4389,15 @@ export const BackgroundJobStatus = {
   SUCCEEDED: 'SUCCEEDED',
   /**
    * Its handler finished, and at least one of its items was done and at least one was not (#4476):
-   * each item left undone is on its result with why, and `itemErrorCount` is how many. Nothing runs
-   * it again by itself.
+   * `itemErrorCount` is how many were not, each kept with why as its own row, or on its result for
+   * a job in parts. Nothing runs it again by itself; a root admin retries its failed items (#4495).
    */
   COMPLETED_WITH_ITEM_ERRORS: 'COMPLETED_WITH_ITEM_ERRORS',
   /** The job itself could not do its work: its last try threw, its payload was invalid, or not one of its items was done. */
   FAILED: 'FAILED',
   /**
-   * A FAILED job a root admin closed without running it again (#3309): its failure is known and
-   * needs nothing more. Final; it leaves Findings.
+   * A job that failed, or finished with item errors, which a root admin closed without running it
+   * again (#3309, #4495): its failure is known and needs nothing more. Final; it leaves Findings.
    */
   CLOSED: 'CLOSED',
 } as const;
@@ -4622,6 +4646,23 @@ export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>
 });
 
 /**
+ * The moment an EVENT_NOTICE email tells a league's commissioners of (#4562): each set of Season
+ * slots is told of once at each. It picks the email's words and where its links go.
+ */
+export const EventNoticeStage = {
+  /** It starts soon: time to plan a contest on it. */
+  COMING_UP: 'COMING_UP',
+  /** A contest can be set up on it, and the league has none yet. */
+  READY: 'READY',
+} as const;
+export type EventNoticeStage = (typeof EventNoticeStage)[keyof typeof EventNoticeStage];
+/** The order they happen in. */
+export const EventNoticeStageOrder = explicitOrder<EventNoticeStage>({
+  [EventNoticeStage.COMING_UP]: 0,
+  [EventNoticeStage.READY]: 1,
+});
+
+/**
  * What one system email is about (#2418): the shape of its typed subject, recorded in that kind's
  * own table, whose unique key says the same email is recorded once. NONE has no subject: such an
  * email is never refused as a repeat.
@@ -4635,8 +4676,6 @@ export const EmailSubjectKind = {
   LEAGUE_INVITATION: 'LEAGUE_INVITATION',
   /** A squad owner invitation and the invite code it carries: a new code sends again. */
   OWNER_INVITATION_CODE: 'OWNER_INVITATION_CODE',
-  /** A squad owner invitation alone. */
-  OWNER_INVITATION: 'OWNER_INVITATION',
   /** A password reset token. */
   PASSWORD_RESET_TOKEN: 'PASSWORD_RESET_TOKEN',
   /** An email-change undo token. */
@@ -4681,31 +4720,30 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
   [EmailSubjectKind.LEAGUE_INVITATION_CODE]: 1,
   [EmailSubjectKind.LEAGUE_INVITATION]: 2,
   [EmailSubjectKind.OWNER_INVITATION_CODE]: 3,
-  [EmailSubjectKind.OWNER_INVITATION]: 4,
-  [EmailSubjectKind.PASSWORD_RESET_TOKEN]: 5,
-  [EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN]: 6,
-  [EmailSubjectKind.LEAGUE_YEAR]: 7,
-  [EmailSubjectKind.CONTEST]: 8,
-  [EmailSubjectKind.CONTEST_EVENT]: 9,
-  [EmailSubjectKind.CONTEST_ENTRIES_LIMIT]: 10,
-  [EmailSubjectKind.CONTEST_RESETTLE]: 11,
-  [EmailSubjectKind.ENTRY]: 12,
-  [EmailSubjectKind.ENTRY_SUBMISSION]: 13,
-  [EmailSubjectKind.CONTEST_ROUND]: 14,
-  [EmailSubjectKind.CONTEST_EVENT_RESCHEDULED]: 15,
-  [EmailSubjectKind.CONTEST_EVENT_START]: 16,
-  [EmailSubjectKind.CONTEST_TIEBREAKER_GAME]: 17,
-  [EmailSubjectKind.CONTEST_SLOT_COUNTDOWN]: 18,
-  [EmailSubjectKind.CONTEST_EVENT_COUNTDOWN]: 19,
-  [EmailSubjectKind.CONTEST_SLOT]: 20,
-  [EmailSubjectKind.LEAGUE_SLOT_SET]: 21,
-  [EmailSubjectKind.LEAGUE_DAY]: 22,
-  [EmailSubjectKind.LEAGUE_MEMBERSHIP]: 23,
-  [EmailSubjectKind.LEAGUE_PLAN_RENEWAL]: 24,
-  [EmailSubjectKind.EVENT_COUNTDOWN]: 25,
-  [EmailSubjectKind.SLOT_RESETTLE]: 26,
-  [EmailSubjectKind.CONTEST_LOCK_MOVED]: 27,
-  [EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND]: 28,
+  [EmailSubjectKind.PASSWORD_RESET_TOKEN]: 4,
+  [EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN]: 5,
+  [EmailSubjectKind.LEAGUE_YEAR]: 6,
+  [EmailSubjectKind.CONTEST]: 7,
+  [EmailSubjectKind.CONTEST_EVENT]: 8,
+  [EmailSubjectKind.CONTEST_ENTRIES_LIMIT]: 9,
+  [EmailSubjectKind.CONTEST_RESETTLE]: 10,
+  [EmailSubjectKind.ENTRY]: 11,
+  [EmailSubjectKind.ENTRY_SUBMISSION]: 12,
+  [EmailSubjectKind.CONTEST_ROUND]: 13,
+  [EmailSubjectKind.CONTEST_EVENT_RESCHEDULED]: 14,
+  [EmailSubjectKind.CONTEST_EVENT_START]: 15,
+  [EmailSubjectKind.CONTEST_TIEBREAKER_GAME]: 16,
+  [EmailSubjectKind.CONTEST_SLOT_COUNTDOWN]: 17,
+  [EmailSubjectKind.CONTEST_EVENT_COUNTDOWN]: 18,
+  [EmailSubjectKind.CONTEST_SLOT]: 19,
+  [EmailSubjectKind.LEAGUE_SLOT_SET]: 20,
+  [EmailSubjectKind.LEAGUE_DAY]: 21,
+  [EmailSubjectKind.LEAGUE_MEMBERSHIP]: 22,
+  [EmailSubjectKind.LEAGUE_PLAN_RENEWAL]: 23,
+  [EmailSubjectKind.EVENT_COUNTDOWN]: 24,
+  [EmailSubjectKind.SLOT_RESETTLE]: 25,
+  [EmailSubjectKind.CONTEST_LOCK_MOVED]: 26,
+  [EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND]: 27,
 });
 
 /** Why a commissioner cannot send a contest's entry reminder now (#4109), before asking who is left to remind. */

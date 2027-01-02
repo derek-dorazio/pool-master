@@ -59,7 +59,7 @@ export function ChoiceList({
             <Link
               aria-current={item.isChosen ? "page" : undefined}
               className={cn(
-                "flex items-baseline justify-between gap-2 rounded-md border-l-4 py-1 pr-2 transition hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "flex items-baseline justify-between gap-2 rounded-md border-l-4 py-1 pr-2 transition hover:bg-foreground/5 focus-ring-inset",
                 DEPTH_CLASS_NAMES[item.depth ?? 0],
                 TONE_CLASS_NAMES[item.tone ?? "default"],
                 item.isChosen ? "border-primary bg-foreground/10 font-bold text-foreground" : "border-transparent",

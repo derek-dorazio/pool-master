@@ -50,7 +50,7 @@ export function HelpTip({
       <span className="block space-y-2 text-left text-sm font-normal normal-case not-italic leading-snug tracking-normal">
         <span className="block">{children}</span>
         {learnMore ? (
-          <Link className="block font-semibold text-gold-300 hover:underline" data-testid={`${testId}-link`} to={learnMore.to}>
+          <Link className="block rounded-sm font-semibold text-gold-300 hover:underline focus-ring" data-testid={`${testId}-link`} to={learnMore.to}>
             {learnMore.label} →
           </Link>
         ) : null}

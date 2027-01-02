@@ -225,7 +225,7 @@ describe('ContestNotices', () => {
       const text = textTo(nora.user.id);
       expect(text).toContain('Masters Pick 6 is open in Office League.');
       expect(text).toContain('New contest open\nThe Masters (PGA Tour), Thu, Apr 9, 2026');
-      expect(text).toContain('Masters Pick 6 (Tiered)\nPick 1 golfer from each of 6 tiers. The best 4 scores count.\n2 entries per member');
+      expect(text).toContain('Masters Pick 6 (Tiered)\nPick 1 golfer from each of 6 tiers. The best 4 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par.\n2 entries per member');
       expect(text).toContain('Picks close: Apr 9, 2026, 7:40 AM EDT');
       expect(outbox.rows[0]?.htmlBody).toContain('src="https://app.example.test/email/formats/tiered.png"');
       expect(text).toContain(`Enter contest: https://app.example.test/league/OFFICE24/contests/${contest.id}`);

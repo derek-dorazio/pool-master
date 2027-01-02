@@ -45,7 +45,7 @@ function TabbedCardViews({ "aria-label": ariaLabel, onValueChange, tabs, value }
         />
       </div>
       {tabs.map((tab) => (
-        <TabsContentFrame className="p-4 focus-visible:outline-none sm:p-6" key={tab.value} value={tab.value}>
+        <TabsContentFrame className="rounded-b-2xl p-4 focus-ring-inset sm:p-6" key={tab.value} value={tab.value}>
           {tab.content}
         </TabsContentFrame>
       ))}

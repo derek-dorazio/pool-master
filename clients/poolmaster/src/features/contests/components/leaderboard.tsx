@@ -26,8 +26,9 @@ import {
 import { ContestEventSwitcher, ContestSlotSwitcher } from '../contest-event-switcher';
 import { eventOfSlot } from '../contest-events';
 import { formatCurrentRoundLabel } from '../contest-leaderboard-rounds';
-import { contestRosterParticipantNoun, contestScoreUnit } from '../contest-sport';
+import { contestRosterParticipantNoun } from '../contest-sport';
 import { survivorPickLabel, survivorStandingDetail } from '../survivor-board';
+import { finalTotalLine } from '../tiebreaker-words';
 import { useEventRoundNames } from '../use-bracket-round-label';
 import { useContestLeague } from '../use-contest-league';
 import { useEntryPeek } from '../use-entry-peek';
@@ -315,9 +316,9 @@ function BracketBoard({ contest, leagueCode, read }: BoardProps<BracketRead>) {
     <LeaderboardFrame
       contest={contest}
       isUnscored={board.standsLevel}
-      notes={board.finalTotalPoints === null ? null : (
+      notes={board.finalTotalPoints === null || board.tiebreakerSeriesFormat === null ? null : (
         <p data-testid="bracket-leaderboard-final-total">
-          {displayString('page.contests.boardFinalTotal', { points: board.finalTotalPoints, unit: contestScoreUnit(contest.sport) })}
+          {finalTotalLine(board.tiebreakerSeriesFormat, board.finalTotalPoints, contest.sport)}
         </p>
       )}
       scheduledEvents={board.events}

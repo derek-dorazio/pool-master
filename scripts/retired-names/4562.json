@@ -1,0 +1,26 @@
+{
+  "$owners": {
+    "EVENT_COMING_UP": "epic #4543: #4562: EmailTemplateKey.EVENT_NOTICE at EventNoticeStage.COMING_UP",
+    "EVENT_READY_FOR_CONTESTS": "epic #4543: #4562: EmailTemplateKey.EVENT_NOTICE at EventNoticeStage.READY",
+    "EMAIL_EVENT_COMING_UP": "epic #4543: #4562: PlanFeature.EMAIL_EVENT_NOTICES",
+    "EMAIL_EVENT_READY_FOR_CONTESTS": "epic #4543: #4562: PlanFeature.EMAIL_EVENT_NOTICES",
+    "renderEventComingUpEmail": "epic #4543: #4562: renderEventNoticeEmail",
+    "renderEventReadyForContestsEmail": "epic #4543: #4562: renderEventNoticeEmail",
+    "EventComingUpEmailData": "epic #4543: #4562: EventNoticeEmailData",
+    "EventReadyForContestsEmailData": "epic #4543: #4562: EventNoticeEmailData",
+    "EventNoticeKey": "epic #4543: #4562: EventNoticeStage",
+    "email.eventComingUp": "epic #4543: #4562: the email.eventNotice display strings",
+    "email.eventReadyForContests": "epic #4543: #4562: the email.eventNotice display strings"
+  },
+  "EVENT_COMING_UP": 0,
+  "EVENT_READY_FOR_CONTESTS": 0,
+  "EMAIL_EVENT_COMING_UP": 0,
+  "EMAIL_EVENT_READY_FOR_CONTESTS": 0,
+  "renderEventComingUpEmail": 0,
+  "renderEventReadyForContestsEmail": 0,
+  "EventComingUpEmailData": 0,
+  "EventReadyForContestsEmailData": 0,
+  "EventNoticeKey": 0,
+  "email.eventComingUp": 0,
+  "email.eventReadyForContests": 0
+}

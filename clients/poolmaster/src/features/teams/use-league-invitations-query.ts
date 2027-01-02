@@ -26,3 +26,13 @@ export function joinLinkQueryOptions(leagueId: string) {
     select: ({ invitations, joinLinkId }) => invitations.find(({ id }) => id === joinLinkId) ?? null,
   });
 }
+
+/** The same read for why no more invitation emails can be sent today, as the API states it, or null while they can. */
+export function invitationSendRefusalQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...listLeagueInvitationsOptions({ path: { id: leagueId } }),
+    enabled: Boolean(leagueId),
+    retry: false,
+    select: ({ sendRefusal }) => sendRefusal,
+  });
+}

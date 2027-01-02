@@ -63,6 +63,7 @@ import {
   isChampionPickOut,
   hasMissedCoveredSlot,
   isOutBeforeSlot,
+  slotsPlayed,
   isEventVisibleTo,
   tiebreakerGuessIssue,
   GamePickBasis,
@@ -183,6 +184,7 @@ import type {
   ContestScoring,
   SeasonSlotPoll,
   CheckTimes,
+  SeriesFormat,
   ContestTypeDefinition,
   PredictionContestTypeDefinition,
 } from '@poolmaster/shared/domain';
@@ -412,6 +414,8 @@ export interface GamePicksView {
   confidenceValues: number[];
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
   tiebreakerMatchId: string | null;
+  /** How that match is won, which says which of its Games the guess is measured against (#4622); null while there is none. */
+  tiebreakerSeriesFormat: SeriesFormat | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
   tiebreakerValue: number | null;
   /** The contest's tiebreaker (#368): what the guess is of and its range; null when it has none. */
@@ -496,6 +500,8 @@ export interface GamesPreview {
   /** The confidence values a pick may carry, largest first; empty where picks carry none (#2629). */
   confidenceValues: number[];
   tiebreakerMatchId: string | null;
+  /** How that match is won, which says which of its Games the guess is measured against (#4622); null while there is none. */
+  tiebreakerSeriesFormat: SeriesFormat | null;
   bracket: GamePicksBracketView | null;
   games: GamePreview[];
 }
@@ -1135,12 +1141,13 @@ export class PredictionService {
 
   /**
    * Sends the entry's submitted week on the Season slot back to DRAFT when its voided picks leave
-   * it short, before its first kickoff. A contest that does not cover the slot has no such week.
+   * it short, before its first kickoff. A contest that does not cover the slot, or ended before it
+   * (#4625), has no such week.
    */
   private async reopenVoidedWeek(contestEntryId: string, seasonSlotId: string): Promise<boolean> {
     const entry = await this.deps.entries.findById(contestEntryId);
     const contest = entry === null ? null : await this.deps.contests.findWithCoverageById(entry.contestId);
-    const covered = contest?.coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId);
+    const covered = contest === null ? undefined : slotsPlayed(contest.coveredSlots).find((slot) => slot.seasonSlotId === seasonSlotId);
     const contestSeasonSlotId = contest === null || covered === undefined ? null : entrySlotOfCoveredSlot(contest, covered.contestSeasonSlotId);
     if (entry === null || contest === null || contestSeasonSlotId === null) return false;
     // A week not submitted has nothing to reopen, so its games are not read.
@@ -1598,7 +1605,8 @@ export class PredictionService {
     // A pick'em or survivor week is its covered slot, on its own games and window, whatever event
     // plays it (#2016, 18.A0); a bracket's one entry slot stands for every covered slot.
     const scope = entrySlotScope(contest, contestSeasonSlotId);
-    const coveredSlot = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
+    // A week after the one the contest ended on is no week of it (#4625).
+    const coveredSlot = slotsPlayed(contest.coveredSlots).find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
     if (scope === null || coveredSlot === undefined) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contest.id);
     return { typeDefinition, scope, coveredSlot };
   }
@@ -1869,6 +1877,7 @@ export class PredictionService {
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerRefusal: this.tiebreakerRefusal(context),
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
+      tiebreakerSeriesFormat: context.tiebreakerGame?.slot.seriesFormat ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
       points: everyPickShown ? score?.points ?? null : null,
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
@@ -1965,6 +1974,7 @@ export class PredictionService {
       confidenceCount: setup.mode === PickEmMode.CONFIDENCE ? setup.confidenceRange.games.length : null,
       confidenceValues,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
+      tiebreakerSeriesFormat: setup.tiebreakerGame?.slot.seriesFormat ?? null,
       bracket: bracketViewOf(typeDefinition, previewed),
       games: previewed,
     };
