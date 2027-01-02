@@ -3,6 +3,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { FormPage } from "./form-page";
+import { LandingPage } from "./landing-page";
 import { Page, PageByRead } from "./page";
 import { PageHeader } from "./page-header";
 import { PublicInviteJoinPage } from "./page-templates";
@@ -23,6 +24,7 @@ const meta = {
           { when: "the page is one form", use: { FormPage } },
           { when: "the page is only a status", use: { StatusPage } },
           { when: "someone arrives from an invite link and is asked to join", use: { PublicInviteJoinPage } },
+          { when: "someone arrives from an ad, a link or a search, on a hero with one action", use: { LandingPage } },
           { when: "only one section waits on the read: that section takes it", use: { SectionCard } },
         ],
         builtFrom: [{ PageHeader }, { StatusPage }],

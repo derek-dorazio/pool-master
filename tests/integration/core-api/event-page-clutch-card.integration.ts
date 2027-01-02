@@ -2,28 +2,35 @@
  * The Clutch Card on the public event pages (#2507) against Postgres: a player-pick offer shows
  * only where its league offers the Clutch Card, a composite-scored offer carries its league's
  * scoring profile with the weights in the profile's order, and the list filtered by contest type
- * keeps only that type's offers and the pages left with one. No mocks of the database.
+ * keeps only that type's offers and the pages left with one; the profiles those offers score by are
+ * answered on their own, in the same statements however many leagues use one. No mocks of the database.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ProviderCode, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventPageScoringProfilesResponseSchema } from '@poolmaster/shared/dto';
 import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { cleanupTestData, createTestUser, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { newTemplateRulesConfigurationId } from '../../support/rules-configuration';
+import { get, okBody } from '../list-route-seeds';
+import { expectConstantQueries } from '../query-scaling';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
 
 /** The URL segments this file's pages take, and their templates' keys, so they can be removed before their leagues. */
 const URL_SEGMENT_PREFIX = 'clutch-page';
+/** How this file's leagues are named. */
+const LEAGUE_NAME_PREFIX = 'Clutch page';
 const DAY = 24 * 60 * 60 * 1000;
 
 let providerHadPlayerStats = false;
 
 beforeAll(async () => {
-  await setupIntegrationTests();
+  // No copy of a read is kept, so each request below reaches the database.
+  await setupIntegrationTests({ SYSTEM_CONFIG_CACHE_LIVE_MS: '0' });
   const provider = await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } });
   providerHadPlayerStats = provider.hasPlayerStats;
   await getPrisma().provider.updateMany({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: true } });
@@ -49,7 +56,7 @@ async function removePages() {
 /** A football league of the test's own, synced to the NFL feed, naming REDZONE and the stars' tier profile when it offers the Clutch Card. */
 async function league(offersClutchCard: boolean): Promise<string> {
   const prisma = getPrisma();
-  const row = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Clutch page ${randomUUID().slice(0, 8)}` });
+  const row = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `${LEAGUE_NAME_PREFIX} ${randomUUID().slice(0, 8)}` });
   await syncLeagueTo(prisma, row.id, 'nfl');
   if (offersClutchCard) {
     const scoring = await prisma.platformScoringProfile.findUniqueOrThrow({ where: { code: 'REDZONE' }, select: { id: true } });
@@ -124,21 +131,6 @@ describe('The Clutch Card on the event pages (#2507)', () => {
     ]));
   });
 
-  it('gives a Clutch Card offer its league\'s scoring profile, the weights in the profile\'s order, and the tiered offer beside it none', async () => {
-    const offering = await page(await league(true), { daysAhead: 30, withTiered: true });
-    const redzone = await getPrisma().platformScoringProfile.findUniqueOrThrow({
-      where: { code: 'REDZONE' },
-      select: { weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } },
-    });
-
-    const [view] = (await listed()).filter((each) => each.page.id === offering.id);
-
-    expect(view.offers.map((each) => [each.offer.template.contestType, each.scoringProfile])).toEqual([
-      [ContestType.TIERED, null],
-      [ContestType.CLUTCH_CARD, { code: 'REDZONE', weights: redzone.weights }],
-    ]);
-  });
-
   it('keeps only the Clutch Card offers with the contest type filter, drops a page left with none, and dates the upcoming pages by their Clutch Card offer, soonest first', async () => {
     const clutchLeague = await league(true);
     const later = await page(clutchLeague, { daysAhead: 40, withTiered: true });
@@ -150,6 +142,44 @@ describe('The Clutch Card on the event pages (#2507)', () => {
     expect(upcoming.map((view) => view.page.id)).not.toContain(notOffering.id);
     expect(upcoming.every((view) => view.offers.every((each) => each.offer.template.contestType === ContestType.CLUTCH_CARD))).toBe(true);
     expect(upcoming.map((view) => view.page.id)).toEqual([sooner.id, later.id]);
+  });
+});
+
+describe('GET the scoring profiles of a contest type\'s coming offers (#4566)', () => {
+  /** This file's leagues among those the answer says use REDZONE, with its weights. */
+  const redzoneOf = (response: Awaited<ReturnType<typeof get>>) => {
+    const redzone = okBody(response, EventPageScoringProfilesResponseSchema).scoringProfiles.filter((profile) => profile.code === 'REDZONE');
+    return { times: redzone.length, weights: redzone[0]?.weights, leagues: redzone.flatMap((profile) => profile.sportLeagueNames.filter((name) => name.startsWith(LEAGUE_NAME_PREFIX))) };
+  };
+
+  it('answers a profile once with its weights in order and each league using it once, soonest page first, and leaves out a league that offers no Clutch Card', async () => {
+    const [later, sooner] = [await league(true), await league(true)];
+    await page(later, { daysAhead: 40, withTiered: true });
+    await page(sooner, { daysAhead: 20 });
+    await page(sooner, { daysAhead: 30 });
+    await page(await league(false), { daysAhead: 10, withTiered: true });
+    const prisma = getPrisma();
+    const names = new Map((await prisma.sportLeague.findMany({ where: { id: { in: [later, sooner] } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
+    const redzone = await prisma.platformScoringProfile.findUniqueOrThrow({
+      where: { code: 'REDZONE' },
+      select: { weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } },
+    });
+
+    const answered = redzoneOf(await get(`/api/v1/event-pages/scoring-profiles?contestType=${ContestType.CLUTCH_CARD}`, await createTestUser()));
+
+    expect(answered).toEqual({ times: 1, weights: redzone.weights, leagues: [names.get(sooner), names.get(later)] });
+  });
+
+  it('reads the same statements for 2 leagues\' pages as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/event-pages/scoring-profiles',
+      seed: async (leagues) => {
+        for (let index = 0; index < leagues; index += 1) await page(await league(true), { daysAhead: 20 });
+        return createTestUser();
+      },
+      call: (viewer) => get(`/api/v1/event-pages/scoring-profiles?contestType=${ContestType.CLUTCH_CARD}`, viewer),
+      rowsShown: (response) => redzoneOf(response).leagues.length,
+    });
   });
 });
 
