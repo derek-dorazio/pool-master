@@ -132,7 +132,7 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
   it("rule: renders locked selections as read-only rows", () => {
     render(<LockedSelectionGroup noun={GOLFER} sport="GOLF" group={buildGroup(["sep-1"])} />);
 
-    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.getByTestId("contest-entry-group-tier-a")).toHaveTextContent("Locked");
     expect(
       screen.getByTestId("contest-entry-locked-participant-tier-a-sep-1"),
     ).toHaveTextContent("Scottie Scheffler");
@@ -304,7 +304,9 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     // No rank number of the tier, and no status for a golfer still in the field (#3451).
     expect(row).not.toHaveTextContent("Contest");
     expect(row).not.toHaveTextContent("Active");
-    expect(within(row).getByRole("img", { name: "Locked" })).toBeInTheDocument();
+    // The tier's badge, and once more for the list; the padlocks are silent (#4660).
+    expect(within(tier).getAllByText("Locked")).toHaveLength(2);
+    expect(within(row).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("says in the sport's word when a locked pick is out of the event", () => {
