@@ -429,7 +429,7 @@ describe('Bracket contest entry page', () => {
     });
     primeMocks({
       contest: bracketContestFixture({ status: 'ACTIVE' }),
-      gamePicks: gamePicksFixture({ games: marked, bracket: { currentRoundNumber: 1, champion: { team: TEAMS.duke, fedSeat: null, isOut: false } }, status: 'SUBMITTED', tiebreakerValue: 141, points: 1, maxPossiblePoints: 9 }),
+      gamePicks: gamePicksFixture({ games: marked, canEdit: false, bracket: { currentRoundNumber: 1, champion: { team: TEAMS.duke, fedSeat: null, isOut: false } }, status: 'SUBMITTED', tiebreakerValue: 141, points: 1, maxPossiblePoints: 9 }),
     });
     renderBracketEntry();
 
@@ -445,6 +445,16 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-max-possible')).toHaveTextContent('9 pts');
     expect(screen.queryByTestId('bracket-submit-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
+  });
+
+  it('offers no pick once the API says the picks can no longer change, whatever a game on its own would take', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), canEdit: false }) });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    expect(screen.getByTestId('contest-entry-builder-heading')).not.toHaveTextContent('Fill in');
+    expect(screen.queryByRole('radio', { name: /Duke/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('bracket-picks-saved')).not.toBeInTheDocument();
   });
 
   it('opens on a phone at the round the answer says the bracket is on', async () => {

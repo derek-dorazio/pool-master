@@ -10,6 +10,7 @@ import {
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { BracketView } from './components';
+import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { entryStatusLine } from './entry-status-line';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit } from './contest-sport';
@@ -22,10 +23,13 @@ import { bracketLinePick, gamePicksQueryOptions, saveGamePicksWrite } from './us
  * `pick` mode). Every pick answers with the whole bracket, which replaces the view: a changed pick may
  * have cleared later picks that no longer follow from it.
  */
-export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
+export function BracketEntryPage({ contest, entry, slot }: {
+  contest: ContestDetailDto;
+  entry: ContestEntryDetailDto;
+  /** The one slot a bracket is picked on: a bracket covers one event (#721, #2016). */
+  slot: ContestCoveredSlot;
+}) {
   const displayPreferences = useDisplayPreferences();
-  // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
-  const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
   // The bracket closes at the contest's lock, as the API gives it (#3079).
   const closesAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
 
@@ -35,26 +39,21 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
       entry={entry}
       failed={displayString('page.contests.bracketLoadFailed')}
       header={(gamePicks) => {
-        const canPick = canPickAny(gamePicks);
+        // Whether the picks can still change is the API's answer.
         return {
-          phaseLabel: canPick ? displayString('page.contests.bracketOpenUntil', { closes: closesAt }) : enumLabel('ContestStatus', contest.status),
+          phaseLabel: gamePicks.canEdit ? displayString('page.contests.bracketOpenUntil', { closes: closesAt }) : enumLabel('ContestStatus', contest.status),
           status: gamePicks.status,
-          statusLine: entryStatusLine({ closes: closesAt, isOpen: canPick, status: gamePicks.status }),
+          statusLine: entryStatusLine({ closes: closesAt, isOpen: gamePicks.canEdit, status: gamePicks.status }),
           title: gamePicks.entryName,
         };
       }}
       loading={displayString('page.contests.bracketLoading')}
-      reads={gamePicksQueryOptions(contest, entry.id, contestSeasonSlotId)}
+      reads={gamePicksQueryOptions(contest, entry.id, slot.entrySlotId)}
       testId="bracket-entry-page"
     >
-      {(gamePicks) => <BracketPicks closesAt={closesAt} contest={contest} contestSeasonSlotId={contestSeasonSlotId} entryId={entry.id} gamePicks={gamePicks} />}
+      {(gamePicks) => <BracketPicks closesAt={closesAt} contest={contest} contestSeasonSlotId={slot.entrySlotId} entryId={entry.id} gamePicks={gamePicks} />}
     </ContestEntryFrame>
   );
-}
-
-/** Whether any line of the bracket still takes a pick, which is the API's answer game by game. */
-function canPickAny(gamePicks: GamePicksResponse): boolean {
-  return gamePicks.games.some((game) => game.canPick);
 }
 
 /** The bracket to fill in, how far it is, and the Name and submit section. */
@@ -68,7 +67,7 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
 }) {
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
-  const canPick = canPickAny(gamePicks);
+  const canPick = gamePicks.canEdit;
   const scoreUnit = contestScoreUnit(contest.sport);
 
   return (

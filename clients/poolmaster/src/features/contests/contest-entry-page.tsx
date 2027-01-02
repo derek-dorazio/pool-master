@@ -79,7 +79,7 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
         : result(switcher);
     }
     case ContestEntryMethod.BRACKET:
-      return canEdit ? <BracketEntryPage contest={contest} entry={entry} /> : result(null);
+      return canEdit && slot !== null ? <BracketEntryPage contest={contest} entry={entry} slot={slot} /> : result(null);
     case ContestEntryMethod.LINEUP:
       return canEdit
         ? <RosterContestEntryPage contest={contest} entry={entry} />
