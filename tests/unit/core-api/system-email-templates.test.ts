@@ -1356,7 +1356,7 @@ describe('the root admin event emails read their words from the display strings'
   const resettled = EMAIL_TEMPLATE_FIXTURES.SLOT_RESETTLED_AUTOMATICALLY;
 
   it.each([
-    { daysLeft: 1, stillNeeded: ['its prices have not been assigned'] },
+    { daysLeft: 1, stillNeeded: draft.stillNeeded },
     { daysLeft: 6, stillNeeded: [] },
   ])('writes the Still in draft email with $daysLeft day(s) left and $stillNeeded.length thing(s) needed in the display strings\' words', ({ daysLeft, stillNeeded }) => {
     const data = { ...draft, daysLeft, stillNeeded };

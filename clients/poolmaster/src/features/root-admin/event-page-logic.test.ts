@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DisplayPreferences } from '@/features/shared/ui';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
 import { editsEventName, settingsRequestBody, settingsSavable } from './event-settings-form';
-import { EventNameSetBy } from '@poolmaster/contract';
+import { EventNameSetBy, Sport } from '@poolmaster/contract';
 
 // The Event page's pure parts (#1890): which tabs it shows, how a ready check's value and the
 // release's timing read, and what the ⚙ dialog's Save sends.
@@ -10,20 +10,20 @@ import { EventNameSetBy } from '@poolmaster/contract';
 const preferences: DisplayPreferences = { timeZone: 'UTC', locale: 'en-US', hour12: undefined };
 
 describe('releaseCheckValueText', () => {
-  it('reads each check\'s value as data, singular and plural', () => {
-    expect(releaseCheckValueText({ key: 'ROUNDS_SCHEDULED', passed: true, holds: 'AUTOMATIC_RELEASE', value: 1 })).toBe('1 round');
-    expect(releaseCheckValueText({ key: 'FIELD_LOADED', passed: true, holds: 'EVERY_RELEASE', value: 80 })).toBe('80 participants active');
-    expect(releaseCheckValueText({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 1 })).toBe('1 participant without a tier');
-    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: [] })).toBe('None empty');
-    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: [5, 6] })).toBe('Empty: Tier 5, Tier 6');
-    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: null })).toBe('Not priced');
-    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 2 })).toBe('2 participants without a price');
-    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: true, holds: 'EVERY_RELEASE', value: [] })).toBe('Complete');
-    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: ['seed the East'] })).toBe('seed the East');
-    expect(releaseCheckValueText({ key: 'CONTEST_SETUPS_ON', passed: true, holds: 'AUTOMATIC_RELEASE', value: 2 })).toBe('2 contest templates on');
-    expect(releaseCheckValueText({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: { emptySeats: 0, unnamedSeedGroups: [] } })).toBe('0 bracket seats empty');
-    expect(releaseCheckValueText({ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 2, unnamedSeedGroups: ['Region 1'] } })).toBe('2 bracket seats empty; No name this season: Region 1');
-    expect(releaseCheckValueText({ key: 'FORMAT_SCORED', passed: false, holds: 'EVERY_RELEASE', value: 'TEAM_SCORE' })).toBe('Team stroke play');
+  it('reads a passed check\'s value as data, and a failed check\'s reasons in words', () => {
+    expect(releaseCheckValueText({ key: 'ROUNDS_SCHEDULED', passed: true, holds: 'AUTOMATIC_RELEASE', value: 1 }, Sport.GOLF)).toBe('1 round');
+    expect(releaseCheckValueText({ key: 'FIELD_LOADED', passed: true, holds: 'EVERY_RELEASE', value: 80 }, Sport.GOLF)).toBe('80 participants active');
+    expect(releaseCheckValueText({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 1 }, Sport.GOLF)).toBe('1 active participant(s) have no tier');
+    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: [] }, Sport.GOLF)).toBe('None empty');
+    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: [5, 6] }, Sport.GOLF)).toBe('Tier 5 has no golfers, Tier 6 has no golfers');
+    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: null }, Sport.GOLF)).toBe('its prices have not been assigned');
+    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 2 }, Sport.GOLF)).toBe('2 active participant(s) have no price');
+    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: true, holds: 'EVERY_RELEASE', value: [] }, Sport.GOLF)).toBe('Complete');
+    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: [{ kind: 'NOT_LOADED' }] }, Sport.GOLF)).toBe('its bracket is not loaded');
+    expect(releaseCheckValueText({ key: 'CONTEST_SETUPS_ON', passed: true, holds: 'AUTOMATIC_RELEASE', value: 2 }, Sport.GOLF)).toBe('2 contest templates on');
+    expect(releaseCheckValueText({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: { emptySeats: 0, unnamedSeedGroups: [] } }, Sport.GOLF)).toBe('0 bracket seats empty');
+    expect(releaseCheckValueText({ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 2, unnamedSeedGroups: ['Region 1'] } }, Sport.GOLF)).toBe('2 bracket seat(s) have no team, Region 1 has no name this season');
+    expect(releaseCheckValueText({ key: 'FORMAT_SCORED', passed: false, holds: 'EVERY_RELEASE', value: 'TEAM_SCORE' }, Sport.GOLF)).toBe('its provider does not score team stroke play');
   });
 });
 

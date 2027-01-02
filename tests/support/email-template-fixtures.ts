@@ -1,4 +1,7 @@
 import {
+  ReleaseCheckHold,
+  ReleaseCheckKey,
+  Sport,
   ContestEventChangeKind,
   CupTrophy,
   DigestEventState,
@@ -251,7 +254,8 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     eventName: 'The Masters',
     startsAt: new Date('2027-04-08T12:00:00.000Z'),
     daysLeft: 6,
-    stillNeeded: ['its prices have not been assigned'],
+    sport: Sport.GOLF,
+    stillNeeded: [{ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: null }],
     eventAdminUrl: `${QA_HOST}/manage/sports/golf/events/event-1`,
   },
   SLOT_RESETTLED_AUTOMATICALLY: {
