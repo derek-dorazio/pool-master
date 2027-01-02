@@ -1,4 +1,4 @@
-import { EventPageOfferState } from '@poolmaster/contract';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { buildLeagueAdminContestSetupPath, buildLeaguePath } from '@/features/leagues/league-routing';
 
@@ -14,6 +14,12 @@ export type StartRequest = Pick<EventPageDto, 'sportUrlSegment' | 'urlSegment'> 
   templateId: string | null;
 };
 
+/** The start of one way to play on an event page, by its contest setup; with none, of the page alone. */
+export function startRequestOf(page: Pick<EventPageDto, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>, offer: EventPageOfferDto | undefined): StartRequest {
+  const { sportUrlSegment, sportLeagueUrlSegment, urlSegment } = page;
+  return { sportUrlSegment, sportLeagueUrlSegment, urlSegment, templateId: offer?.template.id ?? null };
+}
+
 function startQuery({ sportUrlSegment, sportLeagueUrlSegment, urlSegment, templateId }: StartRequest): string {
   const query = new URLSearchParams({ sport: sportUrlSegment });
   if (sportLeagueUrlSegment) {
@@ -28,7 +34,7 @@ function startQuery({ sportUrlSegment, sportLeagueUrlSegment, urlSegment, templa
 
 /** `/start?sport=football&league=nfl&page=championship-weekend&template=<id>`. */
 export function buildStartPath(request: StartRequest): string {
-  return `/start?${startQuery(request)}`;
+  return `${pathTo('start')}?${startQuery(request)}`;
 }
 
 /** The request a `/start` query names, or null when it names no page. */
@@ -47,7 +53,7 @@ export function parseStartRequest(search: string | URLSearchParams): StartReques
 /** The request a return path to `/start` carries, as sign-up holds it; null for any other path. */
 export function parseStartReturnPath(path: string): StartRequest | null {
   const [pathname, search = ''] = path.split('?', 2);
-  return pathname === '/start' ? parseStartRequest(search) : null;
+  return pathname === pathTo('start') ? parseStartRequest(search) : null;
 }
 
 /**
@@ -55,8 +61,9 @@ export function parseStartReturnPath(path: string): StartRequest | null {
  * (its event and the slot itself, #2693) when it is open, else the league's home, which says when it opens.
  */
 export function buildStartDestination(leagueCode: string, request: StartRequest, offer: EventPageOfferDto | null): string {
-  if (offer?.state === EventPageOfferState.OPEN) {
+  if (offer === null) return buildLeaguePath(leagueCode);
+  if (offer.setUpRefusal === null) {
     return buildLeagueAdminContestSetupPath(leagueCode, offer.nextSlot.sportEventId, { templateId: offer.template.id, startingSlotId: offer.nextSlot.seasonSlotId });
   }
-  return offer ? `${buildLeaguePath(leagueCode)}?${startQuery(request)}` : buildLeaguePath(leagueCode);
+  return `${buildLeaguePath(leagueCode)}?${startQuery(request)}`;
 }

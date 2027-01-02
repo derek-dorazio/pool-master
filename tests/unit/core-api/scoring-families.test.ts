@@ -78,7 +78,7 @@ describe('head to head', () => {
       { ports: portsOver(client), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
-      { providerGameIds: [] },
+      { games: [] },
     ));
 
     expect(findMany).toHaveBeenCalledTimes(1);

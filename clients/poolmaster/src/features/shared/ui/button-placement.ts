@@ -11,16 +11,9 @@ export type ButtonPlacement = {
   noShrink?: boolean;
   /** Pushed to the end of its flex row. */
   atRowEnd?: boolean;
-  /** Space above it, from the content it follows. */
-  spaceAbove?: boolean;
-  /** A little space after it, from the text it leads. */
-  spaceAfter?: boolean;
-  /** Sits in a line of text without making the line taller: pulls back 4px (`sm`) or 8px (`md`) top and bottom. */
-  inLine?: "sm" | "md";
 };
 
 const PLACEMENT_WIDTH = { full: "w-full", fullOnPhone: "w-full sm:w-auto" } as const;
-const PLACEMENT_IN_LINE = { sm: "-my-1", md: "-my-2" } as const;
 
 export function placementClassName(placement: ButtonPlacement | undefined) {
   if (!placement) return undefined;
@@ -28,8 +21,5 @@ export function placementClassName(placement: ButtonPlacement | undefined) {
     placement.width ? PLACEMENT_WIDTH[placement.width] : null,
     placement.noShrink ? "shrink-0" : null,
     placement.atRowEnd ? "ml-auto" : null,
-    placement.spaceAbove ? "mt-3" : null,
-    placement.spaceAfter ? "mr-1" : null,
-    placement.inLine ? PLACEMENT_IN_LINE[placement.inLine] : null,
   );
 }

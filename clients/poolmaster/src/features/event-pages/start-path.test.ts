@@ -20,7 +20,7 @@ describe('Start paths', () => {
 
     expect(buildStartDestination('BIGDAWGS', REQUEST, bracket))
       .toBe(`/league/BIGDAWGS/admin/contests/new/event-9?template=${bracket.template.id}&slot=season-slot-9`);
-    expect(buildStartDestination('BIGDAWGS', REQUEST, { ...bracket, state: 'NOT_YET' }))
+    expect(buildStartDestination('BIGDAWGS', REQUEST, { ...bracket, state: 'NOT_YET', setUpRefusal: 'NOT_OPEN_YET' }))
       .toBe('/league/BIGDAWGS?sport=football&league=nfl&page=championship-weekend&template=template-1');
     expect(buildStartDestination('BIGDAWGS', { ...REQUEST, templateId: null }, null)).toBe('/league/BIGDAWGS');
   });

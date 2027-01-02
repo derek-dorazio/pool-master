@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
-  ncaafGameListSchema,
   ncaafGameSchema,
   ncaafPlayerListSchema,
   ncaafRankingListSchema,
@@ -9,7 +8,7 @@ import {
   ncaafTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { describeErrors, loadVendorSpec, readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 
 /**
  * The BALLDONTLIE college football contract, held against the vendor's own published OpenAPI
@@ -37,9 +36,9 @@ const contractGaps = contractGapsAgainst(spec, PRESENT_BY_REQUEST);
 const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
   ['teams.json', '/ncaaf/v1/teams', ncaafTeamListSchema],
   ['players-active.json', '/ncaaf/v1/players/active', ncaafPlayerListSchema],
-  ['games-2025-season.json', '/ncaaf/v1/games', ncaafGameListSchema],
-  ['games-periods.json', '/ncaaf/v1/games', ncaafGameListSchema],
-  ['games-2026-season-partial.json', '/ncaaf/v1/games', ncaafGameListSchema],
+  ['games-2025-season.json', '/ncaaf/v1/games', vendorListOf(ncaafGameSchema)],
+  ['games-periods.json', '/ncaaf/v1/games', vendorListOf(ncaafGameSchema)],
+  ['games-2026-season-partial.json', '/ncaaf/v1/games', vendorListOf(ncaafGameSchema)],
   ['rankings-week.json', '/ncaaf/v1/rankings', ncaafRankingListSchema],
 ];
 

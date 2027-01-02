@@ -62,6 +62,7 @@ import {
   type SportEventDetail,
 } from '../../core/provider-interface';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
+import { unreadGame, usableRows } from './vendor-row';
 import { ProviderPayloadRecorder } from '../provider-payload-recorder';
 import { NCAA_MEN, NCAA_WOMEN } from './ncaa-tournament-contract';
 import { NcaaTournamentReader } from './ncaa-tournament-reader';
@@ -82,7 +83,7 @@ import { toCfpGameScoreUpdates } from './ncaaf-mapping';
 import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
 import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
-import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient } from './balldontlie-client';
+import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient, type VendorRows } from './balldontlie-client';
 import type { ProviderCallTuning, ProviderRateLimitObserver } from '../../core/provider-call-policy';
 import { PgaReader } from './pga-reader';
 import { F1Reader } from './f1-reader';
@@ -173,16 +174,20 @@ function slotGameReads<Row>(
   client: BalldontlieClient,
   endpoint: GamesEndpoint<Row>,
   mapping: {
-    details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
+    details(eventId: string, season: number, games: VendorRows<Row>): Promise<SportEventDetail>;
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
 ): NonNullable<LeagueReader['slotReads']> {
   return (eventId, season, places, seasonTypes, span) => ({
     details: async () => {
       const games = await readSlotGames(client, endpoint, season, places, seasonTypes, span);
-      return games.length === 0 ? null : mapping.details(eventId, season, games);
+      // A list in which no game reads is a failed read (#4494); one the vendor leaves empty is no event.
+      return games.rows.length === 0 && games.unread.length === 0 ? null : mapping.details(eventId, season, games);
     },
-    liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, places, seasonTypes, span)) }),
+    liveScores: async () => {
+      const { rows, unread } = usableRows(await readSlotGames(client, endpoint, season, places, seasonTypes, span), (game) => mapping.scores([game]));
+      return { category: 'GAME', games: mapping.scores(rows), unreadGames: unread.map((row) => unreadGame(row)) };
+    },
   });
 }
 

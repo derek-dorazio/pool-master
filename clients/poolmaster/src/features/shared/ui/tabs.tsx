@@ -10,7 +10,7 @@ import { Text } from "./text";
  */
 export const Tabs = TabsPrimitive.Root as (props: Unstyled<ComponentProps<typeof TabsPrimitive.Root>>) => ReactNode;
 
-/** A tab's content that still takes classes, for `TabbedCard`. Not exported from `index.ts`. */
+/** A tab's content that still takes classes, for `PanelTabbedCard`. Not exported from `index.ts`. */
 export const TabsContentFrame = TabsPrimitive.Content;
 
 export const TabsContent = TabsPrimitive.Content as (props: Unstyled<ComponentProps<typeof TabsPrimitive.Content>>) => ReactNode;

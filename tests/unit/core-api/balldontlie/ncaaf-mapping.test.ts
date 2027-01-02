@@ -2,7 +2,7 @@ import { expectDefined } from '../../../support/expect-defined';
 import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
-import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
+import { ncaafGameSchema, ncaafTeamListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import {
   teamsOfGames,
   toNcaafScheduledGames,
@@ -10,12 +10,12 @@ import {
   toNcaafSeasonEvent,
   toNcaafTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping';
-import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { timed } from '../../../support/timed-starts';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 
-const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBalldontlieFixture('ncaaf', file)).data;
+const gamesIn = (file: string): NcaafGame[] => vendorListOf(ncaafGameSchema).parse(readBalldontlieFixture('ncaaf', file)).data;
 const season2025 = gamesIn('games-2025-season.json');
 const season2026 = gamesIn('games-2026-season-partial.json');
 describe('a college football game listed before its teams are known (#3252)', () => {

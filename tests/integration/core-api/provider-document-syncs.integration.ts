@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobStatus, GameSideStatus, JobErrorType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, ValuationSource } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobStatus, GameSideStatus, JobErrorType, MatchStatus, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, ValuationSource } from '@poolmaster/shared/domain';
 import { SportLeagueParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSportEventResponse, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -16,6 +16,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import { unreadGameOf } from '../../support/feed-rows';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
@@ -41,6 +42,7 @@ import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 import type { GolfRoundUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { UnreadGame } from '../../../packages/core-api/src/modules/ingestion/core/short-game-list';
 
 // The syncs a loaded document starts (#3282), on the shared app and real Postgres, each run as the
 // app's own background jobs with every job they queue in turn: the same events, field and scores
@@ -263,7 +265,7 @@ describe('a row of a vendor\'s answer that does not read is a failed row of its 
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: ProviderCode.BALLDONTLIE,
       getUpcomingEvents: () => Promise.resolve(events.events.map((event) => ({ ...event, ...stamp }))),
-      getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
+      getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], unreadGames: [], participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve({
         category: 'GOLF', externalEventId: externalId, final: answer.final, notStartedExternalIds: [], failedRows: [],
         rounds: Object.entries(answer.rounds).map(([participantExternalId, round]) => ({ participantExternalId, ...round })),
@@ -367,7 +369,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: vendorId,
       getUpcomingEvents: () => Promise.resolve(read(documents.events).events.map((event) => ({ ...event, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE }))),
-      getEventDetails: () => Promise.resolve({ ...detail, ...stamp, failedRows: [], providerLeagueCode: VENDOR_LEAGUE_CODE, participants: detail.participants.map((participant) => ({ ...participant, ...stamp })) }),
+      getEventDetails: () => Promise.resolve({ ...detail, ...stamp, failedRows: [], unreadGames: [], providerLeagueCode: VENDOR_LEAGUE_CODE, participants: detail.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve(golfScoresOf(read(documents.scores).scores)),
     }));
     const fromVendor = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
@@ -1127,6 +1129,88 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_UNPLACED: ProviderSyncFindingStatus.RESOLVED });
   });
 
+  /** The draw synced from a vendor whose games read, and do not, as `answer` says, its event released, with a root admin's Sync now of its field or its scores. */
+  async function vendorDraw() {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const documents = drawDocuments(VENDOR_LEAGUE_CODE, externalId, (roundNumber) => roundNumber);
+    const stamp = { providerCode: ProviderCode.BALLDONTLIE, sport: Sport.TENNIS, providerLeagueCode: VENDOR_LEAGUE_CODE };
+    const events = ProviderDocumentSchema.parse(documents.events);
+    const field = ProviderDocumentSchema.parse(documents.field);
+    if (events.kind !== 'EVENTS' || field.kind !== 'FIELD') throw new Error('Expected the draw\'s EVENTS and FIELD documents.');
+    const listed = field.event.games ?? [];
+    const answer: { games: typeof listed; unreadGames: UnreadGame[] } = { games: listed, unreadGames: [] };
+    getProviderRegistry().register(fakeSportDataProvider({
+      providerCode: ProviderCode.BALLDONTLIE,
+      getUpcomingEvents: () => Promise.resolve(events.events.map((event) => ({ ...event, ...stamp }))),
+      getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], ...answer, participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
+      getLiveScores: () => Promise.resolve({
+        category: 'GAME', unreadGames: answer.unreadGames,
+        games: answer.games.map(({ games: [{ providerGameId }], teams }) => ({ providerGameId, homeTeamExternalId: expectDefined(teams ?? undefined).homeExternalId, awayTeamExternalId: expectDefined(teams ?? undefined).awayExternalId, state: ProviderGameState.IN_PROGRESS, homeScore: 1, awayScore: 0 })),
+      }),
+    }));
+    const league = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE, Sport.TENNIS);
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const syncNow = async (path: string, payload: Record<string, unknown>) => expect((await runningEveryBackgroundJob(() => post(path, payload, admin.headers))).statusCode).toBe(202);
+    await syncNow(`/api/v1/ingestion/sport-leagues/${league.sportLeagueId}/events-sync`, {});
+    const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    const sync = async (kind: 'FIELD' | 'SCORES') => {
+      await syncNow(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: [kind] });
+      const run = await prisma.providerSyncRun.findFirstOrThrow({ where: { sportEventId: event.id, kind }, orderBy: { createdAt: 'desc' }, select: { status: true, errorCount: true } });
+      return [run.status, run.errorCount];
+    };
+    await sync('FIELD');
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    /** Each stored Game: its match's round and number, its feed ids, its match's kickoff and its status. */
+    const games = async () => (await prisma.sportEventRoundMatchGame.findMany({
+      where: { sportEventId: event.id },
+      orderBy: [{ match: { sportEventRound: { roundNumber: 'asc' } } }, { match: { matchNumber: 'asc' } }],
+      select: { providerMappings: { select: { externalId: true } }, match: { select: { scheduledDate: true } }, status: true },
+    })).map((game) => ({ ids: game.providerMappings.map((mapping) => mapping.externalId), startsAt: game.match.scheduledDate, status: game.status }));
+    const rowsFailed = async (syncKind: ProviderSyncKind) => (await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, syncKind, kind: ProviderSyncFindingKind.SYNC_ROWS_FAILED }, select: { status: true, reasonCount: true } })).map((finding) => [finding.status, finding.reasonCount]);
+    return { answer, listed, sync, games, rowsFailed };
+  }
+
+  it('syncs a vendor\'s games beside one that could not be read: the others take their new kickoffs, the unread one\'s stored Game keeps its id and kickoff, and the run\'s SYNC_ROWS_FAILED is resolved by the next clean sync (#4602)', async () => {
+    const { answer, listed, sync, games, rowsFailed } = await vendorDraw();
+    const before = await games();
+    const [first, second, final] = listed;
+    const moved = new Date(Date.now() + 11 * DAY);
+    answer.games = [{ ...second, scheduledAt: { at: moved, precision: StartPrecision.DATE_TIME } }, final];
+    answer.unreadGames = [unreadGameOf(first.games[0].providerGameId)];
+
+    await expect(sync('FIELD')).resolves.toEqual([ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, 1]);
+
+    expect(before.map((game) => game.ids)).toEqual(listed.map((game) => [game.games[0].providerGameId]));
+    expect(await games()).toEqual([before[0], { ...before[1], startsAt: moved }, before[2]]);
+    expect(await rowsFailed(ProviderSyncKind.FIELD)).toEqual([[ProviderSyncFindingStatus.OPEN, 1]]);
+
+    answer.games = [first, ...answer.games];
+    answer.unreadGames = [];
+    await expect(sync('FIELD')).resolves.toEqual([ProviderSyncRunStatus.COMPLETED, 0]);
+    expect(await rowsFailed(ProviderSyncKind.FIELD)).toEqual([[ProviderSyncFindingStatus.RESOLVED, 1]]);
+  });
+
+  it('scores a vendor\'s games beside one that could not be read, leaving that one\'s Game as it was, and ends the run Failed with nothing written when no game read (#4602)', async () => {
+    const { answer, listed, sync, games, rowsFailed } = await vendorDraw();
+    const before = await games();
+    const unread = listed.map((game) => unreadGameOf(game.games[0].providerGameId));
+    answer.games = [];
+    answer.unreadGames = unread;
+
+    await expect(sync('SCORES')).resolves.toEqual([ProviderSyncRunStatus.FAILED, expect.any(Number)]);
+    expect(await games()).toEqual(before);
+
+    answer.games = [listed[1]];
+    answer.unreadGames = [unread[0]];
+    await expect(sync('SCORES')).resolves.toEqual([ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, 1]);
+
+    expect(before.map((game) => game.status)).toEqual(before.map(() => MatchStatus.SCHEDULED));
+    expect((await games()).map((game) => game.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]);
+    expect(await rowsFailed(ProviderSyncKind.SCORES)).toEqual([[ProviderSyncFindingStatus.OPEN, 1]]);
+  });
+
   it('adds the rounds a later EVENTS document states before the draw starts, and raises EVENT_ROUNDS_MISMATCH for one stating fewer, keeping every round, until a document agrees again', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const externalId = `draw-${randomUUID().slice(0, 8)}`;
@@ -1620,7 +1704,7 @@ describe('a field league whose scores are loaded as documents while its events a
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: vendorId,
       getUpcomingEvents: () => Promise.resolve([{ ...detail.event, ...stamp }]),
-      getEventDetails: () => Promise.resolve({ ...detail.event, ...stamp, failedRows: [], participants: field }),
+      getEventDetails: () => Promise.resolve({ ...detail.event, ...stamp, failedRows: [], unreadGames: [], participants: field }),
     }));
     const league = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });

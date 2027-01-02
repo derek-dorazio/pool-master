@@ -38,7 +38,8 @@ export const EMAIL_CATEGORY_COPY: Record<OptionalEmailCategory, { description: s
   },
 };
 
-const OWN_EMAIL_PREFERENCES = { path: { userId: SELF_USER_ID } };
+/** The request for the signed-in user's own email preferences, for the section that reads them. */
+export const OWN_EMAIL_PREFERENCES = { path: { userId: SELF_USER_ID } };
 
 /** The signed-in user's email preferences read: what a profile write or an unsubscribe makes stale. */
 export function ownEmailPreferenceReads() {

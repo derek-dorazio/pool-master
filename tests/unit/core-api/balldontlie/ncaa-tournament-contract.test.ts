@@ -4,9 +4,7 @@ import {
   NCAA_MEN,
   NCAA_WOMEN,
   ncaabBracketGameSchema,
-  ncaabBracketListSchema,
   ncaaBracketGameSchema,
-  ncaaBracketListSchema,
   ncaaBracketTeamSchema,
   ncaaPlayerListSchema,
   ncaaTeamListSchema,
@@ -14,7 +12,7 @@ import {
   type NcaaTournamentLeague,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { describeErrors, loadVendorSpec, readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 
 /**
  * The BALLDONTLIE NCAA tournament contract, men's and women's, held against the vendor's own
@@ -28,21 +26,21 @@ import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../..
 /** Each league's bracket schemas: the men's also reads each game's region, which only its document has. */
 const leagues: Array<[
   name: string, league: NcaaTournamentLeague, code: 'ncaab' | 'ncaaw', prefix: 'NCAAB' | 'NCAAW', brackets: string[],
-  gameSchema: z.ZodType, listSchema: z.ZodType, gamesGameSchema: z.ZodType, gamesListSchema: z.ZodType, gamesFiles: string[],
+  gameSchema: z.ZodType, gamesGameSchema: z.ZodType, gamesFiles: string[],
 ]> = [
-  ['men\'s', NCAA_MEN, 'ncaab', 'NCAAB', ['bracket-2025.json', 'bracket-2026-partial.json'], ncaabBracketGameSchema, ncaabBracketListSchema, NCAA_MEN.gameSchema, NCAA_MEN.gameListSchema, ['games-conference-tournament-2026.json', 'games-tournament-day-2027.json']],
-  ['women\'s', NCAA_WOMEN, 'ncaaw', 'NCAAW', ['bracket-2025.json'], ncaaBracketGameSchema, ncaaBracketListSchema, NCAA_WOMEN.gameSchema, NCAA_WOMEN.gameListSchema, ['games-conference-tournament-2026.json']],
+  ['men\'s', NCAA_MEN, 'ncaab', 'NCAAB', ['bracket-2025.json', 'bracket-2026-partial.json'], ncaabBracketGameSchema, NCAA_MEN.gameSchema, ['games-conference-tournament-2026.json', 'games-tournament-day-2027.json']],
+  ['women\'s', NCAA_WOMEN, 'ncaaw', 'NCAAW', ['bracket-2025.json'], ncaaBracketGameSchema, NCAA_WOMEN.gameSchema, ['games-conference-tournament-2026.json']],
 ];
 
-describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, code, prefix, brackets, gameSchema, listSchema, gamesGameSchema, gamesListSchema, gamesFiles) => {
+describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, code, prefix, brackets, gameSchema, gamesGameSchema, gamesFiles) => {
   const spec = loadVendorSpec(code);
   /** The documents require nothing on a team and only the state on a bracket game. */
   const contractGaps = contractGapsAgainst(spec, new Map());
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', `/${code}/v1/teams`, ncaaTeamListSchema],
     ['players-active.json', `/${code}/v1/players/active`, ncaaPlayerListSchema],
-    ...brackets.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/bracket`, listSchema]),
-    ...gamesFiles.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/games`, gamesListSchema]),
+    ...brackets.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/bracket`, vendorListOf(gameSchema)]),
+    ...gamesFiles.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/games`, vendorListOf(gamesGameSchema)]),
   ];
 
   it.each(fixtures)('%s fits the vendor document\'s response schema for GET %s', (file, path) => {
