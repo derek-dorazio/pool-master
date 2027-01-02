@@ -11,6 +11,7 @@ import { DataMemoryRouter } from "@/test/data-memory-router";
 import { FormPage } from "./form-page";
 import { Toaster } from "./toaster";
 import { refusalOf, type StatedRefusal } from "./refusal";
+import { stubIntersectionObserver } from "@/test/intersection-observer";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 /** Stands in for a generated request schema: the API chooses the name when a new team has none. */
@@ -54,13 +55,13 @@ function TeamForm({ creates = false, send, stays = false, refusal }: { creates?:
   );
 }
 
-function show(form: Parameters<typeof TeamForm>[0]) {
+function show(form: Parameters<typeof TeamForm>[0], page = <TeamForm {...form} />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <DataMemoryRouter initialEntries={["/team/edit"]}>
         <Routes>
-          <Route element={<TeamForm {...form} />} path="/team/edit" />
+          <Route element={page} path="/team/edit" />
           <Route element={<p>My team</p>} path="/team" />
           <Route element={<p>The standings</p>} path="/elsewhere" />
         </Routes>
@@ -73,7 +74,10 @@ function show(form: Parameters<typeof TeamForm>[0]) {
 const typeName = (value: string) => fireEvent.change(screen.getByLabelText(/^Team name/), { target: { value } });
 const save = () => screen.getByTestId("team-save");
 
-afterEach(() => dismissAllToasts());
+afterEach(() => {
+  dismissAllToasts();
+  vi.unstubAllGlobals();
+});
 
 /** A form that stays, on a page whose read can answer again while it is open. */
 function Username({ send }: { send: (request: UsernameRequest) => Promise<UsernameRequest["body"]> }) {
@@ -268,6 +272,53 @@ describe("FormPage", () => {
 
     expect(screen.getByTestId("team-refused")).toHaveTextContent("This league is inactive, so it takes no changes until a commissioner activates it again.");
     expect(screen.getByLabelText(/^Team name/)).toBeDisabled();
+  });
+
+  describe("on a phone, with the form's own row of buttons out of view", () => {
+    const inactive = refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE");
+    const besideButtons = () => ["team-save-refused", "team-save-sticky-refused"].map((id) => screen.queryByTestId(id)?.textContent);
+
+    it("says why the form is refused beside both its buttons, once to a screen reader, and stops when the refusal clears or changes", () => {
+      const { scroll } = stubIntersectionObserver();
+      const send = lands();
+      const other = refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE");
+      function Changing() {
+        const [refusal, setRefusal] = useState(inactive);
+        return (
+          <>
+            <button onClick={() => setRefusal(other)} type="button">Another reason</button>
+            <button onClick={() => setRefusal(null)} type="button">No reason</button>
+            <TeamForm creates refusal={refusal} send={send} />
+          </>
+        );
+      }
+      show({ send }, <Changing />);
+      scroll(false);
+      const words = "This league is inactive, so it takes no changes until a commissioner activates it again.";
+
+      expect(besideButtons()).toEqual([words, words]);
+      expect(screen.getByTestId("team-save-sticky")).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByTestId("team-save-sticky")).toHaveAccessibleDescription(words);
+      for (const id of ["team-save-refused", "team-save-sticky-refused"]) {
+        expect(screen.getByTestId(id)).toHaveAttribute("aria-hidden", "true");
+      }
+
+      fireEvent.click(screen.getByRole("button", { name: "Another reason" }));
+      expect(besideButtons()).toEqual([other?.words, other?.words]);
+
+      fireEvent.click(screen.getByRole("button", { name: "No reason" }));
+      expect(besideButtons()).toEqual([undefined, undefined]);
+      expect(screen.getByTestId("team-save-sticky")).toBeEnabled();
+    });
+
+    it("shows no line when the button is off only because nothing has changed", () => {
+      const { scroll } = stubIntersectionObserver();
+      show({ send: lands() });
+      scroll(false);
+
+      expect(screen.getByTestId("team-save-sticky")).toBeDisabled();
+      expect(besideButtons()).toEqual([undefined, undefined]);
+    });
   });
 
   it("holds a link pressed while the save is running, and after the save is refused asks about the changes when the link is pressed again", async () => {
