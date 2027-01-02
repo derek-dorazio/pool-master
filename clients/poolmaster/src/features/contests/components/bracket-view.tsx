@@ -131,7 +131,6 @@ function BracketTree({
   columnClassName,
   isMirrored = false,
   mode,
-
   rounds,
   showHeaders,
   winner,

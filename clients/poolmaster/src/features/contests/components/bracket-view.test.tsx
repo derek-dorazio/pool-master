@@ -209,6 +209,16 @@ describe('what a bracket is told of itself', () => {
     expect(shownRounds()).toEqual(['Round of 32', 'Sweet 16']);
   });
 
+  it('opens a region switched to at its own round, not at the one the last region was moved to', () => {
+    renderView();
+    fireEvent.click(screen.getByTestId('bracket-round-nav-back'));
+    expect(shownRounds()).toEqual(['Round of 32', 'Sweet 16']);
+
+    openPart('East');
+
+    expect(shownRounds()).toEqual(['Sweet 16', 'Elite Eight']);
+  });
+
   it('opens a region at its last rounds once the bracket has moved past it, or is over', () => {
     for (const currentRoundNumber of [5, null]) {
       const { unmount } = render(<BracketView {...midTournamentBracket()} currentRoundNumber={currentRoundNumber} isOwnEntry />);
