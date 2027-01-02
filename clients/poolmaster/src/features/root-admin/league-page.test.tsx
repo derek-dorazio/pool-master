@@ -28,6 +28,7 @@ import { LeagueParticipantsTab } from './league-participants-tab';
 import { LeagueDefinitionsTab } from './league-definitions-tab';
 import { LeagueSeasonTab } from './league-season-tab';
 import { syncProvidersFixture, sportLeagueFixture, sportsQueryClient } from './sport-test-fixtures';
+import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 import { z } from 'zod';
 
 // The root admin's League page (#1866): the header, the tab set, and each tab's grid and dialog.
@@ -361,29 +362,33 @@ describe('League page', () => {
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('heads a synced league with its name, On beside a sync chip that names itself, its provider, opens on Events, with no Tools tab', async () => {
+  it('heads a synced league with its name, whether it is on, its sync health and provider, and opens on Events, with no Tools tab', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba');
 
     // The first render loads the page's modules, which is slow on a loaded runner.
     expect(await screen.findByRole('heading', { level: 1, name: 'NBA' }, { timeout: 5_000 })).toBeInTheDocument();
-    const status = await screen.findByTestId('root-admin-league-status');
-    expect(within(status).getByText('On')).toBeInTheDocument();
-    expect(within(status).getByText('Syncs')).toBeInTheDocument();
-    expect(within(status).getByText('OK')).toBeInTheDocument();
-    const facts = await screen.findByTestId('root-admin-league-facts');
-    expect(within(facts).getByText('BALLDONTLIE')).toBeInTheDocument();
+    // The league has no noun of its own, so it goes by its sport's.
+    expect(screen.getByRole('button', { name: 'About this league' })).toBeInTheDocument();
+    const header = screen.getByTestId('root-admin-league-page-header');
+    for (const fact of ['On', 'Syncs OK', 'BALLDONTLIE']) expect(header).toHaveTextContent(fact);
+    expect(header).not.toHaveTextContent('issue');
+    expect(screen.queryByTestId('root-admin-league-issues')).not.toBeInTheDocument();
     // The league's bare address opens its Events tab, and the league's views are drawn once it has.
     await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-events')).toHaveAttribute('aria-current', 'page'));
     expect(tabLabels()).toEqual(['Events', 'Participants', 'Season', 'Definitions', 'Contest templates', 'Activity']);
   });
 
-  it('opens the league\'s settings from the header\'s gear, and a failed sync\'s run from its issue chip, each in a dialog over the page', async () => {
+  it('opens the league\'s settings from its header, and leads each issue to where it is put right', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     const failing = overview({
       syncHealth: 'ERROR',
-      issueCount: 1,
-      issues: [{ type: 'SYNC', count: 1, items: [{ label: 'timeout', occurredAt: '2026-11-18T18:02:00.000Z', target: { type: 'SYNC_RUN', id: 'run-field' }, syncKind: 'FIELD' }] }],
+      issueCount: 3,
+      issues: [
+        { type: 'FINDINGS', count: 1, items: [{ severity: 'ERROR', count: 1 }] },
+        { type: 'SYNC', count: 1, items: [{ label: 'timeout', occurredAt: '2026-11-18T18:02:00.000Z', target: { type: 'SYNC_RUN', id: 'run-field' }, syncKind: 'FIELD' }] },
+        { type: 'RELEASE', count: 1, items: [{ name: 'NBA Cup 2027', weekName: null, occurredAt: '2026-11-18T18:02:00.000Z', target: { type: 'SPORT_EVENT', id: 'evt-1' }, failedChecks: ['FIELD_LOADED'] }] },
+      ],
     });
     renderLeaguePage('/manage/sports/basketball/leagues/nba', SEASONS, SYNCED, [failing]);
     const user = userEvent.setup();
@@ -393,9 +398,23 @@ describe('League page', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings')).not.toBeInTheDocument());
 
-    await user.click(await screen.findByTestId('root-admin-sports-issue-nba-SYNC-popover'));
-    await user.click(screen.getByTestId('root-admin-sports-issue-run-run-field'));
+    expect(screen.getByTestId('root-admin-league-page-header')).toHaveTextContent('3 issues');
+    const findings = screen.getByTestId('root-admin-league-issues-findings-ERROR');
+    expect(findings).toHaveTextContent('1 open');
+    expect(findings).toHaveAttribute('href', buildLeagueOpenFindingsPath('nba', 'ERROR'));
+    const release = screen.getByTestId('root-admin-league-issues-release-evt-1');
+    expect(release).toHaveTextContent('NBA Cup 2027: release held');
+    expect(release).toHaveTextContent('Field loaded');
+    expect(release).toHaveAttribute('href', '/manage/sports/basketball/events/evt-1');
+    await user.click(screen.getByTestId('root-admin-league-issues-run-run-field'));
     expect(await screen.findByTestId('root-admin-sync-run-by-id')).toBeInTheDocument();
+  });
+
+  it('says the sport has no such league, with a way back to Sports, for an address naming none', async () => {
+    renderLeaguePage('/manage/sports/basketball/leagues/gone/events');
+
+    const dead = await screen.findByTestId('root-admin-league-page-not-found', {}, { timeout: 5_000 });
+    expect(within(dead).getByRole('link')).toHaveAttribute('href', '/manage/sports');
   });
 
   it('warns above every tab while a Season has slots that need dates, and leads to the Season tab', async () => {
@@ -430,8 +449,8 @@ describe('League page', () => {
     });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
 
-    const row = await screen.findByTestId('root-admin-league-event-evt-1');
-    expect(screen.queryByTestId('root-admin-league-event-evt-old')).not.toBeInTheDocument();
+    const row = await screen.findByTestId('root-admin-league-events-row-evt-1');
+    expect(screen.queryByTestId('root-admin-league-events-row-evt-old')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-league-events-filter-summary')).toHaveTextContent('Season');
     expect(screen.getByTestId('root-admin-league-events-table-row-count')).toHaveTextContent(/^1 of 2 events$/);
     // A test event comes from its loaded documents (#3290), so the grid offers no New test event.
@@ -442,7 +461,9 @@ describe('League page', () => {
     expect(within(row).getByText('Auto')).toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId('root-admin-league-events-filter-summary-clear-all'));
-    expect(await screen.findByTestId('root-admin-league-event-evt-old')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-league-events-row-evt-old')).toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('root-admin-league-events-row-evt-1')).getByText('NBA Cup 2027'));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/manage/sports/basketball/events/evt-1'));
   });
 
   it('gives a team league\'s Participants list Short name, never Country, and saves a changed short name alone from the row\'s form', async () => {

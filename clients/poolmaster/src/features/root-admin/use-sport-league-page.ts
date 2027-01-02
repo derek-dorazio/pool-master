@@ -2,13 +2,11 @@ import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   getSportLeagueStructureQueryKey,
   listSportLeagueConferencesQueryKey,
-  listSportLeagueEventOverviewsOptions,
   listSportLeagueEventOverviewsQueryKey,
   listSportLeagueParticipantOverviewsQueryKey,
   listSportLeaguePositionsQueryKey,
   listSportLeagueSyncsOptions,
   listSportLeagueSyncsQueryKey,
-  type ListSportLeagueEventOverviewsResponse,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
@@ -54,15 +52,6 @@ export function sportLeagueAdminReads(sportLeagueId?: string): QueryKey[] {
 export function useSportLeagueSyncsQuery(sportLeagueId: string) {
   return useQuery({
     ...listSportLeagueSyncsOptions({ path: { sportLeagueId } }),
-    retry: false,
-  });
-}
-
-/** The League page's Events grid (#1866): every event of the league, every year, by start. */
-export function useSportLeagueEventOverviewsQuery(sportLeagueId: string) {
-  return useQuery({
-    ...listSportLeagueEventOverviewsOptions({ path: { sportLeagueId } }),
-    select: (answer: ListSportLeagueEventOverviewsResponse) => answer.events,
     retry: false,
   });
 }

@@ -1,135 +1,72 @@
-import { eventNameLabel } from '@poolmaster/contract/display-strings';
-import { AutoReleaseCheckOutcome, SportEventStatus, SportLeagueIssueType } from '@poolmaster/contract';
-import { useState } from 'react';
-import { Outlet, useLocation, useParams } from 'react-router';
-import {
-  Button,
-  EnumBadge,
-  formatDateDisplay,
-  QueryState,
-  Text,
-  useDisplayPreferences,
-} from '@/features/shared/ui';
-import type { SportEventDto, SportEventOverviewDto } from '@/lib/api';
-import { extractErrorMessage } from '@/lib/errors';
+import { displayString, enumLabel, eventNameLabel } from '@poolmaster/contract/display-strings';
+import { Outlet, useParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
+import { actionOf, HelpTip, Page, type FactByKind } from '@/features/shared/ui';
+import { getEventOverviewOptions, type GetEventOverviewResponse, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
 import type { EventPageContext } from './event-page-context';
-import { EventReleaseChecksDialog } from './event-release-checks-dialog';
-import { EventSettingsDialog } from './event-settings-dialog';
-import { PageSettingsButton } from './page-settings-button';
-import { buildSportEventPath } from './manage-navigation';
-import { HeaderSyncHealth } from './header-sync-health';
-import { SportLeagueIssueChips } from './sport-league-issue-chips';
-import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
-import { useActivity } from './use-activity';
-import { useSportEventOverviewQuery } from './use-event-page';
-import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
-import { useSportEventQuery } from './use-sport-event';
-import { ManagePageHeader } from './manage-page-header';
+import { IssuesSection } from './issues-section';
+import { SPORTS_PATH } from './manage-navigation';
+
+/** The way out of an event that is not there: Sports, where every league is listed. */
+const TO_SPORTS = { back: { label: displayString('page.pageNames.manageSportsInMenu'), to: SPORTS_PATH } };
 
 /**
- * /manage/sports/:sport/events/:eventId, an event's own page (#1890), laid out as the League
- * page: the breadcrumb back to its league, the header with its status, sync health, issues and
- * release chips and its ⚙, then the tab row over the open tab. It opens on Field.
+ * /manage/sports/:sport/events/:eventId, an event's own page (#1890): its header with its status,
+ * dates, venue and sync health, what needs a root admin, then the open view.
  */
 export function EventPageLayout() {
   const { eventId = '' } = useParams<{ eventId: string }>();
-  const eventQuery = useSportEventQuery(eventId);
-
   return (
-    <section data-testid="root-admin-event-page">
-      <QueryState
-        error={extractErrorMessage(eventQuery.error, { fallback: 'We could not load this event right now.' })}
-        loading={'Loading event...'}
-        query={eventQuery}
-        size="tile"
-        testId="root-admin-event-page-state"
-      >
-        {(event) => <LoadedEventPage event={event} />}
-      </QueryState>
-    </section>
+    <Page
+      failed={displayString('page.rootAdmin.eventFailed')}
+      header={({ event, overview }) => ({
+        title: eventNameLabel(event),
+        titleAside: (
+          <HelpTip label={displayString('page.rootAdmin.eventHelpLabel')} testId="root-admin-event-help">
+            {displayString('page.rootAdmin.eventHelp')}
+          </HelpTip>
+        ),
+        status: { kind: 'status', enumName: 'SportEventStatus', value: event.status },
+        facts: eventFacts(event, overview),
+        // The API sends the ready checks only while the event can still be released.
+        actions: event.releaseChecks === null
+          ? []
+          : [actionOf.goes({ label: displayString('page.rootAdmin.eventRelease'), to: settingsPathOf(event), testId: 'root-admin-event-release' })],
+      })}
+      loading={displayString('page.rootAdmin.eventLoading')}
+      reads={{
+        // Every visit reads the event again: its slots move it while a root admin looks at it.
+        event: { ...sportEventQueryOptions(eventId), staleTime: 0 },
+        overview: { ...getEventOverviewOptions({ path: { eventId } }), select: (answer: GetEventOverviewResponse) => answer.overview },
+      }}
+      testId="root-admin-event-page"
+      wayBack={{ event: TO_SPORTS, overview: TO_SPORTS }}
+    >
+      {({ event, overview }) => (
+        <>
+          <IssuesSection
+            issues={overview.issues}
+            releasePath={() => settingsPathOf(event)}
+            sportLeagueId={event.sportLeagueId}
+            testId="root-admin-event-issues"
+          />
+          <Outlet context={{ event, overview, isSynced: event.providerName !== null } satisfies EventPageContext} />
+        </>
+      )}
+    </Page>
   );
 }
 
-/** A Release chip shows only while the event is a draft: held when the last automatic try held it. */
-function releaseChipText(event: Pick<SportEventDto, 'lastAutoReleaseCheck'>): string {
-  return event.lastAutoReleaseCheck?.outcome === AutoReleaseCheckOutcome.HELD ? 'Release held ⤢' : 'Release ⤢';
+/** The event's Settings view, whose first section releases it. */
+function settingsPathOf(event: Pick<SportEventDto, 'id' | 'sportUrlSegment'>): string {
+  return pathTo('manageEventSettings', { sport: event.sportUrlSegment, eventId: event.id });
 }
 
-/** The header's issue chips, less Release, which the Release chip beside them covers. */
-function headerIssues(overview: SportEventOverviewDto): SportEventOverviewDto['issues'] {
-  return overview.issues.filter((issue) => issue.type !== SportLeagueIssueType.RELEASE);
-}
-
-function LoadedEventPage({ event }: { event: SportEventDto }) {
-  const { pathname } = useLocation();
-  const preferences = useDisplayPreferences();
-  const overviewQuery = useSportEventOverviewQuery(event.id);
-  const leaguesQuery = useSportLeaguesOfSportQuery(event.sport);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [releaseOpen, setReleaseOpen] = useState(false);
-  const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
-  const basePath = buildSportEventPath(event.sportUrlSegment, event.id);
-  const openSegment = pathname.slice(basePath.length + 1).split('/')[0];
-  // Held here, not in the Activity tab, so the jobs read stays with the page; read only while the tab is open.
-  const activity = useActivity({ sportEventId: event.id }, { open: openSegment === 'activity' });
-
-  // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
-  const sportLeague = leaguesQuery.data?.find((candidate) => candidate.id === event.sportLeagueId);
-  // Whether a provider syncs the event is the API's call (`providerName`): a synced league's own
-  // event carries it, a test event in that league does not, so its field and seeds are built by hand.
-  const isSynced = event.providerName !== null;
-  const overview = overviewQuery.data;
-
-  const context: EventPageContext = { event, overview, sportLeague, isSynced, activity };
-  const eventName = eventNameLabel(event);
-  const dates = event.endDate === null
-    ? formatDateDisplay(event.startDate, preferences)
-    : `${formatDateDisplay(event.startDate, preferences)} to ${formatDateDisplay(event.endDate, preferences)}`;
-
-  return (
-    <div className="space-y-6">
-      <ManagePageHeader
-        help="One event of a sport league: its field, slots, rounds, matches, contests and jobs. The chips say its status, whether its syncs run and what needs a root admin."
-        helpLabel="About this event"
-        actions={<PageSettingsButton name={eventName} onClick={() => setSettingsOpen(true)} testId="root-admin-event-settings" />}
-        meta={(
-          <span className="inline-flex flex-wrap items-center gap-2" data-testid="root-admin-event-facts">
-            {overview === undefined || headerIssues(overview).length === 0 ? null : (
-              <SportLeagueIssueChips
-                onOpenSyncRun={setOpenSyncRunId}
-                overview={{ id: event.id, issues: headerIssues(overview), name: eventName, sportUrlSegment: event.sportUrlSegment }}
-              />
-            )}
-            {event.status === SportEventStatus.DRAFT ? (
-              <Button
-                data-testid="root-admin-event-release-chip"
-                onClick={() => setReleaseOpen(true)}
-                size="xs"
-                variant={event.lastAutoReleaseCheck?.outcome === AutoReleaseCheckOutcome.HELD ? 'danger' : 'secondary'}
-              >
-                {releaseChipText(event)}
-              </Button>
-            ) : null}
-            <Text data-testid="root-admin-event-dates" tone="muted">
-              {[dates, event.venue].filter((part): part is string => part !== null && part !== '').join(' · ')}
-            </Text>
-          </span>
-        )}
-        status={(
-          <span className="inline-flex items-center gap-2" data-testid="root-admin-event-status">
-            <EnumBadge enum="SportEventStatus" value={event.status} />
-            <HeaderSyncHealth health={overview?.syncHealth} />
-          </span>
-        )}
-        testId="root-admin-event-header"
-        title={eventName}
-      />
-      <Outlet context={context} />
-      {settingsOpen ? (
-        <EventSettingsDialog event={event} onClose={() => setSettingsOpen(false)} overview={overview} sportLeague={sportLeague} />
-      ) : null}
-      {releaseOpen ? <EventReleaseChecksDialog event={event} onClose={() => setReleaseOpen(false)} overview={overview} /> : null}
-      {openSyncRunId === null ? null : <SyncRunByIdDialog onClose={() => setOpenSyncRunId(null)} syncRunId={openSyncRunId} />}
-    </div>
-  );
+function eventFacts(event: SportEventDto, overview: SportEventOverviewDto): FactByKind[] {
+  return [
+    { kind: 'dateRange', value: { start: event.startDate, end: event.endDate ?? event.startDate } },
+    ...(event.venue ? [{ kind: 'text' as const, text: event.venue }] : []),
+    { kind: 'text', text: displayString('page.rootAdmin.syncHealth', { health: enumLabel('SportLeagueSyncHealth', overview.syncHealth) }) },
+  ];
 }

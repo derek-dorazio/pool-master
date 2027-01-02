@@ -217,7 +217,7 @@ describe('the Manage menu', () => {
     const read = { answer: { event: { name: 'The Masters', sportLeagueId: 'pga', sportLeagueName: 'PGA Tour' } }, failed: false };
     const resolved = resolveMenu(MANAGE_MENU, 'manageEventField', { sport: 'golf', eventId: 'e1' }, commissioner, read);
 
-    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['Field', 'Slots', 'Rounds and matches', 'Contests', 'Activity']);
+    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['Field', 'Slots', 'Rounds and matches', 'Contests', 'Activity', 'Settings']);
     expect(resolved.bar.second?.wayBack).toEqual({ label: 'PGA Tour events', testId: 'navigation-way-back', to: '/manage/sports/golf/leagues/pga/events' });
     expect(resolved.record?.name?.(read)).toBe('The Masters');
   });

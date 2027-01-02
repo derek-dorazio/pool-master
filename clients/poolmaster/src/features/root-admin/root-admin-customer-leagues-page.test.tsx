@@ -8,7 +8,7 @@ import { listLeaguesOptions, type CustomerLeagueDto } from '@/lib/api';
 import { Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { applyTextFilter } from '@/test/data-grid-filters';
-import { CUSTOMER_LEAGUE_PARAM, CUSTOMER_LEAGUES_PATH } from './manage-navigation';
+import { buildCustomerLeaguePath, CUSTOMER_LEAGUES_PATH } from './manage-navigation';
 import { RootAdminCustomerLeaguesPage } from './root-admin-customer-leagues-page';
 
 // /manage/customers/leagues: every league in one list, each row opening the form that changes its
@@ -147,7 +147,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
   describe("a league's plan and preview", () => {
     it('opens from a link that names the league, and Cancel takes it out of the address', async () => {
       mocks.listCustomerLeagues.mockResolvedValue(answersLeagues(league(), FAMILY));
-      renderPage(`${CUSTOMER_LEAGUES_PATH}?${CUSTOMER_LEAGUE_PARAM}=league-2`);
+      renderPage(buildCustomerLeaguePath('league-2'));
 
       const dialog = within(await screen.findByRole('dialog', { name: 'Family Picks' }));
       expect(planField()).toHaveValue('FREE');
@@ -175,7 +175,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
 
     it('opens nothing for a link to a league that is gone, and still lists the others', async () => {
       mocks.listCustomerLeagues.mockResolvedValue(answersLeagues(league()));
-      renderPage(`${CUSTOMER_LEAGUES_PATH}?${CUSTOMER_LEAGUE_PARAM}=deleted`);
+      renderPage(buildCustomerLeaguePath('deleted'));
 
       expect(await rowOf('league-1')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SportLeagueParticipantOverviewDto, SportLeagueSyncDto } from '@/lib/api';
-import { defaultSeasonId } from './league-event-columns';
-import { isSyncedLeague } from './league-page-context';
 import { leagueParticipantColumnIds } from './league-participant-columns';
 import { syncRowWords } from './league-syncs-text';
-import { syncProvidersFixture } from './sport-test-fixtures';
 
-// The League page's rules (#1866) that need no screen: its tabs, its grids' columns and defaults,
-// and what its dialogs send.
+// The League page's rules (#1866) that need no screen: its participant list's columns
+// and what its sync rows say.
 
 function participant(overrides: Partial<SportLeagueParticipantOverviewDto> = {}): SportLeagueParticipantOverviewDto {
   return {
@@ -27,26 +24,6 @@ function participant(overrides: Partial<SportLeagueParticipantOverviewDto> = {})
     ...overrides,
   };
 }
-
-describe('isSyncedLeague', () => {
-  it('takes the overview\'s provider once read, and the league\'s own setting before', () => {
-    expect(isSyncedLeague({ syncProviders: [] }, { providerCode: 'BALLDONTLIE' })).toBe(true);
-    expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, { providerCode: null })).toBe(false);
-    expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, undefined)).toBe(true);
-    expect(isSyncedLeague({ syncProviders: [] }, undefined)).toBe(false);
-  });
-});
-
-describe('defaultSeasonId', () => {
-  it('opens on the league\'s current Season when an event is in it', () => {
-    expect(defaultSeasonId([{ sportLeagueSeasonId: 's2026' }, { sportLeagueSeasonId: 's2027' }], 's2026')).toBe('s2026');
-  });
-
-  it('opens on no Season when the league has no current Season or no event is in it, so the grid never opens empty', () => {
-    expect(defaultSeasonId([{ sportLeagueSeasonId: 's2026' }], null)).toBeNull();
-    expect(defaultSeasonId([{ sportLeagueSeasonId: 's2025' }], 's2026')).toBeNull();
-  });
-});
 
 describe('leagueParticipantColumnIds', () => {
   it('gives individual players Country and teams Short name', () => {

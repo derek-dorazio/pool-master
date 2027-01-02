@@ -77,8 +77,8 @@ before release even when every contest on the race will be a random draw.
 
 ### Release
 
-On the race's page, the *Release ⤢* chip beside its name opens the Release checks; *Release
-now*, then confirm. The button stays disabled, with each check marked ✓ or ✗, until the field has horses, every horse
+On the race's page, *Release* opens its Settings, with each check marked *Passed* or *Failed*;
+*Release now*, then confirm. The button is there only once the field has horses, every horse
 still in it has a tier and a price, and no tier is empty ("Tier 3 has no horses": move horses
 into it, since no entry could pick from it). Release moves the race to Scheduled, commissioners can
 pick it, and **tiers and prices lock for good**. Odds, seeds and scratches stay editable.
@@ -134,7 +134,7 @@ A scratched horse needs no row in the result. Once the result is official it sco
 
 ### At post time
 
-From the race's ⚙, *Move to In Progress* and confirm. Open contests on the race go live.
+On the race's *Slots*, start its slot and confirm. Open contests on the race go live.
 
 ### The finishing order
 
@@ -164,7 +164,7 @@ need none.
 
 ### Complete
 
-Once the official result is in and checked, *Move to Completed* from the race's ⚙. This
+Once the official result is in and checked, complete its slot on the race's *Slots*. This
 settles every contest on the race and cannot be undone: a correction entered after it updates
 the race's result but not the settled standings.
 
@@ -213,7 +213,7 @@ A Grand Prix runs through the same steps in the **Formula 1** series. What diffe
 
 - **Set four tiers.** The sport starts every race on five tiers of eight, which a 22-car F1
   field cannot fill. Before the season's races are made, set the Formula 1 league's *Tier
-  profile* to *4 tiers of 6* in its ⚙ on the League page: each race then starts on four tiers,
+  profile* to *4 tiers of 6* in *Settings* on the League page: each race then starts on four tiers,
   and *Auto-assign tiers* fills them six at a time from the favourite, the last taking the
   rest: 22 drivers come out 6/6/6/4.
   The F1 tiered preset counts four picks, one per tier.

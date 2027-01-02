@@ -1,52 +1,72 @@
-import { useMemo, useState } from 'react';
-import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
-import { eventContestColumns } from './event-contest-columns';
-import { EventContestDialog } from './event-contest-dialog';
+import { ContestStatusOrder } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { buildLeagueContestPath } from '@/features/leagues/league-routing';
+import { actionOf, ListSection, type DataGridColumns } from '@/features/shared/ui';
+import { listEventContestsOptions, type ListEventContestsResponse, type SportEventContestDto } from '@/lib/api';
 import { useEventPage } from './event-page-context';
-import { useSportEventContestsQuery } from './use-event-page';
+import { buildCustomerLeaguePath } from './manage-navigation';
+
+const COLUMNS: DataGridColumns<SportEventContestDto> = [
+  {
+    accessorKey: 'name',
+    header: displayString('page.rootAdmin.eventContestsName'),
+    meta: { info: displayString('page.rootAdmin.eventContestsNameInfo'), pinned: 'start', type: { kind: 'name' } },
+  },
+  {
+    accessorKey: 'leagueName',
+    header: displayString('page.rootAdmin.eventContestsLeague'),
+    meta: { info: displayString('page.rootAdmin.eventContestsLeagueInfo'), type: { kind: 'enum' } },
+  },
+  {
+    id: 'contestTemplate',
+    accessorFn: ({ contestTemplateName }) => contestTemplateName ?? displayString('page.rootAdmin.eventContestsNoTemplate'),
+    header: displayString('page.rootAdmin.eventContestsTemplate'),
+    meta: { info: displayString('page.rootAdmin.eventContestsTemplateInfo'), type: { kind: 'enum' } },
+  },
+  {
+    accessorKey: 'status',
+    header: displayString('page.rootAdmin.eventContestsStatus'),
+    meta: { info: displayString('page.rootAdmin.eventContestsStatusInfo'), type: { kind: 'status', enumName: 'ContestStatus', order: ContestStatusOrder } },
+  },
+  {
+    accessorKey: 'entryCount',
+    header: displayString('page.rootAdmin.eventContestsEntries'),
+    meta: { info: displayString('page.rootAdmin.eventContestsEntriesInfo'), type: { kind: 'number' } },
+  },
+  {
+    accessorKey: 'createdAt',
+    header: displayString('page.rootAdmin.eventContestsCreated'),
+    meta: { info: displayString('page.rootAdmin.eventContestsCreatedInfo'), type: { kind: 'date', direction: 'past' } },
+  },
+];
 
 /**
- * The Event page's Contests tab (#1890): every customer contest on the event, across every
- * league, in one read-only grid; ⤢ opens a contest's dialog.
+ * The Event page's Contests view (#1890): every customer contest on the event, across every
+ * league. A row opens the contest; its menu opens the league that runs it, in Customers.
  */
 export function EventContestsTab() {
   const { event } = useEventPage();
-  const contestsQuery = useSportEventContestsQuery(event.id);
-  const [openContestId, setOpenContestId] = useState<string | null>(null);
-  const columns = useMemo(() => eventContestColumns(), []);
-  const contests = contestsQuery.data;
-  // poolmaster-allow-list-lookup: one lookup on the grid's own rows when the dialog opens
-  const openContest = contests?.find((contest) => contest.id === openContestId);
-
   return (
-    <SectionCard
-      padded
+    <ListSection
+      columns={COLUMNS}
+      empty={displayString('page.rootAdmin.eventContestsNone')}
+      failed={displayString('page.rootAdmin.eventContestsFailed')}
+      loading={displayString('page.rootAdmin.eventContestsLoading')}
+      read={{
+        ...listEventContestsOptions({ path: { eventId: event.id } }),
+        select: ({ contests }: ListEventContestsResponse) => contests,
+      }}
+      row={{ to: ({ id, leagueCode }) => buildLeagueContestPath(leagueCode, id) }}
+      rowActions={({ id, leagueId }) => [actionOf.goes({
+        label: displayString('page.rootAdmin.eventContestsOpenLeague'),
+        to: buildCustomerLeaguePath(leagueId),
+        testId: `root-admin-event-contest-${id}-league`,
+      })]}
+      rowName={({ name }) => name}
+      rowNoun="page.shared.gridRowContest"
       testId="root-admin-event-contests"
-      title="Contests"
-    >
-      <QueryState
-        error={extractErrorMessage(contestsQuery.error, { fallback: 'We could not load the contests right now.' })}
-        loading="Loading contests..."
-        query={contestsQuery}
-        testId="root-admin-event-contests-state"
-      >
-        {(loaded) => (
-          <DataGrid
-            columns={columns}
-            data={loaded}
-            emptyMessage="No contests on this event yet."
-            rowNoun="page.shared.gridRowContest"
-            filterTestIdPrefix="root-admin-event-contests-filter"
-            getRowId={(contest) => contest.id}
-            openRowDialog={(contest) => setOpenContestId(contest.id)}
-            rowTestId={(contest) => `root-admin-event-contest-${contest.id}`}
-            tableTestId="root-admin-event-contests-table"
-            urlKey="contests"
-          />
-        )}
-      </QueryState>
-      {openContest ? <EventContestDialog contest={openContest} onClose={() => setOpenContestId(null)} /> : null}
-    </SectionCard>
+      title={displayString('page.rootAdmin.eventContestsTitle')}
+      urlKey="contests"
+    />
   );
 }

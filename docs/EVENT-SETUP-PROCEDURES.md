@@ -62,13 +62,13 @@ or adds golfers to a field by hand. One golfer's round is still corrected in the
 The tournament is saved as a **draft**: commissioners can't see it until step 6. Leave automatic
 lifecycle off: with it on, a background job moves the tournament to In progress and Completed
 from its round dates, which takes the timing out of your hands. You can turn it off from the
-tournament's ⚙: *Automatic lifecycle on*, *Turn off*.
+tournament's *Settings*: *Automatic lifecycle*, *Turn off*.
 
 ## 2. The provider's id for it
 
 A synced
-tournament is already there, a draft, with the provider's id for it. Its ⚙ dialog lists that id
-under *Feed ids*, and its badge reads *Scores synced*. A test event lists none, and its sync
+tournament is already there, a draft, with the provider's id for it. Its *Settings* lists that id
+under *Feed id*, and its badge reads *Scores synced*. A test event lists none, and its sync
 button is refused (`EVENT_NOT_LINKED`).
 
 To create a whole year of the provider's events at once, rather than wait for the sync, open the tour's page (`/manage/sports/golf/leagues/:leagueId`),
@@ -112,14 +112,14 @@ On *Field*, press *Auto-assign tiers* in the Field section. A golf event starts 
 tiers. Auto-assign fills them in the field's order (odds, then seed, then rank, by the first
 value every golfer has; the dialog says which), ten golfers at a time, and the last tier takes
 everyone left. An 80-golfer field therefore comes out as 10/10/10/10/10/30. The layout is the
-sport league's tier profile (#1844), chosen in the league's ⚙ on its League page, and an event
+sport league's tier profile (#1844), chosen in *Settings* on its League page, and an event
 takes its tiers from it when it is made: another league can start its events on its own (the
 College Football Playoff's 12 teams come out by seed: 1 to 4, 5 to 8 and 9 to 12). A team
 playoff's tier holds at least four teams when its field is full, so a tier profile that would
 leave one of the league's playoff tiers with fewer is refused. A tier-pick
 contest's configuration is checked against this tier count.
 
-One event can override them: the ⚙ dialog's *Edit tiers* (until release) renames, reorders,
+One event can override them: *Edit tiers* in its *Settings* (until release) renames, reorders,
 adds and removes this event's tiers. While no tier was set by hand, *Save tiers* places the
 field in the new tiers at once, as *Auto-assign tiers* would. Once one was, everyone keeps their
 place and the dialog asks which tier a removed tier's participants move to.
@@ -128,13 +128,13 @@ To move one golfer to another tier, open its Field row's ⤢, then *Edit*, choos
 *Save corrections*. It goes last in that tier, and its **Set by** reads *Manual*: automatic
 tiering keeps that golfer there and places the others. *Auto-assign prices*, beside *Auto-assign tiers*,
 prices the field the same way. Prices are worked out, never typed: each golfer has one for every
-number of picks a budget contest may ask for, and the pick page shows the contest's own. The ⚙
-dialog's *Salary cap* shows the budget the prices were worked out from.
+number of picks a budget contest may ask for, and the pick page shows the contest's own. *Salary cap*
+in its *Settings* shows the budget the prices were worked out from.
 
 ## 6. Release it for contests
 
-On the tournament's page, the *Release ⤢* chip beside its name opens the Release checks;
-*Release now*, then confirm. The button stays disabled, with each check marked ✓ or ✗, until the field is loaded, every
+On the tournament's page, *Release* opens its Settings, with each check marked *Passed* or
+*Failed*; *Release now*, then confirm. The button is there only once the field is loaded, every
 active golfer has a tier, and every tier has an active golfer in it ("Tier 6 has no golfers":
 no entry could pick from an empty tier, so move golfers into it). Release moves the tournament from Draft to Scheduled, and
 commissioners can now pick it. It also **locks the tiers and prices for good**: automatic
@@ -180,7 +180,7 @@ As a commissioner of a test league (root admin is not needed):
 
 ## 8. Go live
 
-When the real tournament tees off, *Move to In Progress* from the tournament's ⚙. Open
+When the real tournament tees off, start its slot on the tournament's *Slots*. Open
 contests on the tournament become active, and the live-score sync starts polling it.
 
 ## 9. Watch it
@@ -195,7 +195,7 @@ contests on the tournament become active, and the live-score sync starts polling
 
 ## 10. Finish
 
-When the provider's tournament is final, *Move to Completed* from the tournament's ⚙.
+When the provider's tournament is final, complete its slot on the tournament's *Slots*.
 Final standings are built from the scores PoolMaster has already received.
 
 ## Running it again
@@ -324,8 +324,8 @@ rounds* card is gone (#2074).
 
 ## Cancelling an event or a game
 
-An event that will not be played is cancelled from the ⚙ on its page: *Move to
-Cancelled*, then confirm. It is offered from Draft, Scheduled, In Progress and Postponed (*Move
+An event that will not be played is cancelled on its page's *Slots*: cancel
+its slot, then confirm. It is offered from Draft, Scheduled, In Progress and Postponed (*Move
 to Postponed* parks an event whose date is moving; it goes back to Scheduled or In Progress
 later, and while its start is ahead its live contests take entries and pick changes again). Cancelled is final: no move leads out of it, and a data file never changes the event
 again.
