@@ -371,7 +371,7 @@ describe('a synced field valuation and another writer of the event at once (#350
     const setupId = await readyToRelease(event);
     try {
       const services = integrationSportEventServices();
-      expect(await services.sportEvents.releaseBlockersOf(event.id)).toEqual([]);
+      expect((await services.sportEvents.releaseBlockersOf(event.id)).failed).toEqual([]);
       const releasedSet = await valuationsOf(event.id);
 
       // The job holds the event as `valueSyncedField` takes it first; the release is the status owner's real move.

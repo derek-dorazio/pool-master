@@ -1,29 +1,30 @@
-import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
-import { assertNever, ReleaseCheckKey, SportEventReleaseAtKind } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, releaseBlockerWords, ReleaseCheckKey, SportEventReleaseAtKind, type Sport } from '@poolmaster/contract';
 import { formatDateTimeDisplay, type DisplayPreferences } from '@/features/shared/ui';
 import type { ReleaseCheckDto, SportEventOverviewDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 
-/** The value a ready check was judged on, as data in a few words. */
-export function releaseCheckValueText(check: ReleaseCheckDto): string {
+/**
+ * What a ready check says beside its name: why it failed (`releaseBlockerWords`), or the value it
+ * passed on, as data in a few words.
+ */
+export function releaseCheckValueText(check: ReleaseCheckDto, sport: Sport): string {
+  if (!check.passed) return releaseBlockerWords(check, sport).join(', ');
   switch (check.key) {
     case ReleaseCheckKey.ROUNDS_SCHEDULED:
       return plural(check.value, 'round');
     case ReleaseCheckKey.FIELD_LOADED:
       return `${plural(check.value, 'participant')} active`;
     case ReleaseCheckKey.TIERS_ASSIGNED:
-      return `${plural(check.value, 'participant')} without a tier`;
+      return `${plural(0, 'participant')} without a tier`;
     case ReleaseCheckKey.TIERS_FILLED:
-      return check.value.length === 0 ? 'None empty' : `Empty: ${check.value.map(tierLabel).join(', ')}`;
+      return 'None empty';
     case ReleaseCheckKey.PRICES_ASSIGNED:
-      return check.value === null ? 'Not priced' : `${plural(check.value, 'participant')} without a price`;
+      return `${plural(0, 'participant')} without a price`;
     case ReleaseCheckKey.BRACKET_COMPLETE:
-      return check.value.length === 0 ? 'Complete' : check.value.join(', ');
+      return 'Complete';
     case ReleaseCheckKey.SEATS_FILLED:
-      return [
-        `${plural(check.value.emptySeats, 'bracket seat')} empty`,
-        ...(check.value.unnamedSeedGroups.length === 0 ? [] : [`No name this season: ${check.value.unnamedSeedGroups.join(', ')}`]),
-      ].join('; ');
+      return `${plural(0, 'bracket seat')} empty`;
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return `${plural(check.value, 'contest template')} on`;
     case ReleaseCheckKey.FORMAT_SCORED:

@@ -100,6 +100,7 @@ export type SharedEnums = {
   SyncSeasonState: Enums.SyncSeasonState;
   AutoReleaseCheckOutcome: Enums.AutoReleaseCheckOutcome;
   ReleaseCheckKey: Enums.ReleaseCheckKey;
+  BracketBlockerKind: Enums.BracketBlockerKind;
   ReleaseCheckHold: Enums.ReleaseCheckHold;
   SportLeagueSyncHealth: Enums.SportLeagueSyncHealth;
   SportLeagueIssueType: Enums.SportLeagueIssueType;

@@ -1493,7 +1493,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('its bracket is not loaded'),
+      message: expect.stringContaining('BRACKET_COMPLETE'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
@@ -1511,18 +1511,21 @@ describe('SportEventService.releaseEvent (#431)', () => {
     await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
-  it('lists what a draft still needs before release in the refusal\'s words, a bracket sport\'s bracket included, and nothing once it is ready', async () => {
+  it('lists the checks a draft still fails before release with its sport, a bracket sport\'s bracket included, and nothing once it is ready', async () => {
     const { store, service, sportLeague } = setup(Sport.BASKETBALL);
     const unready = await draftWithField(store, 3, 2, { sport: Sport.BASKETBALL, sportLeagueId: sportLeague.id }, null);
     const golf = setup();
     const ready = await draftWithField(golf.store, 3, 3);
 
-    await expect(service.releaseBlockersOf(unready.id)).resolves.toEqual([
-      '1 active participant(s) have no tier',
-      'its prices have not been assigned',
-      expect.stringContaining('its bracket is not loaded'),
-    ]);
-    await expect(golf.service.releaseBlockersOf(ready.id)).resolves.toEqual([]);
+    await expect(service.releaseBlockersOf(unready.id)).resolves.toMatchObject({
+      sport: Sport.BASKETBALL,
+      failed: [
+        { key: 'TIERS_ASSIGNED', value: 1 },
+        { key: 'PRICES_ASSIGNED', value: null },
+        { key: 'BRACKET_COMPLETE', value: [{ kind: 'NOT_LOADED' }] },
+      ],
+    });
+    await expect(golf.service.releaseBlockersOf(ready.id)).resolves.toEqual({ sport: Sport.GOLF, failed: [] });
   });
 
   it('refuses a draft whose field is empty with 409 SPORT_EVENT_NOT_READY, leaving it a draft', async () => {
@@ -1539,18 +1542,18 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('1 active participant(s) have no tier'),
+      message: expect.stringContaining('TIERS_ASSIGNED'),
     });
   });
 
-  it('refuses a draft with a tier no active participant is in with 409 SPORT_EVENT_NOT_READY, naming the empty tier in the sport\'s words', async () => {
+  it('refuses a draft with a tier no active participant is in with 409 SPORT_EVENT_NOT_READY, naming the check', async () => {
     const { store, service } = setup(Sport.AUTO_RACING);
     const event = await draftWithField(store, 3, 3, { sport: Sport.AUTO_RACING });
     await store.addTiers(event.id, [{ tierKey: 'tier-2', tierNumber: 2 }]);
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('Tier 2 has no drivers'),
+      message: expect.stringContaining('TIERS_FILLED'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
@@ -1566,7 +1569,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('Tier 2 has no golfers'),
+      message: expect.stringContaining('TIERS_FILLED'),
     });
   });
 
@@ -1576,7 +1579,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('its prices have not been assigned'),
+      message: expect.stringContaining('PRICES_ASSIGNED'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
@@ -1587,7 +1590,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('1 active participant(s) have no price'),
+      message: expect.stringContaining('PRICES_ASSIGNED'),
     });
   });
 

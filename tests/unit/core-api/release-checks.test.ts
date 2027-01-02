@@ -17,11 +17,9 @@ import {
   SeasonSlotStatus,
   SportEventStatus,
   StartPrecision,
-  type ReleaseCheck,
 } from '@poolmaster/shared/domain';
-import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from '../../../packages/core-api/src/modules/events/release-checks';
+import { evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from '../../../packages/core-api/src/modules/events/release-checks';
 
-const GOLFER = { one: 'golfer', many: 'golfers' };
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 /** An event no provider feeds: a real one's league syncs nothing, a test one was made by hand. */
@@ -69,11 +67,11 @@ describe('evaluateReleaseChecks (#1823, #2049)', () => {
   });
 
   it('fails each check on its own value with the releases it holds: an unpriced field and an incomplete bracket hold every release', () => {
-    const checks = evaluateReleaseChecks({ ...READY, isPriced: false, bracketBlockers: ['its bracket is not loaded'] });
+    const checks = evaluateReleaseChecks({ ...READY, isPriced: false, bracketBlockers: [{ kind: 'NOT_LOADED' }] });
 
     expect(checks.filter((check) => !check.passed)).toEqual([
       { key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: null },
-      { key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: ['its bracket is not loaded'] },
+      { key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: [{ kind: 'NOT_LOADED' }] },
     ]);
   });
 
@@ -147,25 +145,6 @@ describe('the format check (#2430)', () => {
     const checks = evaluateReleaseChecks({ ...READY, nextSlotStart: new Date(NOW.getTime() + 60 * DAY), format: { format: CompetitionFormat.TEAM_SCORE, scored: false } });
 
     expect(manualReleaseBlockers(checks)).toEqual([{ key: ReleaseCheckKey.FORMAT_SCORED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: CompetitionFormat.TEAM_SCORE }]);
-  });
-});
-
-describe('describeFailedReleaseCheck (#1823)', () => {
-  const words = (check: ReleaseCheck) => describeFailedReleaseCheck(check, GOLFER);
-  const held = ReleaseCheckHold.EVERY_RELEASE;
-
-  it('words every failed check the way a release refusal and the draft email say it', () => {
-    expect(words({ key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: false, holds: held, value: 0 })).toEqual(['its rounds are not scheduled']);
-    expect(words({ key: ReleaseCheckKey.FIELD_LOADED, passed: false, holds: held, value: 0 })).toEqual(['its field is not loaded']);
-    expect(words({ key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, holds: held, value: 3 })).toEqual(['3 active participant(s) have no tier']);
-    expect(words({ key: ReleaseCheckKey.TIERS_FILLED, passed: false, holds: held, value: [5, 6] })).toEqual(['Tier 5 has no golfers', 'Tier 6 has no golfers']);
-    expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: held, value: null })).toEqual(['its prices have not been assigned']);
-    expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: held, value: 4 })).toEqual(['4 active participant(s) have no price']);
-    expect(words({ key: ReleaseCheckKey.BRACKET_COMPLETE, passed: false, holds: held, value: ['its bracket is not loaded'] })).toEqual(['its bracket is not loaded']);
-    expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: { emptySeats: 3, unnamedSeedGroups: [] } })).toEqual(['3 bracket seat(s) have no team']);
-    expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: { emptySeats: 0, unnamedSeedGroups: ['Region 2'] } })).toEqual(['Region 2 has no name this season']);
-    expect(words({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: held, value: 0 })).toEqual(['its sport league has no active contest setup']);
-    expect(words({ key: ReleaseCheckKey.FORMAT_SCORED, passed: false, holds: held, value: CompetitionFormat.TEAM_SCORE })).toEqual(['its provider does not score team stroke play']);
   });
 });
 

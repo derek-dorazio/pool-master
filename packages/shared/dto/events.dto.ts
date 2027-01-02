@@ -4,6 +4,7 @@ import { registerSchema } from './schema-registry';
 import {
   ProviderCode,
   AutoReleaseCheckOutcome,
+  BracketBlockerKind,
   EventNameSetBy,
   CompetitionFormat,
   ContestOpening,
@@ -21,6 +22,7 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
+  SlotKind,
   TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
@@ -65,6 +67,33 @@ export const SportEventAdminCountsDtoSchema = z.object({
 }).describe('What only a root admin reads of an event: what still stops its release, and how many contests run on it.');
 export type SportEventAdminCountsDto = z.infer<typeof SportEventAdminCountsDtoSchema>;
 
+const roundLabelSourceSchema = z.object({
+  roundNumber: z.number().int(),
+  slot: z.object({
+    name: z.string().nullable(),
+    slotKind: z.enum(SlotKind),
+    weekNumber: z.number().int().nullable(),
+  }).nullable().describe('The slot that names the round, or null where it reads "Round N".'),
+});
+const seedGroupName = z.string().nullable().describe('The seed group\'s own name, or null on a round that has no groups.');
+
+// Widest branches first: the response serializer must not match a narrower one and drop fields.
+const BracketBlockerDtoSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal(BracketBlockerKind.RESEED_OPEN_PLACES),
+    round: roundLabelSourceSchema,
+    previousRound: roundLabelSourceSchema,
+    seedGroupName,
+    openPlaces: z.number().int(),
+    winnersToCome: z.number().int(),
+  }),
+  z.object({ kind: z.literal(BracketBlockerKind.RESEED_UNEVEN_GROUP), round: roundLabelSourceSchema, seedGroupName, teamsToCome: z.number().int() }),
+  z.object({ kind: z.literal(BracketBlockerKind.EMPTY_PLACES), count: z.number().int().describe('Places that name no team and that no earlier match fills.') }),
+  z.object({ kind: z.literal(BracketBlockerKind.TEAMS_NOT_PLACED), count: z.number().int() }),
+  z.object({ kind: z.literal(BracketBlockerKind.WITHDRAWN_TEAMS_PLACED), count: z.number().int() }),
+  z.object({ kind: z.literal(BracketBlockerKind.NOT_LOADED) }),
+]).describe('One thing a bracket still lacks, with the facts its words name.');
+
 /** One ready check of a DRAFT event's release (#1823): whether it passed, which releases it holds when it fails (#2049), and the value it was judged on. */
 const releaseCheck = <K extends ReleaseCheckKey, V extends z.ZodType>(key: K, value: V, meaning: string) => z.object({
   key: z.literal(key),
@@ -79,7 +108,7 @@ export const ReleaseCheckDtoSchema = z.discriminatedUnion('key', [
   releaseCheck(ReleaseCheckKey.TIERS_ASSIGNED, z.number().int(), 'TIERS_ASSIGNED: how many active field participants have no tier; 0 passes.'),
   releaseCheck(ReleaseCheckKey.TIERS_FILLED, z.array(z.number().int().min(1)), 'TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.'),
   releaseCheck(ReleaseCheckKey.PRICES_ASSIGNED, z.number().int().nullable(), 'PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.'),
-  releaseCheck(ReleaseCheckKey.BRACKET_COMPLETE, z.array(z.string()), 'BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.'),
+  releaseCheck(ReleaseCheckKey.BRACKET_COMPLETE, z.array(BracketBlockerDtoSchema), 'BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks; none passes.'),
   releaseCheck(ReleaseCheckKey.SEATS_FILLED, z.object({
     emptySeats: z.number().int().min(0).describe('How many seats hold no team.'),
     unnamedSeedGroups: z.array(z.string()).describe('The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group\'s own name ("Region 1").'),

@@ -6,7 +6,7 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { type BracketSeat, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { type BracketSeat, BackgroundJobType, BracketBlockerKind, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import {
   SportEventBracketService,
@@ -480,7 +480,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
   it('blocks release until the bracket is loaded', async () => {
     const context = setup();
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual(['its bracket is not loaded']);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{ kind: BracketBlockerKind.NOT_LOADED }]);
   });
 
   it('lets a whole bracket release: every side named or filled by an earlier winner, and every active team in it', async () => {
@@ -498,8 +498,8 @@ describe('SportEventBracketService.releaseBlockers', () => {
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([first, { ...second, awaySportEventParticipantId: null }, final])));
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
-      '1 bracket place(s) have no team and no earlier match to fill them',
-      '1 active teams are not in the bracket',
+      { kind: BracketBlockerKind.EMPTY_PLACES, count: 1 },
+      { kind: BracketBlockerKind.TEAMS_NOT_PLACED, count: 1 },
     ]);
   });
 
@@ -532,7 +532,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expectDefined(context.store.field.find((entry) => entry.id === context.texas.id)).status = SportEventParticipantStatus.WITHDRAWN;
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual(['1 withdrawn teams are still in the bracket']);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{ kind: BracketBlockerKind.WITHDRAWN_TEAMS_PLACED, count: 1 }]);
   });
 });
 
@@ -612,17 +612,27 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const context = await conferenceSetup((seed) => [[null, null], [seed(2), null]]);
     context.store.field = context.store.field.filter((entry) => entry.id !== context.seed(1));
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
-      'Divisional in AFC has 3 open place(s) for 2 Wild Card winner(s) still to come',
-    ]);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{
+      kind: BracketBlockerKind.RESEED_OPEN_PLACES,
+      round: { roundNumber: 2, slot: expect.objectContaining({ name: 'Divisional' }) },
+      previousRound: { roundNumber: 1, slot: expect.objectContaining({ name: 'Wild Card' }) },
+      seedGroupName: 'AFC',
+      openPlaces: 3,
+      winnersToCome: 2,
+    }]);
   });
 
   it('blocks release, naming the round and conference, when a reseeded round names a team too many and leaves too few places for the winners to come', async () => {
     const context = await conferenceSetup((seed) => [[seed(1), seed(7)], [seed(2), null]], 7);
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
-      'Divisional in AFC has 1 open place(s) for 2 Wild Card winner(s) still to come',
-    ]);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{
+      kind: BracketBlockerKind.RESEED_OPEN_PLACES,
+      round: { roundNumber: 2, slot: expect.objectContaining({ name: 'Divisional' }) },
+      previousRound: { roundNumber: 1, slot: expect.objectContaining({ name: 'Wild Card' }) },
+      seedGroupName: 'AFC',
+      openPlaces: 1,
+      winnersToCome: 2,
+    }]);
   });
 });
 
