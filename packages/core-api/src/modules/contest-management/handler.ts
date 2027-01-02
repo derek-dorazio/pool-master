@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingParticipantsQuery, type ListContestOfferingsQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
-import { toContestEventListResponse, toContestOfferingListResponse, toContestOfferingParticipantListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
+import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingParticipantsQuery, type GetCreateContestSetUpQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import { toContestEventListResponse, toCreateContestSetUpResponse, toContestOfferingParticipantListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
 import {
@@ -18,7 +18,7 @@ export function createContestManagementHandlers(
   return {
     getCreateContestMenu,
     listContestEvents,
-    listOfferings,
+    getCreateContestSetUp,
     listOfferingParticipants,
     getOfferingAtSlot,
     listContestStarts,
@@ -53,16 +53,16 @@ export function createContestManagementHandlers(
     return reply.header('cache-control', 'private, no-cache').send(toContestEventListResponse(list));
   }
 
-  async function listOfferings(
-    request: FastifyRequest<{ Params: { id: string }; Querystring: ListContestOfferingsQuery }>,
+  async function getCreateContestSetUp(
+    request: FastifyRequest<{ Params: { id: string }; Querystring: GetCreateContestSetUpQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     const { sportEventId } = request.query;
-    logger.debug({ leagueId: request.params.id, sportEventId }, 'contest management offerings route start');
-    const { offerings, event, times } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
-    logger.info({ leagueId: request.params.id, sportEventId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send(toContestOfferingListResponse(offerings, event, times));
+    logger.debug({ leagueId: request.params.id, sportEventId }, 'contest management set up route start');
+    const { contestTypes, event, times } = await contestManagementService.createContestSetUpOn(request.params.id, sportEventId);
+    logger.info({ leagueId: request.params.id, sportEventId, contestTypeCount: contestTypes.length }, 'contest management set up route completed');
+    return reply.send(toCreateContestSetUpResponse(contestTypes, event, times));
   }
 
   async function listOfferingParticipants(

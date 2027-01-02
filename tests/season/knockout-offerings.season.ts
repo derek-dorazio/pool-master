@@ -7,8 +7,9 @@
  * sweepstakes setups, which pick round by round, open and create. A postseason whose every round
  * is reachable from its seats before play still offers its Bracket setups open, and one creates.
  */
-import { createContest, listContestConfigTemplates, listContestOfferings, releaseEvent, type Client } from '@poolmaster/contract/sdk';
-import { ContestOpening, ContestStatus, ContestType, type Sport } from '@poolmaster/shared/domain';
+import { createContest, getCreateContestSetUp, listContestConfigTemplates, releaseEvent, type Client } from '@poolmaster/contract/sdk';
+import { ContestOpeningReason, ContestStatus, ContestType, type Sport } from '@poolmaster/shared/domain';
+import { setUpStartsOf } from '../support/set-up-starts';
 import { loadCommittedSet } from './committed-set';
 import { must } from './harness';
 import { contestFromSetup, seasonCast } from './journey';
@@ -45,12 +46,9 @@ async function releasedPostseason(folder: string): Promise<{ sportLeagueId: stri
   return { sportLeagueId, sport, eventId };
 }
 
-/** The league's offerings on the event, each with its template's key. */
-async function offeringsOn(commissioner: Client, leagueId: string, { sportLeagueId, eventId }: { sportLeagueId: string; eventId: string }) {
-  const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId } }), 'List the setups');
-  const keyOf = new Map(templates.map((template) => [template.id, template.templateKey]));
-  const { offerings } = await must(listContestOfferings({ client: commissioner, path: { id: leagueId }, query: { sportEventId: eventId } }), 'List the offerings');
-  return offerings.filter((offering) => offering.sportEventId === eventId).map((offering) => ({ ...offering, templateKey: keyOf.get(offering.templateId) ?? '' }));
+/** What the league can set up on the event, as Create contest's Set up is answered. */
+async function setUpOn(commissioner: Client, leagueId: string, eventId: string) {
+  return must(getCreateContestSetUp({ client: commissioner, path: { id: leagueId }, query: { sportEventId: eventId } }), 'Read what Set up offers');
 }
 
 test('offers no open Bracket setup on a postseason whose final is stated only after play while its round-by-round setups open and create, and still offers an open Bracket on one seated to the final', async () => {
@@ -61,31 +59,29 @@ test('offers no open Bracket setup on a postseason whose final is stated only af
   const c = league.commissioner.client;
 
   // --- The final stated after play: its Bracket setups wait, and Create contest agrees -------------
-  const onLater = await offeringsOn(c, league.leagueId, later);
-  const laterBrackets = onLater.filter((offering) => offering.contestType === ContestType.BRACKET);
-  expect(laterBrackets.length).toBeGreaterThan(0);
-  expect(laterBrackets.map((offering) => offering.opening)).toEqual(laterBrackets.map(() => ContestOpening.NOT_YET));
-  const bracket = laterBrackets.at(0);
+  const onLater = await setUpOn(c, league.leagueId, later.eventId);
+  const waiting = onLater.contestTypes.find((type) => type.contestType === ContestType.BRACKET);
+  expect(waiting).toMatchObject({ setUpRefusal: ContestOpeningReason.BRACKET_NOT_SET, presets: [] });
+  const { templates } = await must(listContestConfigTemplates({ client: c, query: { sportLeagueId: later.sportLeagueId } }), 'List the setups');
+  const bracket = templates.find((template) => template.contestType === ContestType.BRACKET);
   const refused = await createContest({
     throwOnError: false, client: c, path: { id: league.leagueId },
-    body: { name: 'Bracket Before Play', sportEventIds: [later.eventId], contestType: ContestType.BRACKET, templateId: bracket?.templateId ?? '', startingSlotId: bracket?.startingSlotId },
+    body: { name: 'Bracket Before Play', sportEventIds: [later.eventId], contestType: ContestType.BRACKET, templateId: bracket?.id ?? '' },
   });
   expect(refused.response?.status).toBe(422);
   // Its round-by-round setups are open, and each kind creates.
-  const roundByRound = onLater.filter((offering) => offering.contestType === ContestType.SURVIVOR || offering.contestType === ContestType.RANDOM_DRAW);
-  expect(new Set(roundByRound.map((offering) => offering.contestType))).toEqual(new Set([ContestType.SURVIVOR, ContestType.RANDOM_DRAW]));
-  expect(roundByRound.map((offering) => offering.opening)).toEqual(roundByRound.map(() => ContestOpening.OPEN));
+  const roundByRound = setUpStartsOf(onLater).filter((start) => start.contestType === ContestType.SURVIVOR || start.contestType === ContestType.RANDOM_DRAW);
+  expect(new Set(roundByRound.map((start) => start.contestType))).toEqual(new Set([ContestType.SURVIVOR, ContestType.RANDOM_DRAW]));
   for (const contestType of [ContestType.SURVIVOR, ContestType.RANDOM_DRAW]) {
-    const offering = roundByRound.find((each) => each.contestType === contestType);
-    const contest = await contestFromSetup(c, league.leagueId, later.sportLeagueId, offering?.templateKey ?? '', [later.eventId], offering?.suggestedName ?? '', { startingSlotId: offering?.startingSlotId });
+    const start = roundByRound.find((each) => each.contestType === contestType);
+    const contest = await contestFromSetup(c, league.leagueId, later.sportLeagueId, start?.templateKey ?? '', [later.eventId], start?.suggestedName ?? '', { startingSlotId: start?.startingSlotId });
     expect(contest.status).toBe(ContestStatus.OPEN);
   }
 
   // --- Seated to the final: its Bracket setups are open, and one creates ------------------------------
-  const seatedBrackets = (await offeringsOn(c, league.leagueId, seated)).filter((offering) => offering.contestType === ContestType.BRACKET);
-  expect(seatedBrackets.length).toBeGreaterThan(0);
-  expect(seatedBrackets.map((offering) => offering.opening)).toEqual(seatedBrackets.map(() => ContestOpening.OPEN));
-  const seatedBracket = seatedBrackets.at(0);
+  const onSeated = await setUpOn(c, league.leagueId, seated.eventId);
+  expect(onSeated.contestTypes.find((type) => type.contestType === ContestType.BRACKET)?.setUpRefusal).toBeNull();
+  const seatedBracket = setUpStartsOf(onSeated).find((start) => start.contestType === ContestType.BRACKET);
   const made = await contestFromSetup(c, league.leagueId, seated.sportLeagueId, seatedBracket?.templateKey ?? '', [seated.eventId], seatedBracket?.suggestedName ?? '', { startingSlotId: seatedBracket?.startingSlotId });
   expect(made.status).toBe(ContestStatus.OPEN);
 }, LIMIT_MS);

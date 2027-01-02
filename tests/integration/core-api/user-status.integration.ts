@@ -11,6 +11,7 @@ import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-w
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAccountServices, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { type UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { emailServiceInto } from '../../support/email-service';
+import { expectDefined } from '../../support/expect-defined';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -38,7 +39,7 @@ async function signedInMember() {
   const response = await signIn(member.user.email);
   expect(response.statusCode).toBe(200);
   const tokens = response.json<AuthResponse>().tokens;
-  return { ...member, bearer: { authorization: `Bearer ${tokens.accessToken}` }, refreshToken: tokens.refreshToken };
+  return { ...member, bearer: { authorization: `Bearer ${tokens.accessToken}` }, refreshToken: expectDefined(response.cookies.find((cookie) => cookie.name === 'poolmaster_refresh')).value };
 }
 
 async function liveRefreshTokens(userId: string): Promise<number> {

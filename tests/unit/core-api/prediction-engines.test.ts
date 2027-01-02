@@ -4,7 +4,7 @@
  * (#721), whose later games offer the entry's own picked winners. Whether a guess is owed is the contest's tiebreaker, checked by the prediction service.
  */
 import { expect } from '@jest/globals';
-import { PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings, PickWindow, PredictionIssueKind } from '@poolmaster/shared/domain';
+import { PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings, PredictionIssueKind } from '@poolmaster/shared/domain';
 import { bracketPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/bracket';
 import { pickEmPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/pick-em';
 import { getPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/registry';
@@ -21,10 +21,9 @@ function picks(...confidences: Array<number | null>) {
   return confidences.map((confidence, index) => ({ sportEventRoundMatchId: `game-${index + 1}`, sportEventParticipantId: `home-${index + 1}`, fedSeasonSeatId: null, confidence }));
 }
 
-describe('pick\'em engine — registry and pick window', () => {
-  it('serves PICK_EM from the prediction registry, locking each pick at its own game\'s kickoff', () => {
+describe('pick\'em engine — registry', () => {
+  it('serves PICK_EM from the prediction registry', () => {
     expect(getPredictionEngine(ContestType.PICK_EM)).toBe(pickEmPredictionEngine);
-    expect(pickEmPredictionEngine.pickWindow).toBe(PickWindow.UNTIL_MATCH_START);
   });
 });
 
@@ -190,9 +189,8 @@ describe('bracket engine', () => {
     bracketPick(5, 'T1'), bracketPick(6, 'T2'), bracketPick(7, 'T1'),
   ].map((each) => ({ ...each, confidence: null }));
 
-  it('serves BRACKET from the registry, locking every pick at the event\'s start, with the final as its tiebreaker game', () => {
+  it('serves BRACKET from the registry', () => {
     expect(getPredictionEngine(ContestType.BRACKET)).toBe(bracketPredictionEngine);
-    expect(bracketPredictionEngine.pickWindow).toBe(PickWindow.UNTIL_EVENT_START);
   });
 
   it('takes the game the FINAL slot names as its tiebreaker game, and none while it names none', () => {

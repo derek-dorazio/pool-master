@@ -179,15 +179,16 @@ describe('team-owner invitation handlers: register and accept', () => {
     expect(fake.acceptForRegisteredInvitee).not.toHaveBeenCalled();
   });
 
-  it('logs and passes on the refusal when the account was created but joining the team then failed', async () => {
+  it('logs the account and the invitation\'s id, never its code, and passes on the refusal when the account was created but joining the team then failed', async () => {
     const fake = invitationService({ acceptForRegisteredInvitee: () => Promise.reject(new CodedError('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 'Already in the league')) });
     const request = stubRequest({ body: registerBody });
 
     await expect(callHandler(registerOver(fake, authOver().service), request))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(request.log.error).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed' }),
+      expect.objectContaining({ action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed', data: { userId: 'user-new', invitationId: 'invitation-1' } }),
       expect.any(String),
     );
+    expect(JSON.stringify(jest.mocked(request.log.error).mock.calls)).not.toContain('owner-code');
   });
 });

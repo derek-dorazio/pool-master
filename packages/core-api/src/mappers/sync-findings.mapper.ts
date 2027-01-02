@@ -69,7 +69,7 @@ export function toProviderSyncFindingCountsDto(counts: FindingsNeedingAction): P
   };
 }
 
-/** One Findings row (#3309): a sync finding with its actions, or a failed job as its Activity row. */
+/** One Findings row (#3309): a sync finding with its actions, a failed job as its Activity row, or a kind of email we failed to send. */
 export function toFindingsRowDto(row: FindingsRow): FindingsRowDto {
   return {
     source: row.source,
@@ -78,6 +78,9 @@ export function toFindingsRowDto(row: FindingsRow): FindingsRowDto {
     at: row.at.toISOString(),
     finding: row.source === FindingsRowSource.SYNC_FINDING ? toProviderSyncFindingDto(row.finding) : null,
     failedJob: row.source === FindingsRowSource.FAILED_JOB ? toActivityJobDto(row.failedJob) : null,
+    failedEmail: row.source === FindingsRowSource.FAILED_EMAIL
+      ? { templateKey: row.failedEmail.templateKey, failedCount: row.failedEmail.failedCount, newestError: row.failedEmail.newestError }
+      : null,
     overrideRow: row.source === FindingsRowSource.ADMIN_OVERRIDE_ROW
       ? { subject: row.overrideRow.subject.subject, subjectId: row.overrideRow.subject.subjectId, findings: row.overrideRow.findings.map(toProviderSyncFindingDto) }
       : null,

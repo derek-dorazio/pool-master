@@ -201,6 +201,10 @@ export const enUS = {
       TIER: 'Tier',
       PRICE: 'Price',
     },
+    PickWindow: {
+      UNTIL_EVENT_START: 'When the event starts',
+      UNTIL_MATCH_START: 'When each game starts',
+    },
     LeagueChangeRefusal: {
       LEAGUE_INACTIVE: 'This league is inactive, so it takes no changes until a commissioner activates it again.',
     },
@@ -235,6 +239,12 @@ export const enUS = {
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
       TEAM_USED: 'Used · {{where}}',
+    },
+    TiebreakerGuessRefusal: {
+      NO_TIEBREAKER: 'This contest has no tiebreaker.',
+      PICKS_CLOSED: 'These picks are closed, so the tiebreaker can’t change.',
+      GAME_NOT_SET: 'Opens once the tiebreaker’s game and its time are set.',
+      LOCKED: 'The tiebreaker is locked.',
     },
     ParticipantPickRefusal: {
       // A sport with its own word for being out reads that (`refusalWords`).
@@ -1367,6 +1377,7 @@ export const enUS = {
       SYNC_FINDING: 'Sync finding',
       FAILED_JOB: 'Failed job',
       ADMIN_OVERRIDE_ROW: 'Entries over the feed',
+      FAILED_EMAIL: 'Emails not sent',
     },
     ContestEventChangeKind: {
       RESCHEDULED: 'Rescheduled',
@@ -2946,6 +2957,14 @@ export const enUS = {
       formNoSpaces: "{{label}} can't contain spaces.",
       formNotNumber: '{{label}} must be a number.',
       formNotWhole: '{{label}} must be a whole number.',
+      formItemNotWhole: '{{item}} is not a whole number.',
+      formNumbersExample: 'Separate the numbers with commas, for example 5, 3, 1.',
+      formNotMoney: '{{label}} must be an amount in dollars and cents, like 25.00.',
+      formMoneyDecimals: "{{label}} can't have more than two decimal places.",
+      formMoneyTooSmall: '{{label}} must be at least {{min}}.',
+      formMoneyTooBig: '{{label}} must be {{max}} or less.',
+      formMoneyMark: '$',
+      formMoneyUnit: 'dollars',
       formPasswordsDiffer: 'Passwords do not match.',
       formNoChoice: 'None',
       formTooFew: '{{label}} needs at least {{min}}.',
@@ -2962,6 +2981,7 @@ export const enUS = {
       formKeepEditing: 'Keep editing',
       formChange: 'Change',
       formNothingChanged: 'Nothing has changed yet.',
+      formCheckWaits: 'Wait for the save to finish.',
       countdownAria: '{{label}} {{days}} {{dayWord}} {{hours}} {{hourWord}} {{minutes}} {{minuteWord}}',
       countdownDays: 'Days',
       countdownHours: 'Hours',

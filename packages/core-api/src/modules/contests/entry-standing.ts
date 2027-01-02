@@ -44,7 +44,6 @@ import {
   type ContestWithDraw,
   type SportEvent,
   boardCheckTimesOf,
-  PickWindow,
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
@@ -476,7 +475,7 @@ export class ContestEntryStandingService {
     const visible = picks.flatMap((pick) => {
       const match = matchById.get(pick.sportEventRoundMatchId);
       if (match === undefined) return [];
-      const seen = slot.gamesSettled ? pick.settled !== null || slot.status === SeasonSlotStatus.CANCELLED : own || areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, event, match, now);
+      const seen = slot.gamesSettled ? pick.settled !== null || slot.status === SeasonSlotStatus.CANCELLED : own || areMatchPicksRevealed(contest.typeDefinition.pickWindow, contest, event, match, now);
       return seen ? [{ pick, match }] : [];
     });
     const rows = visible.length === 0 ? [] : await this.deps.fieldRows.findByIds(weekGameFieldRowIds(visible.map(({ match }) => match)));
