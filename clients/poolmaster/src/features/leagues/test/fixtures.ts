@@ -46,7 +46,6 @@ type CurrentUserFixture = Pick<
   | 'accountLimit'
   | 'canInactivate'
   | 'canReactivate'
-  | 'canDelete'
   | 'displayTimeZone'
   | 'displayLocale'
   | 'createdAt'
@@ -130,7 +129,6 @@ const baseCurrentUser: CurrentUserFixture = {
   accountLimit: null,
   canInactivate: true,
   canReactivate: false,
-  canDelete: false,
   displayTimeZone: 'America/New_York',
   displayLocale: 'en-US',
   createdAt: '2026-04-15T00:00:00.000Z',

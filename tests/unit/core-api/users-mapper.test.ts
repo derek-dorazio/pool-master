@@ -28,10 +28,10 @@ describe('toUserDto', () => {
   });
 
   it.each([
-    [UserStatus.ACTIVE, { accountLimit: null, canInactivate: true, canReactivate: false, canDelete: false }],
-    [UserStatus.INACTIVE, { accountLimit: AccountLimit.HIDDEN_FROM_LEAGUES, canInactivate: false, canReactivate: true, canDelete: true }],
-    [UserStatus.SUSPENDED, { accountLimit: AccountLimit.HIDDEN_FROM_LEAGUES, canInactivate: false, canReactivate: false, canDelete: true }],
-  ])('says what an %s account is limited to, and whether its own user can inactivate, reactivate or delete it', (status, expected) => {
+    [UserStatus.ACTIVE, { accountLimit: null, canInactivate: true, canReactivate: false }],
+    [UserStatus.INACTIVE, { accountLimit: AccountLimit.HIDDEN_FROM_LEAGUES, canInactivate: false, canReactivate: true }],
+    [UserStatus.SUSPENDED, { accountLimit: AccountLimit.HIDDEN_FROM_LEAGUES, canInactivate: false, canReactivate: false }],
+  ])('says what an %s account is limited to, and whether its own user can inactivate or reactivate it', (status, expected) => {
     const dto = toUserDto({ ...user, status });
 
     expect(dto).toMatchObject(expected);

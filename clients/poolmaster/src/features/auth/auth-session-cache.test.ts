@@ -26,7 +26,6 @@ function buildUser(overrides?: Partial<AuthSessionUser>): AuthSessionUser {
     accountLimit: null,
     canInactivate: true,
     canReactivate: false,
-    canDelete: false,
     displayTimeZone: 'America/New_York',
     displayLocale: 'en-US',
     createdAt: '2026-04-22T00:00:00.000Z',

@@ -639,6 +639,18 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/** Why an account cannot be permanently deleted now (#4662), as its deletion read answers it and the delete refuses by: every reason but the email typed back. */
+export const AccountDeleteRefusal = {
+  /** The account is active: it is inactivated before it is deleted. */
+  ACCOUNT_ACTIVE: 'ACCOUNT_ACTIVE',
+  /** No other active root admin would be left to run the platform. */
+  LAST_ROOT_ADMIN: 'LAST_ROOT_ADMIN',
+  /** A league membership, a seat on a team or a team it created still names the account. */
+  LEAGUE_RECORDS: 'LEAGUE_RECORDS',
+} as const;
+export type AccountDeleteRefusal = (typeof AccountDeleteRefusal)[keyof typeof AccountDeleteRefusal];
+export const AccountDeleteRefusalOrder = alphabeticalOrder('AccountDeleteRefusal');
+
 /** Why a league can send no more invitation emails now (#4628), as both invitation lists answer it and every send and resend refuses by. */
 export const InvitationSendRefusal = {
   /** The league has sent the most invitation emails it may in one US Eastern day. */

@@ -262,6 +262,25 @@ describe('identity cluster repositories (#202)', () => {
     });
   });
 
+  describe('UserRepository.countOtherActiveRootAdmins', () => {
+    it('counts every active root admin but the one named, and no plain user or inactive root admin', async () => {
+      const prisma = getPrisma();
+      const { users } = integrationAdapters();
+      const named = await createTestUser({ lastName: 'NamedAdmin', isRootAdmin: true });
+      const before = await users.countOtherActiveRootAdmins(named.user.id);
+
+      await createTestUser({ lastName: 'NotAnAdmin' });
+      const inactive = await createTestUser({ lastName: 'InactiveAdmin', isRootAdmin: true });
+      await prisma.user.update({ where: { id: inactive.user.id }, data: { status: 'INACTIVE' } });
+      expect(await users.countOtherActiveRootAdmins(named.user.id)).toBe(before);
+
+      await createTestUser({ lastName: 'OtherAdmin', isRootAdmin: true });
+      expect(await users.countOtherActiveRootAdmins(named.user.id)).toBe(before + 1);
+      // An inactive one is not in the count, so naming it takes none away.
+      expect(await users.countOtherActiveRootAdmins(inactive.user.id)).toBe(before + 2);
+    });
+  });
+
   describe('UserRepository profile, preference and role writes (#3023)', () => {
     it('editProfile writes the address and names, keeps the username when none is given, and leaves preferences and the role alone', async () => {
       const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);

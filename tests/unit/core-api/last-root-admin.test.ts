@@ -79,6 +79,8 @@ function createUserWorld(seed: User[]) {
     lockActiveRootAdmins: async () => [...rows.values()]
       .filter((user) => user.isRootAdmin === true && user.status === 'ACTIVE')
       .map((user) => user.id),
+    countOtherActiveRootAdmins: async (id) => [...rows.values()]
+      .filter((user) => user.id !== id && user.isRootAdmin === true && user.status === 'ACTIVE').length,
   });
 
   return {

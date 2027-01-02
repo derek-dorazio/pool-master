@@ -251,8 +251,10 @@ is `isActiveAccount` beside it.
 
 The signed-in user's answer says what this means for them, so no page works it out from the status
 (#4385): `accountLimit` is what the account is limited to (`HIDDEN_FROM_LEAGUES`, or null for an
-active one), and `canInactivate`, `canReactivate` and `canDelete` say which actions its status allows, from
-the functions the writes check. None of them is a write lock.
+active one), and `canInactivate` and `canReactivate` say which of those its status allows, from
+the functions the writes check. Why it cannot be deleted now is a read of its own, `getUserDeletion` (#4662), since only
+the page that offers the delete asks it: `accountDeleteRefusal` gives the first of active, the last root admin, and still
+named by a league or a team, and the delete refuses by the same function behind its locks. None of them is a write lock.
 
 ---
 

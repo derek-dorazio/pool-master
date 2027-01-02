@@ -211,6 +211,11 @@ export const enUS = {
     LeagueDeleteRefusal: {
       LEAGUE_ACTIVE: 'Inactivate the league first.',
     },
+    AccountDeleteRefusal: {
+      ACCOUNT_ACTIVE: 'Inactivate the account first.',
+      LAST_ROOT_ADMIN: 'This is the only root admin. Make someone else a root admin first.',
+      LEAGUE_RECORDS: 'This account still belongs to a league or a team, so it can’t be deleted.',
+    },
     InvitationSendRefusal: {
       DAILY_LIMIT_REACHED: 'This league has sent all the invitation emails it can today. Try again tomorrow.',
     },

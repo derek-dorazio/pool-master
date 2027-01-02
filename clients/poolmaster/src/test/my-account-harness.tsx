@@ -38,7 +38,6 @@ export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): Auth
     accountLimit: inactive ? AccountLimit.HIDDEN_FROM_LEAGUES : null,
     canInactivate: !inactive,
     canReactivate: inactive,
-    canDelete: inactive,
     ...overrides,
     // As the API would name the user from the first and last name given.
     name: overrides.name ?? `${overrides.firstName ?? 'Derek'} ${overrides.lastName ?? 'Dorazio'}`.trim(),

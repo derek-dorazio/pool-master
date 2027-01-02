@@ -13,6 +13,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
 import type { AuthResponse, UserResponse } from '@poolmaster/shared/dto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
+import { zUserDeletionResponse } from '@poolmaster/contract/sdk/schemas';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -24,6 +25,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
+import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 
@@ -790,6 +792,31 @@ describe('account lifecycle', () => {
     expect(errorCode(response)).toBe('ACCOUNT_DELETE_DEPENDENCIES_EXIST');
     expect(await getPrisma().user.findUnique({ where: { id: session.userId } })).not.toBeNull();
     expect(await liveRefreshTokens(session.userId)).toBe(1);
+  });
+
+  it('answers a root admin why an account cannot be deleted, each reason as it stands now, in a fixed number of statements (#4662)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const named = await createTestUser({ isRootAdmin: true });
+    const deletion = async () => {
+      const { result, statements } = await recordStatements(() => getApp().inject({ method: 'GET', url: API_ROUTES.users.deletion(named.user.id), headers: admin.headers }));
+      expect(result.statusCode).toBe(200);
+      return { ...zUserDeletionResponse.parse(result.json()), statements: statements.length };
+    };
+
+    // The account asked about.
+    expect(await deletion()).toEqual({ refusal: 'ACCOUNT_ACTIVE', statements: 1 });
+
+    await getPrisma().user.update({ where: { id: named.user.id }, data: { status: 'INACTIVE' } });
+    // And the other root admins, its leagues, its teams and the teams it created.
+    expect(await deletion()).toEqual({ refusal: null, statements: 5 });
+
+    await getPrisma().user.update({ where: { id: named.user.id }, data: { status: 'ACTIVE' } });
+    for (const name of ['First Held League', 'Second Held League']) {
+      const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: named.headers, payload: buildCreateLeaguePayload(name) });
+      expect(league.statusCode).toBe(201);
+    }
+    await getPrisma().user.update({ where: { id: named.user.id }, data: { status: 'INACTIVE' } });
+    expect(await deletion()).toEqual({ refusal: 'LEAGUE_RECORDS', statements: 5 });
   });
 });
 

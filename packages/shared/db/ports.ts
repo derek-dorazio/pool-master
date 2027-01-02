@@ -234,6 +234,13 @@ export interface UserRepository {
   lockActiveRootAdmins(): Promise<string[]>;
 
   /**
+   * How many active root admins there are besides the one named, read without a lock: whether it is
+   * the last, as the account's deletion read states it (#4662).
+   * Don't use for: a write that takes a root admin away, which counts behind `lockActiveRootAdmins`.
+   */
+  countOtherActiveRootAdmins(id: string): Promise<number>;
+
+  /**
    * Takes the account's row `FOR UPDATE` for the rest of the unit of work, before its delete
    * (#3048, #3561): HELD, or GONE when a delete that ran first already removed the account, or
    * STATUS_CHANGED when behind the lock it no longer has one of `whileStatusIn`. A join or a seat
@@ -590,7 +597,8 @@ export interface LeagueMembershipRepository {
   findByLeagueAndUsers(leagueId: string, userIds: readonly string[]): Promise<LeagueMembership[]>;
   /**
    * How many league memberships name the user, whatever their status: a user with any is not
-   * deleted. Counted behind the account's row lock (`UserRepository.holdForDelete`).
+   * deleted. The delete counts behind the account's row lock (`UserRepository.holdForDelete`); the
+   * account's deletion read counts without it.
    * Don't use for: the user's leagues (`findByUser`).
    */
   countOfUser(userId: string): Promise<number>;
@@ -784,8 +792,9 @@ export interface SquadRepository {
    */
   inactivateIfOwnerless(id: string): Promise<boolean>;
   /**
-   * How many squads the user created, active or not: a user who created any is not deleted. Counted
-   * behind the account's row lock (`UserRepository.holdForDelete`).
+   * How many squads the user created, active or not: a user who created any is not deleted. The
+   * delete counts behind the account's row lock (`UserRepository.holdForDelete`); the account's
+   * deletion read counts without it.
    * Don't use for: the squads the user sits on (`SquadMembershipRepository.countOfUser`).
    */
   countCreatedBy(userId: string): Promise<number>;
@@ -862,7 +871,8 @@ export interface SquadMembershipRepository {
   findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]>;
   /**
    * How many squad memberships name the user, whatever their status: a user with any is not
-   * deleted. Counted behind the account's row lock (`UserRepository.holdForDelete`).
+   * deleted. The delete counts behind the account's row lock (`UserRepository.holdForDelete`); the
+   * account's deletion read counts without it.
    * Don't use for: the squads the user created (`SquadRepository.countCreatedBy`).
    */
   countOfUser(userId: string): Promise<number>;

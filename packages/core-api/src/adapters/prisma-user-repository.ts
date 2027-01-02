@@ -280,6 +280,10 @@ export class PrismaUserRepository implements UserRepository {
     return this.locks.activeRootAdmins();
   }
 
+  countOtherActiveRootAdmins(id: string): Promise<number> {
+    return this.prisma.user.count({ where: { isRootAdmin: true, status: UserStatus.ACTIVE, id: { not: id } } });
+  }
+
   async holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteHold> {
     // The account's row before its tokens, in the order a refresh takes them (#1264): the other
     // order deadlocks with a refresh under way. FOR UPDATE, not the member's FOR NO KEY UPDATE, so

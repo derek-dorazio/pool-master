@@ -24,18 +24,21 @@ import type { LeagueMembershipRepository, PasswordResetTokenRepository, RefreshT
 import {
   declaredStatusMove,
   isActiveAccount,
-  isDeletableAccount,
+  accountDeleteRefusal,
+  assertNever,
   DELETABLE_USER_STATUSES,
   isKnownLocale,
   isKnownTimeZone,
   USER_STATUS_MOVES,
   userStatusMoveAllowed,
   UserStatus,
+  type AccountDeleteFacts,
   type ColorScheme,
   type PasswordResetLinkOutcome,
   type TimeFormat,
   type User,
   CodedError,
+  AccountDeleteRefusal,
   EmailChangedBy,
 } from '@poolmaster/shared/domain';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -44,7 +47,7 @@ import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
 import { hashPassword, isPasswordOf } from '../auth/password-hash';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
-import { hasUserDeleteDependencies, requireRootAdminLeft, type UserDeleteDependencyCounts } from './user-lifecycle';
+import { hasUserDeleteDependencies, isLastRootAdminUnderLock, requireRootAdminLeft, type UserDeleteDependencyCounts } from './user-lifecycle';
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
 
 /** 409: the email or username is another account's. It names the field of the save it is about (#4534). */
@@ -52,6 +55,20 @@ function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TA
   return code === 'ACCOUNT_EMAIL_TAKEN'
     ? new CodedError(code, 'That email address is already in use. Choose another email address.', { field: 'email' })
     : new CodedError(code, 'That username is already taken. Choose another username.', { field: 'username' });
+}
+
+/** The 409 a delete answers for each reason it is refused. */
+function accountDeleteError(refusal: AccountDeleteRefusal): CodedError {
+  switch (refusal) {
+    case AccountDeleteRefusal.ACCOUNT_ACTIVE:
+      return new CodedError('ACCOUNT_DELETE_REQUIRES_INACTIVE', 'Account must be inactive before it can be permanently deleted');
+    case AccountDeleteRefusal.LAST_ROOT_ADMIN:
+      return new CodedError('ACCOUNT_LAST_ROOT_ADMIN', 'This is the only root admin. Promote another root admin before deleting the account.');
+    case AccountDeleteRefusal.LEAGUE_RECORDS:
+      return new CodedError('ACCOUNT_DELETE_DEPENDENCIES_EXIST', 'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.');
+    default:
+      return assertNever(refusal);
+  }
 }
 
 export type { UserWriteActor } from './user-access';
@@ -92,7 +109,7 @@ export interface UserDependents {
 /** The one implementation of each `User` operation, for every caller. */
 export class UserService {
   constructor(
-    private readonly users: Pick<UserRepository, 'findById' | 'findHolderOtherThan' | 'editProfile' | 'setPreferences' | 'setRootAdmin' | 'moveStatus' | 'lockForSessionChange' | 'lockActiveRootAdmins' | 'holdForDelete' | 'deleteHeld'>,
+    private readonly users: Pick<UserRepository, 'findById' | 'findHolderOtherThan' | 'editProfile' | 'setPreferences' | 'setRootAdmin' | 'moveStatus' | 'lockForSessionChange' | 'lockActiveRootAdmins' | 'countOtherActiveRootAdmins' | 'holdForDelete' | 'deleteHeld'>,
     private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId' | 'setPasswordHash'>,
     private readonly refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser' | 'deleteAllOfUser'>,
     private readonly passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen' | 'deleteAllOfUser'>,
@@ -111,6 +128,22 @@ export class UserService {
   /** Read one — A6: `self` or `rootAdmin`. */
   async readUser(actor: UserWriteActor, targetUserId: string): Promise<User> {
     return this.requireReadableUser(actor, targetUserId);
+  }
+
+  /**
+   * Why `deleteUser` would refuse the account now, or null when it would delete it (#4662): the
+   * same rule over the same facts, read without the delete's locks. An active account is answered
+   * from its status alone.
+   */
+  async deletionRefusal(actor: UserWriteActor, targetUserId: string): Promise<AccountDeleteRefusal | null> {
+    const user = await this.requireReadableUser(actor, targetUserId);
+    const byStatus = accountDeleteRefusal({ status: user.status, isLastRootAdmin: false, hasLeagueRecords: false });
+    if (byStatus !== null) return byStatus;
+    const [otherRootAdmins, counts] = await Promise.all([
+      user.isRootAdmin === true ? this.users.countOtherActiveRootAdmins(user.id) : null,
+      this.countDeleteDependencies(user.id),
+    ]);
+    return accountDeleteRefusal({ status: user.status, isLastRootAdmin: otherRootAdmins === 0, hasLeagueRecords: hasUserDeleteDependencies(counts) });
   }
 
   // --- Profile writes ---------------------------------------------------------
@@ -374,7 +407,18 @@ export class UserService {
     return updated;
   }
 
-  /** What still names an account under delete, counted behind its row lock (`UserRepository.holdForDelete`). */
+  /** Refuses a delete by the one rule the account's deletion read answers, each reason with its code. */
+  private requireDeletable(userId: string, facts: AccountDeleteFacts): void {
+    const refusal = accountDeleteRefusal(facts);
+    if (refusal === null) return;
+    this.logger?.warn({
+      action: 'userService.delete.refused',
+      data: { userId, refusal },
+    }, 'Rejected an account delete');
+    throw accountDeleteError(refusal);
+  }
+
+  /** What still names an account: the delete counts it behind the account's row lock (`UserRepository.holdForDelete`), the deletion read without. */
   private async countDeleteDependencies(userId: string): Promise<UserDeleteDependencyCounts> {
     const { leagueMemberships, squadMemberships, squads } = this.dependents;
     const [leagueCount, squadMembershipCount, createdSquadCount] = await Promise.all([
@@ -401,16 +445,8 @@ export class UserService {
   ): Promise<void> {
     const user = await this.requireWritableUser(actor, targetUserId);
 
-    if (!isDeletableAccount(user)) {
-      this.logger?.warn({
-        action: 'userService.delete.requiresInactive',
-        data: { userId: user.id },
-      }, 'Rejected delete for active user');
-      throw new CodedError(
-        'ACCOUNT_DELETE_REQUIRES_INACTIVE',
-        'Account must be inactive before it can be permanently deleted',
-      );
-    }
+    // The status is asked before the email typed back, and before any lock is taken.
+    this.requireDeletable(user.id, { status: user.status, isLastRootAdmin: false, hasLeagueRecords: false });
 
     if (user.email !== confirmationEmail) {
       this.logger?.warn({
@@ -426,23 +462,14 @@ export class UserService {
     const outcome = await this.rejectingLastRootAdmin('delete', user.id, async () => {
       // Belt and braces with the disable gate: a root admin who went inactive before that rule
       // existed can still reach delete, and that must not be the path that empties the
-      // root-admin set.
-      await requireRootAdminLeft(this.users, user, 'This is the only root admin. Promote another root admin before deleting the account.');
+      // root-admin set. Their locks come before the account's, as every account write takes them.
+      const isLastRootAdmin = await isLastRootAdminUnderLock(this.users, user);
       // Counted behind the account's row lock, which a join or a seat for the account waits for
       // (#3561): one that inserted first is counted, so the delete is refused, not failed.
       const hold = await this.users.holdForDelete(user.id, DELETABLE_USER_STATUSES);
       if (hold !== 'HELD') return hold;
       const counts = await this.countDeleteDependencies(user.id);
-      if (hasUserDeleteDependencies(counts)) {
-        this.logger?.warn({
-          action: 'userService.delete.dependenciesExist',
-          data: { userId: user.id, ...counts },
-        }, 'Rejected delete due to remaining dependencies');
-        throw new CodedError(
-          'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
-          'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.',
-        );
-      }
+      this.requireDeletable(user.id, { status: user.status, isLastRootAdmin, hasLeagueRecords: hasUserDeleteDependencies(counts) });
       // The account's row is held first, then its sessions and links go, in the order a refresh
       // takes them (#1264): the other order deadlocks with a refresh under way.
       await this.refreshTokens.deleteAllOfUser(user.id);

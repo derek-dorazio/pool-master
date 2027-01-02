@@ -21,7 +21,7 @@ import { toUserDto } from '../../../packages/core-api/src/mappers/users.mapper';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserDependents, fakeUserRepo } from '../../support/repo-fakes';
-import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatus, type UserStatusMove } from '../../../packages/shared/domain';
+import { AccountDeleteRefusal, ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatus, type UserStatusMove } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
@@ -566,7 +566,7 @@ describe('leaving and coming back — the member\'s own account only', () => {
 describe('what the account answer offers agrees with what the writes accept', () => {
   it.each(Object.values(UserStatus))('offers a member with an %s account Inactivate, Reactivate and Delete exactly when the service carries them out', async (status) => {
     const user = buildUser({ status });
-    const offered = toUserDto(user);
+    const offered = { ...toUserDto(user), deleteRefusal: await serviceFor(user).service.deletionRefusal(self, user.id) };
     const leaving = serviceFor(user);
     const coming = serviceFor(user);
     const going = serviceFor(user);
@@ -579,7 +579,54 @@ describe('what the account answer offers agrees with what the writes accept', ()
     expect(jest.mocked(coming.users.moveStatus).mock.calls.length > 0).toBe(offered.canReactivate);
 
     const deleted = await going.service.deleteUser(self, user.id, user.email).then(() => true, () => false);
-    expect(deleted).toBe(offered.canDelete);
+    expect(deleted).toBe(offered.deleteRefusal === null);
+  });
+});
+
+describe('why an account cannot be deleted yet, as its deletion read answers it (#4662)', () => {
+  const otherAdmin = (count: number) => ({ countOtherActiveRootAdmins: jest.fn().mockResolvedValue(count) });
+
+  it.each([
+    { account: 'an active account', user: { status: UserStatus.ACTIVE }, others: 1, counts: {}, refusal: AccountDeleteRefusal.ACCOUNT_ACTIVE, code: 'ACCOUNT_DELETE_REQUIRES_INACTIVE' },
+    { account: 'an inactive root admin with no other active one', user: { status: UserStatus.INACTIVE, isRootAdmin: true }, others: 0, counts: {}, refusal: AccountDeleteRefusal.LAST_ROOT_ADMIN, code: 'ACCOUNT_LAST_ROOT_ADMIN' },
+    { account: 'a league member', user: { status: UserStatus.INACTIVE }, others: 1, counts: { leagueCount: 1 }, refusal: AccountDeleteRefusal.LEAGUE_RECORDS, code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' },
+    { account: 'an owner of a team', user: { status: UserStatus.INACTIVE }, others: 1, counts: { squadMembershipCount: 1 }, refusal: AccountDeleteRefusal.LEAGUE_RECORDS, code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' },
+    { account: 'the creator of a team', user: { status: UserStatus.SUSPENDED }, others: 1, counts: { createdSquadCount: 1 }, refusal: AccountDeleteRefusal.LEAGUE_RECORDS, code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' },
+  ])('answers $refusal for $account, and the delete refuses it with $code', async ({ user, others, counts, refusal, code }) => {
+    const { service, users } = serviceFor(buildUser(user), otherAdmin(others), others === 0 ? [] : ['admin-9'], fakeUserDependents(counts));
+
+    await expect(service.deletionRefusal(self, 'user-1')).resolves.toBe(refusal);
+    await expect(service.deleteUser(self, 'user-1', 'user@example.com')).rejects.toMatchObject({ code });
+    expect(users.deleteHeld).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an inactive account nothing names', { status: UserStatus.INACTIVE }],
+    ['an inactive root admin with another active one', { status: UserStatus.INACTIVE, isRootAdmin: true }],
+  ])('answers null for %s, and the delete takes it', async (_account, user) => {
+    const { service, users } = serviceFor(buildUser(user), otherAdmin(1), ['admin-9']);
+
+    await expect(service.deletionRefusal(self, 'user-1')).resolves.toBeNull();
+    await service.deleteUser(self, 'user-1', 'user@example.com');
+    expect(users.deleteHeld).toHaveBeenCalled();
+  });
+
+  it('answers an active account from its status alone, reading neither the root admins nor its league records', async () => {
+    const count = jest.fn().mockResolvedValue(0);
+    const dependents = { leagueMemberships: { countOfUser: count }, squadMemberships: { countOfUser: count }, squads: { countCreatedBy: count } };
+    const { service, users } = serviceFor(buildUser({ isRootAdmin: true }), otherAdmin(1), [], dependents);
+
+    await service.deletionRefusal(self, 'user-1');
+
+    expect(users.countOtherActiveRootAdmins).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it('lets a root admin read another account\'s, and refuses a stranger', async () => {
+    const { service } = serviceFor(buildUser({ status: UserStatus.INACTIVE }));
+
+    await expect(service.deletionRefusal(rootAdmin, 'user-1')).resolves.toBeNull();
+    await expect(service.deletionRefusal(stranger, 'user-1')).rejects.toMatchObject({ code: 'USER_READ_FORBIDDEN' });
   });
 });
 

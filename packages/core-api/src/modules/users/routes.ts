@@ -84,6 +84,20 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
     handler: handlers.readUser,
   });
 
+  fastify.get('/:userId/deletion', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
+    schema: {
+      tags: ['Users'],
+      summary: 'Read whether a user can be deleted now',
+      description:
+        'Answers why deleteUser would refuse the account, or null when it would delete it (#4662). It is the delete\'s own rule at the moment asked; the delete asks it again behind its locks and is the guard. A read of its own because it counts the account\'s leagues and teams and only the page that offers the delete needs it. Access as the delete\'s, rule A6: the subject themselves, or a root admin.',
+      operationId: 'getUserDeletion',
+      params: USER_ID_PARAMS,
+      response: withUserErrorResponses({ 200: schemaRef('UserDeletionResponse') }),
+    },
+    handler: handlers.readDeletion,
+  });
+
   fastify.put('/:userId/profile', {
     access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
