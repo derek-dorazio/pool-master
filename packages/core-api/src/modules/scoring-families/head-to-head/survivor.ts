@@ -224,10 +224,11 @@ export function survivorSeasonEnd(
   const placeOf = new Map(slots.map((slot, index) => [slot.contestSeasonSlotId, index]));
   const outAt = runs.map(({ eliminatedInSlotId }) => (eliminatedInSlotId === null ? slots.length : placeOf.get(eliminatedInSlotId) ?? slots.length));
   const earliest = settledThroughSlotId === null ? 0 : placeOf.get(settledThroughSlotId) ?? 0;
-  const lastPlayed = slots.reduce((last, slot, index) => (slot.state === 'SKIPPED' ? last : index), -1);
+  const lastPlayed = slots.reduce((last, slot, index) => (slot.state === 'SKIPPED' ? last : index), 0);
   let weeksDecided = 0;
-  for (const [index, { contestSeasonSlotId, state }] of slots.entries()) {
-    if (state === 'OPEN' || index >= lastPlayed) return null;
+  // The weeks before the last one played: ending on that one is no early end.
+  for (const [index, { contestSeasonSlotId, state }] of slots.slice(0, lastPlayed).entries()) {
+    if (state === 'OPEN') return null;
     if (state === 'SKIPPED') continue;
     weeksDecided += 1;
     const undecided = runs.some((run) => run.weeks.some((week) => week.contestSeasonSlotId === contestSeasonSlotId && week.outcome === SurvivorWeekOutcome.PENDING));
