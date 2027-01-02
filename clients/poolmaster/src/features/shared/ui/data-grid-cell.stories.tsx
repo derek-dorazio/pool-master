@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ContestStatus, ContestStatusOrder, LeaguePlan, LeaguePlanOrder, PickOutcome } from "@poolmaster/contract";
+import { ContestStatus, ContestStatusOrder, InvitationState, LeaguePlan, LeaguePlanOrder, PickOutcome } from "@poolmaster/contract";
 import { enumLabel } from "@poolmaster/contract/display-strings";
 import { LinkButton } from "./button";
 import { DataGrid } from "./data-grid";
@@ -177,6 +177,28 @@ export const CountsThatOpenWhatTheyCount: Story = {
 /** The same counts at phone width, each with a 44px reach. */
 export const CountsOnAPhone: Story = { ...CountsThatOpenWhatTheyCount, globals: { viewport: { value: "phone", isRotated: false } } };
 
+/** `movement`: how far each team moved, its words said to a screen reader; the column offers no sort. */
+export const MovementColumn: Story = {
+  render: () => (
+    <DataGrid
+      columns={[
+        { accessorKey: "movement", header: "Move", meta: { type: { kind: "movement" } } },
+        { accessorKey: "name", header: "Team", meta: { type: { kind: "name" } } },
+      ] satisfies ColumnDef<{ id: string; name: string; movement: number | null }>[]}
+      data={[
+        { id: "crushers", name: "Casey Crushers", movement: 2 },
+        { id: "bandits", name: "Birdie Bandits", movement: -1 },
+        { id: "riders", name: "Rough Riders", movement: 0 },
+        { id: "aces", name: "Aces", movement: null },
+      ]}
+      emptyMessage="No teams."
+      getRowId={(team) => team.id}
+      rowNoun="page.shared.gridRowTeam"
+      showColumnFilters={false}
+    />
+  ),
+};
+
 /** A leaderboard: `figure` for the place and total the API writes, `team` for each entry's champion (won, undecided, out with no seed, not picked), and the viewer's own entry marked. */
 export const LeaderboardColumns: Story = {};
 
@@ -199,4 +221,34 @@ export const EnumInWords: StoryObj = {
       rowNoun="page.shared.gridRowLeague"
     />
   ),
+};
+
+type SentInvite = { id: string; email: string; status: InvitationState; sentBy: string; sentAt: string; expires: string };
+
+const SENT_INVITES: SentInvite[] = [
+  { id: "1", email: "jordan.whitfield@example.com", status: InvitationState.PENDING, sentBy: "Sam Rivera", sentAt: "2027-01-01T17:00:00.000Z", expires: "2027-01-31T17:00:00.000Z" },
+  { id: "2", email: "casey@example.com", status: InvitationState.EXPIRED, sentBy: "Al Oh", sentAt: "2026-11-09T17:00:00.000Z", expires: "2026-12-09T17:00:00.000Z" },
+];
+
+const SENT_INVITE_COLUMNS: ColumnDef<SentInvite>[] = [
+  { accessorKey: "email", header: "Invited", meta: { type: { kind: "name" } } },
+  { accessorKey: "status", header: "Status", meta: { type: { kind: "status", enumName: "InvitationState" } } },
+  { accessorKey: "sentBy", header: "Sent by", meta: { type: { kind: "text", detail: ({ sentAt }) => ({ kind: "date", value: sentAt }) } } },
+  { accessorKey: "expires", header: "Expires", meta: { type: { kind: "date", direction: "future" } } },
+];
+
+/** A date in the line under a text, at phone width: the date stays on one line, and the words around it wrap. */
+export const DateUnderATextOnAPhone: Story = {
+  render: () => (
+    <DataGrid
+      columns={SENT_INVITE_COLUMNS}
+      data={SENT_INVITES}
+      emptyMessage="No invites."
+      getRowId={(invite) => invite.id}
+      rowActions={(invite) => <RowActionsMenu actions={[actionOf.goes({ label: "Open", to: `/invites/${invite.id}` })]} label={`Actions for ${invite.email}`} />}
+      rowNoun="page.shared.gridRowInvite"
+      showColumnFilters={false}
+    />
+  ),
+  globals: { viewport: { value: "phone", isRotated: false } },
 };

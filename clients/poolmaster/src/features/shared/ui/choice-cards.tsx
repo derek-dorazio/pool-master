@@ -9,7 +9,7 @@ import { CountPeek, type CountPeekProps } from "./count-peek";
 import type { StatedRefusal } from "./refusal";
 import { Text } from "./text";
 import { TextLink } from "./text-link";
-import { addressWith, choosableOf, useChosenCard, type OpensOn } from "./use-address-choice";
+import { addressWith, choosableOf, fallbackOf, useChosenCard, type OpensOn } from "./use-address-choice";
 
 /** One card: what it chooses, the words to choose by, and what stands on the line under it. */
 export type ChoiceCardsOption<TAnswer, TError, TRow, TKey extends QueryKey> = {
@@ -43,7 +43,8 @@ export type ChoiceCardsOption<TAnswer, TError, TRow, TKey extends QueryKey> = {
  * - Props that matter: `param`, the address's name for the choice; `options`, in the API's order,
  *   each with its `description`, and under the card the API's `refusal`, one `link` and one
  *   `count` whose names open (`CountPeek`'s own props); `opensOn`, what is chosen while the address
- *   names none: the `first` card, or `nothing`. Give `useChosenCard` the same three.
+ *   names none: the `first` card, `nothing`, or `{ value }`, the card the API names as the default.
+ *   Give `useChosenCard` the same three.
  * - What it does: a card the API refuses is never the choice, by default or by address; a card is a link to this page with the choice changed and every other parameter
  *   kept. With changes in a form on the page, the form asks "Discard your changes?" first, as for
  *   any link. Cards in a row are one height and their lines start level; one a row on a phone.
@@ -66,7 +67,7 @@ export function ChoiceCards<TAnswer = unknown, TError = Error, TRow = unknown, T
 }) {
   const labelId = useId();
   const chosen = useChosenCard(param, options, opensOn);
-  const first = opensOn === "first" ? choosableOf(options).at(0) : undefined;
+  const fallback = fallbackOf(choosableOf(options), opensOn);
   const { search } = useLocation();
   // Cards with a line under them share their row's two tracks, so the lines start level.
   const hasLines = options.some((option) => option.refusal || option.link || option.count);
@@ -76,7 +77,7 @@ export function ChoiceCards<TAnswer = unknown, TError = Error, TRow = unknown, T
       <div className="grid gap-x-3 gap-y-4 md:grid-cols-2">
         {options.map((option) => (
           <div className={cn("grid content-start gap-y-1.5", hasLines ? "md:row-span-2 md:grid-rows-subgrid" : "md:content-stretch")} key={option.value}>
-            <Card isChosen={option.value === chosen} option={option} search={addressWith(search, param, option.value, first)} testId={`${testId}-${option.value}`} />
+            <Card isChosen={option.value === chosen} option={option} search={addressWith(search, param, option.value, fallback)} testId={`${testId}-${option.value}`} />
           </div>
         ))}
       </div>

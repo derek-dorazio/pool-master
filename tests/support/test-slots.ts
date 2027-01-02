@@ -168,7 +168,7 @@ export async function testSlotIdIn(
 
 /**
  * A slot the sync keeps in the league's Season that no game or date from the feed has reached yet
- * (a later round whose matchups are not set): it has no start, so the lock-time job gives it no
+ * (a later round whose matchups are not set): it has no start, so the lock-time writer gives it no
  * lock. Answers its id.
  */
 export async function undatedSyncedSlotIdIn(prisma: PrismaClient | Prisma.TransactionClient, sportLeagueId: string, sportLeagueSeasonId: string): Promise<string> {
@@ -189,7 +189,7 @@ export async function dateSyncedSlot(
   const read = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { startsAt: true, startsAtPrecision: true } });
   if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
   await seedUnit(prisma, async () => adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates, read }], confirmedWindows: [], startFills: { at: new Date(), effects: [] }, jobs: [] }));
-  // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
+  // Its lock follows its start, as the lock-time step of the sync's write locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }
 
@@ -264,7 +264,7 @@ export async function linkTestSlot(
     data: { sportEventId: event.id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slotId },
     select: { id: true },
   });
-  // The slot locks from its start, as the lock-time job its event's write queues locks it (#3078).
+  // The slot locks from its start, as the lock-time step of its event's write locks it (#3078).
   await refreshEventLockRows(prisma, [event.id]);
   return slotId;
 }
