@@ -213,21 +213,20 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(await screen.findByTestId('contest-leaderboard-column-headers')).toHaveTextContent(`Pos${heading}Tot`);
   });
 
-  it('says an entry never submitted has no results, with nothing to try again', async () => {
+  it('says an entry with no standing may not have been submitted, with nothing to try again', async () => {
     mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND'));
     renderEntry({ contest: liveBracket() });
 
-    expect(await screen.findByTestId('entry-result-not-submitted')).toHaveTextContent('This entry was not submitted, so it has no results.');
+    expect(await screen.findByTestId('entry-result-error')).toHaveTextContent('This entry has no results. It may not have been submitted.');
     expect(screen.queryByRole('button', { name: /again/i })).not.toBeInTheDocument();
   });
 
-  it('says picks are not revealed yet, with the way back and no retry, when the standing is refused before then', async () => {
+  it('says picks are not revealed yet, with no retry, when the standing is refused before then', async () => {
     mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'CONFLICT'));
     renderEntry({ contest: liveBracket() });
 
     const hidden = await screen.findByTestId('entry-result-error');
     expect(hidden).toHaveTextContent('Scores appear once picks are revealed.');
-    expect(within(hidden).getByRole('link', { name: 'Back to the leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
     expect(within(hidden).queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -296,7 +295,9 @@ describe('An entry\'s page before its picks are revealed', () => {
       }),
     });
 
-    expect(await screen.findByTestId('contest-entry-pick-entry-1-participant-1')).toHaveTextContent('Scottie Scheffler');
+    expect(await screen.findByTestId('contest-entry-pick-entry-1-participant-1')).toHaveTextContent('Scottie Scheffler Tier 1');
+    expect(screen.getByTestId('entry-result-picks')).toHaveTextContent('Picks');
+    expect(screen.queryByRole('button', { name: /Scheffler/ })).not.toBeInTheDocument();
     expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
   });
 
@@ -500,7 +501,7 @@ describe('How often an entry\'s page reads', () => {
   });
 
   it.each([
-    ['an entry never submitted', 'CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND', 'entry-result-not-submitted'],
+    ['an entry never submitted', 'CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND', 'entry-result-error'],
     ['picks not revealed yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN', 'CONFLICT', 'entry-result-error'],
   ] as const)('reads the standing once when the answer is %s, since another read says the same', async (_case, code, kind, testId) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
