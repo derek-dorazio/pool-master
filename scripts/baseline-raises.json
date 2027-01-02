@@ -5251,6 +5251,12 @@
       "reason": "#4480: plans/plan-cards.tsx moved here; the same 1, a plan card is a tile with its plan as the title"
     },
     {
+      "file": "scripts/titled-tile-baseline.json",
+      "key": "clients/poolmaster/src/features/contests/components/lifecycle-panel.tsx",
+      "now": 1,
+      "reason": "#4584: contests/lifecycle-panel.tsx moved here; the same 1, the panel's title says where the contest stands"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "DrawReceiptsSweep",
       "now": 0,
@@ -6359,6 +6365,72 @@
       "key": "closeResettledSlotFindings",
       "now": 0,
       "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_SEASON_SLOT_DATES",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_EVENT_LOCKS",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_SLOT_TIEBREAKERS",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshSeasonSlotDatesJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshEventLocksJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshSlotTiebreakersJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenSlotDatesHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenLocksHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenSlotTiebreakersHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshLockProfileLocksHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshEventLocks",
+      "now": 0,
+      "reason": "retired by #4550"
     },
     {
       "file": "scripts/retired-names.json",

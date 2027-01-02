@@ -120,17 +120,9 @@ export class LockTimeService {
   /**
    * Works out the events' locks (#3117: one read and one write however many events, as an events
    * sync derives every event it made): one write of every lock that moved, with each moved event's
-   * `CONTEST_LOCKS_MOVED` follow-ups. A single event is a set of one. Takes the events' row locks
-   * first, in one statement in id order, so a root admin's lock write on one of them waits (#3080).
-   */
-  async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
-    await this.deps.eventRows.lockForWrite(sportEventIds);
-    return this.refreshHeldEventLocks(sportEventIds, []);
-  }
-
-  /**
-   * `refreshEventLocks` for a caller that already holds the events' row locks in its unit of work:
-   * the event derivation, which takes them once for every step that needs them. `created` names the
+   * `CONTEST_LOCKS_MOVED` follow-ups. A single event is a set of one. Called by: the event
+   * derivation (`EventDerivations`), which holds the events' row locks, taken once for every step
+   * that needs them, so a root admin's lock write on one of them waits (#3080). `created` names the
    * events the same write created: no board has read their schedule yet (a board's covered events name
    * them for the first time), so their first locks give them no new schedule version (#3114).
    * Don't use for: a change to one slot's own start (`refreshHeldSlotLocks`).
@@ -401,7 +393,7 @@ function slotGameLocks(slot: EventLockSlot, event: EventLockRule): LockCandidate
  * The one rule of a Game's lock (#3077): the lock it moves to at `now`, or null when it keeps the
  * one it has (`nextLock`), or takes none (cancelled or moved). Its league's lead before its
  * kickoff; a kickoff fed as a day only locks by the profile's fallback on that day, not at its
- * midnight (#3068). `refreshEventLocks` writes it over stored Games, and a bracket write puts it
+ * midnight (#3068). `refreshHeldEventLocks` writes it over stored Games, and a bracket write puts it
  * in each new Game's insert (#3376), so both paths lock a Game alike.
  */
 export function gameLockOf(game: Pick<EventLockGame, 'status' | 'moved' | 'kickoff' | 'lock'>, rule: EventLockRule, now: Date): LockTime | null {
@@ -415,7 +407,7 @@ function gameCandidate(game: Pick<EventLockGame, 'kickoff'>, rule: EventLockRule
 }
 
 /**
- * The lock a slot of the event would have with this start (#3498), by the one rule `refreshEventLocks`
+ * The lock a slot of the event would have with this start (#3498), by the one rule `refreshHeldEventLocks`
  * writes it by: what a root admin's start entry answers it will do before it is written. Its lock as
  * it stands where that has passed (`nextLock` keeps it) or no start moves it; null where the slot
  * is not the event's, or has no lock and gets none.

@@ -3,7 +3,7 @@
  * status from its slots. Pure, so the refresh jobs and their tests read the same rule.
  */
 
-import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
+import { MatchStatus, SeasonSlotStatus, SlotWindowRefusal, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
 import { MINUTE_MS } from './durations';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { DAY_ONLY_SLOT_STARTED_STATUSES, SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
@@ -242,11 +242,24 @@ export function sportEventStatusStepsOfSlots(current: SportEventStatus, slotStat
 }
 
 /**
- * The status moves a read offers a root admin on a slot an event plays: none once its championship
- * year takes no change any more (#4017).
+ * The status moves a read offers a root admin on a slot, each made through its event (setEventSlotStatus):
+ * none on a slot no event plays, whose own moves are a read of their own (listSeasonSlotStatusMoves),
+ * and none once its championship year takes no change any more (#4017).
  */
-export function offeredSlotStatusMoves(status: SeasonSlotStatus, { yearClosed }: { yearClosed: boolean }): readonly AdminSlotStatusTarget[] {
-  return yearClosed ? [] : adminSlotStatusMoves(status, { playedByEvent: true });
+export function offeredSlotStatusMoves(status: SeasonSlotStatus, { playedByEvent, yearClosed }: { playedByEvent: boolean; yearClosed: boolean }): readonly AdminSlotStatusTarget[] {
+  return yearClosed || !playedByEvent ? [] : adminSlotStatusMoves(status, { playedByEvent });
+}
+
+/**
+ * Why a root admin cannot set a slot's date window now, or null when they can: the one rule of the
+ * write and of every read that offers it (#4053). Its championship year is closing or settled, its
+ * league's provider does not place it by date window, or it has completed: the sync places a slot's
+ * games by its window on every run, so moving a finished one's could unplace its played games.
+ */
+export function slotWindowRefusalOf({ placedByWindow, status, yearClosed }: { placedByWindow: boolean; status: SeasonSlotStatus; yearClosed: boolean }): SlotWindowRefusal | null {
+  if (yearClosed) return SlotWindowRefusal.CHAMPIONSHIP_YEAR_CLOSED;
+  if (!placedByWindow) return SlotWindowRefusal.SEASON_SLOT_TAKES_NO_WINDOW;
+  return status === SeasonSlotStatus.COMPLETED ? SlotWindowRefusal.SEASON_SLOT_WINDOW_LOCKED : null;
 }
 
 /** Why a Re-settle of the slot is refused, or null when it is allowed. */

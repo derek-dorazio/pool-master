@@ -248,8 +248,9 @@ that folder: the contract package's build leaves it out, it has its own entry
   `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
   options is for a component that needs the data and is not a section, a page frame or a grid;
-  a page whose header names what is read gives its reads to `Page` the same way (#4242), and until
-  the grid takes `reads` (#4246) a list uses `QueryState`.
+  a page whose header names what is read gives its reads to `Page` the same way (#4242), a dialog whose
+  choices are read only when it opens gives them to `FormDialog` (#4583), and until the grid
+  takes `reads` (#4246) a list uses `QueryState`.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
@@ -318,7 +319,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
-  inside the question while that is open. A `Switch` given `action` saves its own flip the same
+  inside the question while that is open, unless the definition has `rereadsWhenRefused`: the
+  reread may take the row away, so the question closes and the app-level message gives the reason
+  (a button or a menu row only; a form always shows its refusal on the form).
+  A `Switch` given `action` saves its own flip the same
   way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
   `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
   shows where it is going, sends the presses of its group one at a time in the order pressed
@@ -539,10 +543,14 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   2. *a new shared component*;
   3. *an exception* to do it in the page.
 
-  Each gets a UX review and the owner's approval before it is built. An enhancement or a new
-  component also has its spec (what it is for, when to use it, when not and what to use
-  instead) approved by the architecture review before the build (`workflow-rules.md` §2
-  *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
+  Each gets a UX review before it is built. An enhancement or a new component also has its
+  spec (what it is for, when to use it, when not and what to use instead) approved by the
+  architecture review before the build (`workflow-rules.md` §2 *Architecture review before a
+  cross-cutting change*). When both reviews approve an enhancement or a new component that
+  follows the specs the owner has already approved, that is its approval (owner 2027-01-01);
+  the ticket links both verdicts. The owner still decides a real product choice, a new look
+  and every exception to do it in the page, and a visible change is listed to him when it
+  merges. It is then built in `shared/ui` first,
   with its story, its tests and its entry, and the page uses it after it has merged. A missing
   kind of form field is such a gap: the plan names it and it is added to the shared form.
 - **A surface says what it is filled with, in `--surface-fill`** (#4660). The class that paints a

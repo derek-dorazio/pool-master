@@ -10,7 +10,7 @@ import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
-import { FormChecks, FormChoice, FormEmails, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
+import { FormChecks, FormChoice, FormDateTime, FormEmails, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
 import { issueWords, moneyIssueWords } from "./form-issue-words";
 import { FormSection } from "./form-section";
 import { formatMoneyTypedWithMark } from "./format";
@@ -21,6 +21,8 @@ import { AskedQuestion, ConfirmDialog } from "./modal-templates";
 import { Notice } from "./notice";
 import type { StatedRefusal } from "./refusal";
 import { Text } from "./text";
+import { formatDateTimeDisplay, type DisplayPreferences } from "./date-time-format";
+import { useDisplayPreferences } from "./display-preferences";
 import { timeZoneOptions } from "./time-zone-options";
 import { TimeZoneSelect } from "./time-zone-select";
 import { Tile } from "./tile";
@@ -183,6 +185,7 @@ type ChecksField = FieldWords & { kind: "checks"; key: string; options: readonly
 type EmailsField = FieldWords & { kind: "emails"; key: string };
 type NumbersField = FieldWords & { kind: "numbers"; key: string };
 type TimeZoneField = FieldWords & { kind: "timeZone"; key: string };
+type DateTimeEntryField = FieldWords & { kind: "dateTime"; key: string; timeZone: string };
 /** An icon is always chosen and every option is valid, so it has a label and no help, hint or message of its own. */
 type IconField = {
   kind: "icon";
@@ -197,7 +200,7 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | TimeZoneField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | TimeZoneField | DateTimeEntryField;
 
 /** What a part of a form is headed with: `FormSection`'s own words. */
 type SectionWords = {
@@ -270,6 +273,12 @@ type ChoiceBuilder<Values> = {
  *   the order typed. The text stays as typed. How many, and which, is the schema's check; the
  *   first item it refuses is named.
  * - `timeZone`: a time zone, US zones first.
+ * - `dateTime`: a date and a time of day. The key holds the **instant**, as the API sends and takes
+ *   it (an ISO date and time), and so do the form's value and what it sends; the box shows and
+ *   takes the wall clock in `timeZone`, which it names beside itself in words. The zone is the one
+ *   an API read gave the page (the league's), never one worked out on the page. A time the clocks
+ *   skip moves forward by the gap, and one they repeat is its first. Two in a row stand side by
+ *   side on a computer. Which times are allowed is the API's to say.
  * - `longText`: a description or a message.
  *
  * Any kind but the icon also takes `helperText` as a function of the form's values, for a line
@@ -293,6 +302,7 @@ export type FormFieldBuilder<Values> = {
   emails: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
   numbers: (key: NumberListKey<Values>, field: Asked<Values>) => FormFieldEntry;
   timeZone: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  dateTime: (key: TextKey<Values>, field: Asked<Values> & { timeZone: string }) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
     label: string;
     options: readonly IconPaletteOption<Values[Key] & string>[];
@@ -351,6 +361,7 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
       return { kind: "numbers", key, ...words, helperText: [words.helperText, displayString('page.shared.formNumbersExample')].filter(Boolean).join(" ") };
     },
     timeZone: (key, field) => ({ kind: "timeZone", key, ...settled(field, values) }),
+    dateTime: (key, { timeZone, ...field }) => ({ kind: "dateTime", key, timeZone, ...settled(field, values) }),
     icon: (key, { drawIcon, options, ...field }) => ({
       kind: "icon",
       key,
@@ -596,7 +607,7 @@ function listOf(held: unknown): string[] {
 }
 
 /** A locked field's value in words: an option by its label, a list joined, anything else as typed. */
-function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown): string {
+function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown, preferences: DisplayPreferences): string {
   if (field.kind === "select" || field.kind === "choice") return field.options.find((option) => option.value === textOf(held))?.label ?? "";
   if (field.kind === "checks") return field.options.filter((option) => listOf(held).includes(option.value)).map((option) => option.label).join(", ");
   if (field.kind === "emails" || field.kind === "numbers") return listOf(held).join(", ");
@@ -604,6 +615,7 @@ function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unkn
     const zones = timeZoneOptions(textOf(held));
     return [...zones.us, ...zones.other].find((zone) => zone.value === held)?.label ?? "";
   }
+  if (field.kind === "dateTime") return formatDateTimeDisplay(textOf(held), { ...preferences, timeZone: field.timeZone }, "");
   if (field.kind === "password") return "";
   if (field.kind === "money" && typeof held === "number") return formatMoneyTypedWithMark(held);
   return textOf(held);
@@ -642,6 +654,8 @@ export type FormEngine<Schema extends FormSchema> = {
   leave: () => void;
   /** Puts the keyboard on the place the form's message shows, without scrolling. */
   holdKeyboard: () => void;
+  /** Puts the keyboard on the first field that takes it, for a frame whose fields arrive after it opened. */
+  focusFirstField: () => void;
   /** For a frame that needs a value as it is typed. */
   form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
 };
@@ -694,6 +708,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     });
     return () => watching.unsubscribe();
   }, [form]);
+  const preferences = useDisplayPreferences();
   // Counts saves, so a password's second box starts again after each.
   const [saves, setSaves] = useState(0);
   const [openIcons, setOpenIcons] = useState<string | null>(null);
@@ -757,6 +772,15 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     // Let go of the button first: a row of segments reads focus arriving from below as Shift+Tab and would send it to its last one.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     control?.focus();
+  };
+  const holdKeyboard = () => message.current?.focus({ preventScroll: true });
+  const focusFirstField = () => {
+    for (const field of fields) {
+      focusField(field.key);
+      if (document.getElementById(`${testId}-${field.key}`)?.contains(document.activeElement) === true) return;
+    }
+    // Every field is held or has no control of its own to go to.
+    holdKeyboard();
   };
   // A field to take the keyboard once the fields are live again: a browser will not focus a box held for the save.
   const focusWhenLive = useRef<string | null>(null);
@@ -910,14 +934,14 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.hidden === true) return null;
     const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
     // Read as it changes only where the field draws from the value itself.
-    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
+    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone" || field.kind === "dateTime";
     const held: unknown = drawsFromValue ? form.watch(name) : undefined;
     const set = (value: number | string | readonly (number | string)[]) => {
       clearRefusal();
       form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
     };
     if (field.locked !== undefined && field.kind !== "yesNo") {
-      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held)} /></FormField>;
+      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held, preferences)} /></FormField>;
     }
     if (field.kind === "choice") {
       return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={(value) => set(field.holdsNumber ? Number(value) : value)} options={field.options} testId={id} value={textOf(held)} /></FormField>;
@@ -939,6 +963,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
           <FormMoney isTaken={(cents) => takes(schema, field.key, cents)} onChange={set} takesNegative={takes(schema, field.key, -1)} testId={id} value={typeof held === "number" ? held : textOf(held)} />
         </FormField>
       );
+    }
+    if (field.kind === "dateTime") {
+      return <FormField key={`${field.key}-${String(saves)}`} {...shared}><FormDateTime onChange={set} testId={id} timeZone={field.timeZone} value={textOf(held)} /></FormField>;
     }
     if (field.kind === "timeZone") {
       return <FormField key={field.key} {...shared}><TimeZoneSelect data-testid={id} {...form.register(name)} value={textOf(held)} /></FormField>;
@@ -1011,6 +1038,19 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     }
     return <FormField key={field.key} {...shared}><Textarea data-testid={id} {...form.register(name)} /></FormField>;
   };
+  /** The field at `index`, or two dates and times in a row side by side on a computer: a start and its end. */
+  const drawAt = (fieldsInOrder: readonly (FormFieldEntry | FormSectionEntry)[], index: number) => {
+    const field = fieldsInOrder[index];
+    if (field.kind === "section") return null;
+    if (field.kind !== "dateTime") return drawField(field);
+    let first = index;
+    while (first > 0 && fieldsInOrder[first - 1].kind === "dateTime") first -= 1;
+    // The second of a pair is drawn with its first.
+    if ((index - first) % 2 === 1) return null;
+    const next = fieldsInOrder.at(index + 1);
+    return next?.kind === "dateTime" ? <div className="grid gap-4 sm:grid-cols-2" key={field.key}>{drawField(field)}{drawField(next)}</div> : drawField(field);
+  };
+
   return {
     form,
     actionLabel,
@@ -1018,7 +1058,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     isBusy: save.isPending,
     isHeld: group.isWaitedOn && !save.isPending,
     leave,
-    holdKeyboard: () => afterQuestion(() => message.current?.focus({ preventScroll: true })),
+    holdKeyboard: () => afterQuestion(holdKeyboard),
+    focusFirstField,
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
@@ -1042,12 +1083,12 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       // A native group, so one switch holds every field while the save runs. The values were read before it.
       <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" disabled={save.isPending} onChange={clearRefusal}>
         {entries.map((entry, index) => {
-          if (entry.kind !== "section") return drawField(entry);
+          if (entry.kind !== "section") return drawAt(entries, index);
           // Every field of the part is hidden for these values: there is no part.
           if (entry.fields.every((field) => field.kind !== "icon" && field.hidden === true)) return null;
           return (
             <FormSection help={entry.help} key={entry.title} step={entry.step} testId={`${testId}-part-${String(index + 1)}`} title={entry.title}>
-              <div className="space-y-4">{entry.fields.map(drawField)}</div>
+              <div className="space-y-4">{entry.fields.map((_field, place) => drawAt(entry.fields, place))}</div>
             </FormSection>
           );
         })}

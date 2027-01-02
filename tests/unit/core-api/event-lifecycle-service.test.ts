@@ -1007,6 +1007,39 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     expect(contests.contests.moveStatus).not.toHaveBeenCalled();
   });
 
+  it('raises CONTEST_NOT_LIVE_AT_SETTLE, queues the go-live job and looks again in a minute when a squares contest on the Game is still OPEN and no go-live job is due (#2927)', async () => {
+    const settlement = fakeSettlement();
+    const contests = contestDeps();
+    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ id: 'squares-1', sportEventRoundMatchGameId: 'game-1' }]);
+    const jobs = startedJobs();
+    jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(false);
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+    const now = new Date(decidedAt.getTime() + 5_000);
+
+    clockAt = now;
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleFinishedGameContests(payload);
+
+    expect(answer).toEqual(new RunAgainLater(new Date(now.getTime() + 60_000), '1 contest(s) not live yet'));
+    expect(typesOf(expectDefined(enqueueAll.mock.calls[0])[0])).toEqual([BackgroundJobType.SETTLE_GAME_CONTEST, BackgroundJobType.ACTIVATE_EVENT_CONTESTS]);
+    expect(contests.findings.raise).toHaveBeenCalledWith([expect.objectContaining({ kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE, severity: ProviderSyncFindingSeverity.ERROR })]);
+  });
+
+  it('gives up on a squares contest still OPEN a day after its Game was decided: it settles the rest, waits no longer and logs that the contest never went live (#2927)', async () => {
+    const settlement = fakeSettlement();
+    const contests = contestDeps();
+    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ id: 'squares-1', sportEventRoundMatchGameId: 'game-1' }]);
+    const jobs = startedJobs();
+    jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(false);
+    const logger = fakeLogger();
+
+    clockAt = new Date(decidedAt.getTime() + DAY_MS);
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, logger, jobs, settlement).settleFinishedGameContests(payload);
+
+    expect(answer).toEqual({ changedCount: 1 });
+    expect(logger.error).toHaveBeenCalledWith({ action: 'events.settle.contestNotLive', data: { sportEventId: payload.sportEventId, contestIds: ['squares-1'] } }, expect.any(String));
+    expect(contests.findings.raise).not.toHaveBeenCalled();
+  });
+
   it('settles an OPEN squares contest on a Game cancelled before its kickoff as it stands, raising no finding and waiting on no go-live job, since it can never go live (#2927)', async () => {
     const settlement = fakeSettlement();
     settlement.squaresContestsToSettleOnGame.mockResolvedValue({ contestIds: ['squares-1'], gameCancelled: true });
@@ -1181,6 +1214,18 @@ describe('EventLifecycleService when another caller changes the status first (#1
       release: { autoReleaseCheck: null },
     })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
     expect(jobs.queued).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing and says so when the event has already moved on from the status the caller saw, answering the event as it stands', async () => {
+    const logger = fakeLogger();
+    const settlement = fakeSettlement();
+    const service = lifecycleService(contestDeps(), seededEvents({ status: SportEventStatus.CANCELLED }).sportEvents, logger, startedJobs(), settlement);
+
+    const result = await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.COMPLETED, actor: { type: 'SYSTEM' }, fromStatus: SportEventStatus.IN_PROGRESS });
+
+    expect([result.sportEvent.status, result.fromStatus, result.toStatus]).toEqual([SportEventStatus.CANCELLED, SportEventStatus.CANCELLED, SportEventStatus.COMPLETED]);
+    expect(logger.info).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', expectedStatus: SportEventStatus.IN_PROGRESS, status: SportEventStatus.CANCELLED, toStatus: SportEventStatus.COMPLETED }, expect.any(String));
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
   });
 
   it('lets the scheduler, which names the status it saw, lose the race quietly', async () => {

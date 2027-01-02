@@ -36,9 +36,11 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     times: { locksAt: null, startsAt: null },
     eventName: null,
     pickWindows: new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, { closesAt: null, isOpen: true, isRevealed: false, hasClosed: false }])),
+    isBeingSetUp: false,
     isPickingOver: false,
     resultsShown: false,
     myEntryIds: [],
+    myFinishes: [],
     entriesPerContest: null,
     isFull: false,
     entriesOpen: true,
@@ -204,6 +206,13 @@ describe('toContestResponse', () => {
     expect(answerOf(detail(contest)).contest.entryReminder).toBeNull();
   });
 
+  it('hands on whether the contest is being set up, and the places the viewer\'s entries finished in', () => {
+    const contest = buildContest({ id: 'contest-1' });
+
+    expect(answerOf(detail(contest, { isBeingSetUp: true })).contest).toMatchObject({ isBeingSetUp: true, myFinishes: [] });
+    expect(answerOf(detail(contest, { myFinishes: [3, 12] })).contest).toMatchObject({ isBeingSetUp: false, myFinishes: [3, 12] });
+  });
+
   it('says the viewer can enter exactly when the service gives no refusal, and hands on the reason and whether the contest is full as given (#2633, #3980)', () => {
     const answer = (overrides: Partial<ContestDetail>) => {
       const { entryRefusal, isFull } = answerOf(detail(buildContest({ id: 'contest-1' }), overrides)).contest;
@@ -242,7 +251,7 @@ describe('contest entry mappers', () => {
   const listRowOf = (entry: ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick' | 'currentSlotStatus'>) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
   /** Both slots locked, with no results to show. */
   const nothingOpen = { refusals: new Map(['contest-slot-1', 'contest-slot-2'].map((id) => [id, SlotPicksRefusal.LOCKED])), shownSlotId: null, resultSlotIds: [] };
-  const noPicks = { lineupValue: null, participants: [], spends: [] };
+  const noPicks = { lineupValue: null, lineups: [] };
 
   it('maps a list row to the entry\'s id, its name, its team, its one pick and its status, and nothing else', () => {
     const currentPick = { contestSeasonSlotId: 'contest-slot-1', team: 'Packers', teamShortName: 'GB' };
@@ -256,8 +265,7 @@ describe('contest entry mappers', () => {
     const dto = toContestEntryDetail(row, noPicks, shown);
 
     expect(dto).toMatchObject(listRowOf(row));
-    expect(dto.participants).toEqual([]);
-    expect(dto.spends).toEqual([]);
+    expect(dto.lineups).toEqual([]);
     expect(dto.lineupValue).toBeNull();
     expect(dto.tiebreakerValue).toBeNull();
     expect(dto.slots).toEqual(row.slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status, editRefusal: contestSeasonSlotId === editable ? null : SlotPicksRefusal.LOCKED })));
@@ -269,10 +277,10 @@ describe('contest entry mappers', () => {
     expect(() => toContestEntryDetail(row, noPicks, { refusals: new Map(), shownSlotId: null, resultSlotIds: [] })).toThrow('contest-slot-1');
   });
 
-  it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
+  it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and what the entry spent', () => {
     const dto = toContestEntryDetail({ ...row, tiebreakerValue: 140 }, {
       lineupValue: LineupValue.PRICE,
-      participants: [
+      lineups: [{ sportEventId: 'event-1', spend: { spent: 12_000, salaryCap: 50_000 }, picks: [
         { pickId: 'p1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'x1', participantName: 'One', pickedAt: CREATED, tierNumber: null, price: 12_000 },
         {
           pickId: 'p2',
@@ -284,17 +292,16 @@ describe('contest entry mappers', () => {
           tierNumber: 2,
           price: null,
         },
-      ],
-      spends: [{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }],
+      ] }],
     }, nothingOpen);
 
     expect(dto.tiebreakerValue).toBe(140);
-    expect(dto.participants.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
+    expect(dto.lineups.flatMap(({ picks }) => picks).map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
       ['sep-1', CREATED.toISOString(), null, 12_000],
       ['sep-2', CREATED.toISOString(), 2, null],
     ]);
     expect(dto.lineupValue).toBe(LineupValue.PRICE);
-    expect(dto.spends).toEqual([{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }]);
+    expect(dto.lineups.map(({ sportEventId, spend }) => [sportEventId, spend])).toEqual([['event-1', { spent: 12_000, salaryCap: 50_000 }]]);
   });
 
   it('wraps an entry for its write and detail responses, and a list of rows with the two numbers beside it', () => {

@@ -28,8 +28,8 @@ export const DomainEventType = {
    */
   SPORT_EVENT_GAMES_CHANGED: 'SPORT_EVENT_GAMES_CHANGED',
   /**
-   * A root admin's bracket write loaded, added, timed or paired an event's games: its slot dates,
-   * lock times and tiebreaker games follow by job. Said beside SPORT_EVENT_GAMES_CHANGED.
+   * A bracket write loaded, added, timed or paired an event's games: its slot dates, lock times
+   * and tiebreaker games follow by one job. Said beside SPORT_EVENT_GAMES_CHANGED.
    */
   SPORT_EVENT_BRACKET_WRITTEN: 'SPORT_EVENT_BRACKET_WRITTEN',
   /**
@@ -116,7 +116,7 @@ export const DomainEventType = {
   /** A Season slot's status moved (#2013), by the slot status refresh's guarded write or a root admin's. */
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
   /**
-   * The lock-time job moved the lock of some of an event's Season slots or Games (#3078): set first,
+   * The lock-time writer moved the lock of some of an event's Season slots or Games (#3078): set first,
    * or moved earlier or later while it was still ahead. Said by `LockTimeService`, the one writer of
    * locks, in the same write, naming each lock written beside the one it replaced. Contests'
    * deadlines are their locks, so their go-live and entry reminders are worked out again from it,

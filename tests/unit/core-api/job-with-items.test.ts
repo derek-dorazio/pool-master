@@ -535,6 +535,81 @@ describe('a job with items: slots and tasks (#4552)', () => {
     expect([context.list.mock.calls.length, closes]).toEqual([1, 2]);
   });
 
+  it('throws a list\'s whole unit of work away, saving no item, when its try outlived its lease and another task claimed the job', async () => {
+    const units = recordingUnitOfWork();
+    const lease = TEST_JOB_RUNNER_TUNING.leaseMs;
+    const context = setup({ unitOfWork: units.unitOfWork, list: async () => {
+      context.time.advance(lease);
+      await context.jobs.claimDue({ now: context.time.now(), limit: 1, leaseUntil: new Date(context.time.now().getTime() + lease) });
+      return contests(2);
+    } });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    expect(units.ends.filter((end) => end !== 'committed')).toEqual(['ClaimLostError']);
+    expect(context.jobs.itemRows).toEqual([]);
+    expect(settleJob(context.jobs)).toMatchObject({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.LIST, attempts: 2 });
+  });
+
+  it('records no failure for a close that lost its claim in the try that listed nothing: the job is the other task\'s to end', async () => {
+    const lease = TEST_JOB_RUNNER_TUNING.leaseMs;
+    const context = setup({ items: [], close: async () => {
+      context.time.advance(lease);
+      await context.jobs.claimDue({ now: context.time.now(), limit: 1, leaseUntil: new Date(context.time.now().getTime() + lease) });
+    } });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    const job = settleJob(context.jobs);
+    expect([job.status, job.step, job.attempts, job.lastError]).toEqual([BackgroundJobStatus.RUNNING, BackgroundJobStep.CLOSE, 2, undefined]);
+  });
+
+  it('fails the try of a close claimed while an item has still to end, ending nothing, since a job closes only once every item has ended', async () => {
+    const context = setup({ items: contests(1), item: async () => new JobItemWait(new Date(START + 60 * MINUTE), 'waits', { endsAt: new Date(START + 24 * 60 * MINUTE), failsWith: 'never came' }) });
+    await context.queueSettle();
+    await context.runner.drain();
+    // A state the due rule never makes: the job is put at its close, due, with its item still queued.
+    Object.assign(settleJob(context.jobs), { status: BackgroundJobStatus.QUEUED, step: BackgroundJobStep.CLOSE, leaseUntil: undefined });
+
+    await context.runner.drain();
+
+    const job = settleJob(context.jobs);
+    expect(job.status).toBe(BackgroundJobStatus.QUEUED);
+    expect(job.lastError).toContain('1 item(s) still to end');
+    expect(context.close).not.toHaveBeenCalled();
+  });
+
+  it('fails an item for good when its job\'s payload no longer passes its schema, running no work for it', async () => {
+    const context = setup({ items: contests(1) });
+    await context.queueSettle();
+    const [job] = await context.jobs.claimDue({ now: context.time.now(), limit: 1, leaseUntil: new Date(START + TEST_JOB_RUNNER_TUNING.leaseMs) });
+    await context.jobs.markListed(expectDefined(job), contests(1), context.time.now());
+    Object.assign(settleJob(context.jobs), { payload: { seasonSlotId: 7 } });
+
+    await context.runner.drain();
+
+    expect(context.item).not.toHaveBeenCalled();
+    const item = itemNamed(context.jobs, 'Pool 1');
+    expect(item.status).toBe(JobItemStatus.FAILED);
+    expect(item.lastError).toContain('Invalid payload');
+  });
+
+  it('lets a long item hold its claim: renewing its lease answers that the item is still its own', async () => {
+    const renewed: boolean[] = [];
+    const context = setup({ items: contests(1), item: async (_payload, _item, its) => {
+      renewed.push(await its.renewLease());
+      return { changedCount: 1 };
+    } });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    expect(renewed).toEqual([true]);
+    expect(itemNamed(context.jobs, 'Pool 1').status).toBe(JobItemStatus.SUCCEEDED);
+  });
+
   it('fails a job for good, saving no item, when its list names one subject twice', async () => {
     const [pool] = contests(1);
     const context = setup({ items: [expectDefined(pool), { ...expectDefined(pool), name: 'Pool 1 again' }] });
