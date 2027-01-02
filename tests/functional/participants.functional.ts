@@ -1,3 +1,4 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { deleteTestSportLeagues, testSlotId } from '../support/test-slots';
 import { randomUUID } from 'node:crypto';
 import { SportLeagueParticipantResponseSchema } from '@poolmaster/shared/dto';
@@ -90,7 +91,9 @@ describe('SDK Functional: Participants', () => {
     const { participantId, name } = await loadedDriver(admin.client, 'Correct');
     const update = (body: { name?: string; shortName?: string; nationality?: string; status?: 'ACTIVE' | 'INACTIVE'; note?: string }) => updateParticipant({ throwOnError: false, client: admin.client, path: { id: participantId }, body });
 
-    expectFunctionalError(await update({ nationality: 'USA' }), { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    const unnoted = await update({ nationality: 'USA' });
+    expectFunctionalError(unnoted, { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    expect(refusedFieldOf(unnoted.error?.error)).toBe('note');
     expectFunctionalError(await update({ name, status: 'ACTIVE', note: 'No change.' }), { status: 409, code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
     // A held name beside another field's change is left out: the short name is written, needing no note.
     const beside = await update({ name, shortName: 'Short' });

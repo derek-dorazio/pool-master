@@ -40,6 +40,15 @@ describe('auth guard token claims (#153)', () => {
     await app.close();
   });
 
+  it('refuses a token signed with the right secret under another algorithm with 401, as no token the app issues is', async () => {
+    const app = await buildApp();
+    const token = jwt.sign({ sub: 'user-1', email: 'u@example.test' }, TEST_JWT_SECRET, { expiresIn: '15m', algorithm: 'HS512' });
+    const response = await app.inject({ method: 'GET', url: '/whoami', headers: { authorization: `Bearer ${token}` } });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID' } });
+    await app.close();
+  });
+
   it('refuses a signature-valid token with an empty sub with 401', async () => {
     const app = await buildApp();
     const response = await app.inject({ method: 'GET', url: '/whoami', headers: bearer({ sub: '', email: 'u@example.test' }) });

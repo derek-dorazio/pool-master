@@ -156,6 +156,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     tiebreakerMatchId: 'match-1',
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
+    tiebreakerRefusal: null,
     points: 0,
     maxPossiblePoints: games.length,
     answeredAt: '2026-04-11T18:00:00.000Z',

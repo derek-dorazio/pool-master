@@ -105,7 +105,7 @@ describe('where a league\'s points come from (#4267)', () => {
 });
 
 describe('a squad\'s finish from its best entry (#841)', () => {
-  it('takes each squad\'s best entry, counts the entries sharing that place, and keeps every entry in the field', () => {
+  it('takes each squad\'s best entry, counts the squads sharing that place, and keeps every entry in the field', () => {
     const finishes = squadContestFinishes([
       { squadId: 'eagles', position: 1 },
       { squadId: 'eagles', position: 4 },
@@ -118,6 +118,61 @@ describe('a squad\'s finish from its best entry (#841)', () => {
       { squadId: 'bogeys', place: 2, tiedCount: 2, rankedEntryCount: 4 },
     ]));
     expect(finishes).toHaveLength(3);
+  });
+
+  /** The full-scale points a contest's entries give a squad. */
+  const pointsIn = (entries: Parameters<typeof squadContestFinishes>[0], squadId: string, profile: typeof STANDARD_PROFILE = STANDARD_PROFILE) => {
+    const finish = squadContestFinishes(entries).find((row) => row.squadId === squadId);
+    if (!finish) throw new Error(`no finish for ${squadId}`);
+    return pointsOf(profile, finish);
+  };
+
+  it('pays a squad whose own two entries tie for 1st the whole of 1st, and the next squad 3rd, its place on the board', () => {
+    const entries = [
+      { squadId: 'sharks', position: 1 },
+      { squadId: 'sharks', position: 1 },
+      { squadId: 'bears', position: 3 },
+    ];
+    expect(squadContestFinishes(entries)).toEqual([
+      { squadId: 'sharks', place: 1, tiedCount: 1, rankedEntryCount: 3 },
+      { squadId: 'bears', place: 3, tiedCount: 1, rankedEntryCount: 3 },
+    ]);
+    expect(pointsIn(entries, 'sharks')).toBe(1000);
+    expect(pointsIn(entries, 'bears')).toBe(650);
+  });
+
+  it('pays a squad alone in 1st by two entries the whole of 1st on every points method', () => {
+    const entries = [
+      { squadId: 'sharks', position: 1 },
+      { squadId: 'sharks', position: 1 },
+      ...Array.from({ length: 10 }, (_, index) => ({ squadId: `squad-${String(index)}`, position: index + 3 })),
+    ];
+    expect(pointsIn(entries, 'sharks', TOP_TEN_PROFILE)).toBe(250);
+    expect(pointsIn(entries, 'sharks', FIELD_BEATEN_PROFILE)).toBe(120);
+    expect(pointsIn(entries, 'squad-0', FIELD_BEATEN_PROFILE)).toBe(100);
+    expect(pointsIn(entries, 'sharks', CUSTOM)).toBe(500);
+  });
+
+  it('splits a place between the two squads tied there, counting a squad with two entries on it once', () => {
+    const entries = [
+      { squadId: 'sharks', position: 1 },
+      { squadId: 'sharks', position: 1 },
+      { squadId: 'bears', position: 1 },
+      { squadId: 'wolves', position: 4 },
+    ];
+    expect(pointsIn(entries, 'sharks')).toBe(900);
+    expect(pointsIn(entries, 'bears')).toBe(900);
+    expect(squadContestFinishes(entries).find((row) => row.squadId === 'wolves')).toMatchObject({ place: 4, tiedCount: 1 });
+  });
+
+  it('still splits a place with a squad whose better entry scores it higher up', () => {
+    const entries = [
+      { squadId: 'sharks', position: 1 },
+      { squadId: 'sharks', position: 2 },
+      { squadId: 'bears', position: 2 },
+    ];
+    expect(pointsIn(entries, 'sharks')).toBe(1000);
+    expect(pointsIn(entries, 'bears')).toBe(725);
   });
 
   it('gives a contest with no ranked entry no finishes', () => {

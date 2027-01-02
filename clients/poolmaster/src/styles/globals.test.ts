@@ -1,4 +1,8 @@
+import postcss from 'postcss';
+import tailwindcss from 'tailwindcss';
+import resolveConfig from 'tailwindcss/resolveConfig';
 import { describe, expect, it } from 'vitest';
+import tailwindConfig from '../../tailwind.config';
 import themeCss from './globals.css?raw';
 
 const definedTokens = new Set([...themeCss.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));
@@ -89,6 +93,12 @@ function colourOf(value: string, mode: 'light' | 'dark', ground: string): string
   return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
 }
 
+/** The rules Tailwind writes for some classes under the app's own theme. */
+async function cssFor(classes: string): Promise<string> {
+  const plugin = tailwindcss({ ...tailwindConfig, content: [{ raw: classes }], plugins: [] });
+  return (await postcss([plugin]).process('@tailwind utilities;', { from: undefined })).css;
+}
+
 describe('theme file', () => {
   it('defines every token it references, so no setting silently falls back to the inherited colour', () => {
     const undefinedTokens = [...referencedTokens].filter((name) => !definedTokens.has(name));
@@ -170,6 +180,57 @@ describe('theme file', () => {
     expect(contrast(selected, card)).toBeGreaterThanOrEqual(3);
   });
 
+  describe('words on a page or a card', () => {
+    /** The surfaces that carry words of their own colour: navy, and the selected tab's blue. */
+    const HAS_ITS_OWN_WORDS = /inverse|selected/;
+    const GROUNDS = ['--surface-canvas', '--surface-raised'];
+    const surfaces = [...lightTokens.keys()].filter((name) =>
+      /^--(surface-|workflow-.*surface$|status-.*-surface$|table-.*-surface$)/.test(name)
+      && !HAS_ITS_OWN_WORDS.test(name) && !(lightTokens.get(name) ?? '').includes('inverse'));
+
+    it.each(['light', 'dark'] as const)('the accent and the text colour clear 4.5:1 on every surface in %s mode, its tints over the page and over a card', (mode) => {
+      const tooFaint = ['--text-accent', '--text-primary'].flatMap((words) => surfaces.flatMap((surface) => GROUNDS
+        .filter((ground) => {
+          const fill = colourOf(`var(${surface})`, mode, colourOf(`var(${ground})`, mode, ''));
+          return !(contrast(colourOf(`var(${words})`, mode, fill), fill) >= 4.5);
+        })
+        .map((ground) => `${words} on ${surface} over ${ground}`)));
+
+      expect(surfaces).toEqual(expect.arrayContaining([...GROUNDS, '--surface-quiet-strong', '--surface-row-alt', '--table-row-hover-surface']));
+      expect(tooFaint).toEqual([]);
+    });
+
+    it.each([
+      // The yellow of a drawn mark is exempt: an icon or a step's numeral has the same said in words
+      // beside it, and a standings count is yellow by the owner's choice, with its button saying it aloud.
+      ['light', ['--mark-accent']],
+      ['dark', []],
+    ] as const)('in %s mode the only words or marks too pale for a card are %j', (mode, exempt) => {
+      const card = colourOf('var(--surface-raised)', mode, '');
+      const roles = ['--mark-accent', ...[...lightTokens.keys()].filter((name) => name.startsWith('--text-') && !name.includes('-on-'))];
+
+      expect(roles).toContain('--text-accent');
+      expect(roles.filter((name) => !(contrast(colourOf(`var(${name})`, mode, card), card) >= 4.5))).toEqual(exempt);
+    });
+
+    it('draws a yellow mark in the mark colour, so a numeral or an icon does not fall back to the text colour', () => {
+      expect(themeCss).toMatch(/\.accent-mark \{\s*color: var\(--mark-accent\);\s*\}/);
+    });
+
+    it('has no gold fill among the text colours, so a word drawn in it is not a class that exists', async () => {
+      const { textColor } = resolveConfig(tailwindConfig).theme;
+
+      expect(textColor['primary']).not.toHaveProperty('DEFAULT');
+      expect(textColor['accent']).toHaveProperty('DEFAULT', 'var(--text-accent)');
+      expect(await cssFor('text-primary hover:text-primary/50')).toBe('');
+      expect(await cssFor('text-mark-accent')).toBe('');
+      expect(await cssFor('text-primary-foreground')).toContain('var(--primary-foreground)');
+      for (const fill of ['bg-primary', 'bg-primary/10', 'border-primary', 'accent-primary', 'fill-primary', 'bg-accent/30']) {
+        expect(await cssFor(fill)).toMatch(/var\(--(primary|accent)\)/);
+      }
+    });
+  });
+
   it.each(['light', 'dark'] as const)('muted words in a menu clear 4.5:1 in %s mode, on a row at rest and on the one the keyboard is on', (mode) => {
     const ratio = (words: string, ground: string) => contrast(colourOf(`var(${words})`, mode, ''), colourOf(`var(${ground})`, mode, ''));
 
@@ -192,6 +253,18 @@ describe('theme file', () => {
 
       expect(tooFaint(['--notice-title', '--button-secondary-text', ...tones.map((tone) => `--notice-${tone}-text`)], 4.5)).toEqual([]);
       expect(tooFaint(tones.map((tone) => `--notice-${tone}-mark`), 3)).toEqual([]);
+    });
+
+    it.each([
+      ['light', '--surface-inverse'],
+      ['dark', '--surface-inverse'],
+      ['light', '--surface-inverse-deep'],
+      ['dark', '--surface-inverse-deep'],
+    ] as const)('the accent stays gold in %s mode on %s and clears 4.5:1', (mode, ground) => {
+      const fill = colourOf(`var(${ground})`, mode, '');
+
+      expect(navyTokens.get('--text-accent')).toBe('var(--accent-primary)');
+      expect(contrast(colourOf('var(--accent-primary)', mode, fill), fill)).toBeGreaterThanOrEqual(4.5);
     });
 
     it.each(['light', 'dark'] as const)('the loading, empty and failed lines and Try again clear 4.5:1 in %s mode', (mode) => {

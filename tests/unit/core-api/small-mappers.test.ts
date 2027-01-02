@@ -341,12 +341,12 @@ describe('auth mappers', () => {
 
     const dto = toAuthResponse(user, tokens);
 
-    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+    expect(dto.tokens).toEqual({ accessToken: 'a', csrfToken: 'c' });
     expect(dto.user.id).toBe('u1');
   });
 
   it('answers a refresh with the new tokens, never the session id', () => {
-    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', csrfToken: 'c' });
   });
 });
 
@@ -584,6 +584,7 @@ describe('toGamePicksResponse', () => {
     tiebreakerMatchId: null,
     tiebreakerValue: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
+    tiebreakerRefusal: 'LOCKED',
     points: null,
     maxPossiblePoints: null,
     games,
@@ -604,10 +605,11 @@ describe('toGamePicksResponse', () => {
     expect(toGamePicksResponse(view([], null)).slate).toBeNull();
   });
 
-  it('sends a game with no pick as a null pick, and the contest\'s tiebreaker with its range', () => {
+  it('sends a game with no pick as a null pick, and the contest\'s tiebreaker with its range and why it takes no guess', () => {
     const dto = toGamePicksResponse(view([game({})], null));
 
     expect(dto.tiebreaker).toEqual({ kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 });
+    expect(dto.tiebreakerRefusal).toBe('LOCKED');
     expect(dto.games[0]).toEqual(expect.objectContaining({ sportEventRoundMatchId: 'm1', matchNumber: 3, kickoff: ISO, pick: null }));
   });
 

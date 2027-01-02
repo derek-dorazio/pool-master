@@ -15,7 +15,7 @@ function renderPalette({
   iconTone,
   onSelect = vi.fn(),
   value = "trophy",
-}: { disabled?: boolean; iconTone?: "primary"; onSelect?: (key: IconKey) => void; value?: IconKey } = {}) {
+}: { disabled?: boolean; iconTone?: "accent"; onSelect?: (key: IconKey) => void; value?: IconKey } = {}) {
   render(
     <IconPalette<IconKey, (typeof options)[number]>
       aria-label="League icon"

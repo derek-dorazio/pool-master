@@ -11,6 +11,7 @@ import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/d
 import {
   JobStartedAs,
   CodedError, PicksSubmitRefusal,
+  TiebreakerGuessRefusal,
   BackgroundJobType,
   ContestEntryStatus,
   ContestStatus,
@@ -984,6 +985,12 @@ describe('PredictionService — whether the week can still change (#2633)', () =
   });
 });
 
+/** Leaves every game of the week with no time and no lock, as a week still to be scheduled has them. */
+function takeLocksAway({ week, sportEvent }: ReturnType<typeof setup>) {
+  week.putMatches([...week.matches.values()].filter((match) => match.sportEventId === sportEvent.id)
+    .map((match) => ({ ...match, scheduledDate: null, games: match.games.map((game) => ({ ...game, locksAt: null })) })));
+}
+
 describe('PredictionService — after the week\'s first kickoff', () => {
   async function kickedOff() {
     const context = setup();
@@ -1047,6 +1054,52 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     await expect(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 })).resolves.toMatchObject({ tiebreakerValue: 30 });
     context.setNow(at(81));
     await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 35 }), 'CONTEST_ENTRY_LOCKED');
+  });
+
+  it('says why the tiebreaker takes no guess, and null while it does, exactly as a save of a guess is refused or taken, in every state of the week (#4613)', async () => {
+    type Context = ReturnType<typeof setup>;
+    const goLive = (context: Context, hours: number) => { context.setNow(at(hours)); context.setContestStatus(ContestStatus.ACTIVE); };
+    const states: { state: string; arrange?: (context: Context) => unknown; options?: Parameters<typeof setup>[0]; asOtherTeam?: boolean; refusal: TiebreakerGuessRefusal | null; code?: string }[] = [
+      { state: 'a draft week before its first kickoff', refusal: null },
+      { state: 'a submitted week with its tiebreaker game still to start', arrange: async (context) => { await submitFullWeek(context); goLive(context, 3); }, refusal: null },
+      { state: 'a submitted week whose tiebreaker game has locked', arrange: async (context) => { await submitFullWeek(context); goLive(context, 51); }, refusal: TiebreakerGuessRefusal.LOCKED, code: 'CONTEST_ENTRY_LOCKED' },
+      { state: 'a week whose games have no lock yet', arrange: takeLocksAway, refusal: TiebreakerGuessRefusal.GAME_NOT_SET, code: 'CONTEST_ENTRY_LOCKED' },
+      { state: 'a draft week after its first kickoff', arrange: (context) => { goLive(context, 3); }, refusal: TiebreakerGuessRefusal.PICKS_CLOSED, code: 'CONTEST_ENTRY_LOCKED' },
+      { state: 'a final contest', arrange: (context) => { context.setContestStatus(ContestStatus.COMPLETED); }, refusal: TiebreakerGuessRefusal.PICKS_CLOSED, code: 'CONTEST_ENTRY_LOCKED' },
+      { state: 'another team\'s entry', arrange: submitFullWeek, asOtherTeam: true, refusal: TiebreakerGuessRefusal.PICKS_CLOSED, code: 'ENTRY_ACCESS_DENIED' },
+      { state: 'a contest with no tiebreaker', options: { tiebreaker: null }, refusal: TiebreakerGuessRefusal.NO_TIEBREAKER, code: 'CONTEST_TIEBREAKER_NOT_TAKEN' },
+    ];
+    for (const { state, arrange, options, asOtherTeam, refusal, code } of states) {
+      const context = setup(options);
+      await arrange?.(context);
+      const input = asOtherTeam ? { ...context.input, actorUserId: context.bob.id } : context.input;
+
+      expect([state, (await context.service.getGamePicks(input)).tiebreakerRefusal]).toEqual([state, refusal]);
+      const save = context.service.saveGamePicks({ ...input, picks: [], tiebreakerValue: 30 });
+      if (code === undefined) await expect(save).resolves.toMatchObject({ tiebreakerValue: 30, tiebreakerRefusal: null });
+      else await expectRefused(save, code);
+    }
+  });
+
+  it('refuses a guess on a week whose games have no lock yet by saying its game is not set, never that it has started', async () => {
+    const context = setup();
+    takeLocksAway(context);
+    await expect(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 })).rejects.toThrow(/not set yet/);
+  });
+
+  it('calls the tiebreaker of a finished week locked, not still to open, though its game never got a lock', async () => {
+    const context = setup();
+    await submitFullWeek(context);
+    takeLocksAway(context);
+    context.world.sportEvents.set(context.sportEvent.id, { ...expectDefined(context.world.sportEvents.get(context.sportEvent.id)), status: SportEventStatus.COMPLETED });
+
+    expect((await context.service.getGamePicks(context.input)).tiebreakerRefusal).toBe(TiebreakerGuessRefusal.LOCKED);
+  });
+
+  it('takes a save that sends no guess to a contest with no tiebreaker, which clears nothing', async () => {
+    const context = setup({ tiebreaker: null });
+    await expect(context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)], tiebreakerValue: null }))
+      .resolves.toMatchObject({ pickedCount: 1, tiebreakerValue: null });
   });
 
   it('refuses taking the tiebreaker away from a submitted week after the first kickoff with 409 CONTEST_TIEBREAKER_MISSING', async () => {
@@ -1262,7 +1315,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     expect(pickSideOf(monday, AWAY_SIDE).team?.name).toBe('Away 3');
   });
 
-  it('lists each game\'s sides in side order, each with where it plays game 1, its team and no spread on side 2', async () => {
+  it('lists each game\'s sides in side order, each with where it plays game 1 and its team', async () => {
     const context = setup();
     const view = await context.service.getGamePicks(context.input);
     const monday = expectDefined(view.games.find((game) => game.match.id === 'game-3'));
@@ -1270,7 +1323,19 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
       [1, HomeAway.AWAY, 'Away 3'],
       [2, HomeAway.HOME, 'Home 3'],
     ]);
-    expect(pickSideOf(monday, HOME_SIDE).spread).toBeNull();
+  });
+
+  it.each([
+    { pool: 'against the spread', scoring: PICK_EM_ATS_SCORING, shown: [[3.5, -3.5], [0, 0], [null, null]] },
+    { pool: 'straight up', scoring: PICK_EM_SCORING, shown: [[null, null], [null, null], [null, null]] },
+  ])('gives each side its own spread only in a pool against it: $pool (#4613), the favourite\'s below zero, its opponent\'s above, 0 on both of an even line, none on both before it is set', async ({ scoring, shown }) => {
+    const context = setup({ scoring });
+    const { thursday, sunday } = context.games;
+    context.week.putMatches([withHomeAway(thursday, { homeSpread: -3.5 }), withHomeAway(sunday, { homeSpread: 0 })]);
+
+    const { games } = await context.service.getGamePicks(context.input);
+
+    expect(['game-1', 'game-2', 'game-3'].map((id) => expectDefined(games.find((game) => game.match.id === id)).sides.map((side) => side.spread))).toEqual(shown);
   });
 });
 

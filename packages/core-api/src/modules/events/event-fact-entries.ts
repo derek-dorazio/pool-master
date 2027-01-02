@@ -95,7 +95,7 @@ export class EventFactEntries {
     if (sent.length === 0) return;
     if (admin.note === null) {
       // Each fact a fed event's edit changes is a correction, which says why (`eventFactEntryOffersOf`).
-      if (sent.some(({ fact }) => offers[OFFER_OF[fact]].noteRequired)) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of an event\'s name, venue or location needs a note saying why.');
+      if (sent.some(({ fact }) => offers[OFFER_OF[fact]].noteRequired)) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of an event\'s name, venue or location needs a note saying why.', { field: 'note' });
       // Not reached: a fed event's offers all need a note (noteRequired is !owned, and an owned
       // event returned above). An asserted invariant, not a live 500.
       throw new Error(`Sport event ${sportEventId}'s correction is recorded with a note, and none was sent.`);

@@ -47,18 +47,24 @@ export interface SnsMessageVerifierOptions {
   now: Clock;
   /** A message older than this is refused. SNS retries a failed delivery within minutes, so anything older is a replay of a captured message. */
   maxAgeMs: number;
+  /** How long a failed certificate fetch is remembered: until then its messages are refused with no new fetch. */
+  failedFetchKeptMs: number;
 }
 
 export class SnsMessageVerifier {
   private readonly certificates = new Map<string, Promise<string>>();
+  /** The certificate URLs whose fetch failed, and until when each is not fetched again. */
+  private readonly failedUntil = new Map<string, number>();
   private readonly fetchCertificate: (url: string) => Promise<string>;
   private readonly now: Clock;
   private readonly maxAgeMs: number;
+  private readonly failedFetchKeptMs: number;
 
   constructor(options: SnsMessageVerifierOptions) {
     this.fetchCertificate = options.fetchCertificate;
     this.now = options.now;
     this.maxAgeMs = options.maxAgeMs;
+    this.failedFetchKeptMs = options.failedFetchKeptMs;
   }
 
   /**
@@ -67,6 +73,7 @@ export class SnsMessageVerifier {
    */
   async verify(message: SnsMessage): Promise<boolean> {
     if (!isCertificateUrlFor(message) || !this.isRecent(message.Timestamp)) return false;
+    if (this.failedRecently(message.SigningCertURL)) return false;
     // Asked outside the try: a fetch refused inside a unit of work (#3005) is a defect, not a bad signature.
     const fetched = this.certificate(message.SigningCertURL);
     let certificate: string;
@@ -89,14 +96,32 @@ export class SnsMessageVerifier {
     return age <= this.maxAgeMs;
   }
 
-  /** Certificates rarely change, so each is fetched once; a failed fetch is tried again next time. */
+  /** Whether the URL's fetch failed within the kept time; SNS sends a refused message again, past it. */
+  private failedRecently(url: string): boolean {
+    const until = this.failedUntil.get(url);
+    return until !== undefined && this.now().getTime() < until;
+  }
+
+  /** Remembers a failed fetch, and drops the lapsed ones so they do not pile up. */
+  private rememberFailure(url: string): void {
+    const now = this.now().getTime();
+    for (const [failedUrl, until] of this.failedUntil) {
+      if (until <= now) this.failedUntil.delete(failedUrl);
+    }
+    this.failedUntil.set(url, now + this.failedFetchKeptMs);
+  }
+
+  /** Certificates rarely change, so each is fetched once; a failed fetch is tried again once its kept time is over (#4620). */
   private certificate(url: string): Promise<string> {
     let pending = this.certificates.get(url);
     if (!pending) {
       // Leaves the process: refused inside a unit of work (#3005), before the fetch starts.
       pending = leavingTheProcess('sns.fetchCertificate', () => this.fetchCertificate(url));
       this.certificates.set(url, pending);
-      pending.catch(() => { this.certificates.delete(url); });
+      pending.catch(() => {
+        this.certificates.delete(url);
+        this.rememberFailure(url);
+      });
     }
     return pending;
   }

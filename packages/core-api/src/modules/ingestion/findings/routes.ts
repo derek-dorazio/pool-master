@@ -60,7 +60,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'Count sync findings that need an action',
-      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, the findings about the overrides of one of our rows counted once as the one row listFindings shows them as (#3284 slices 7+8), and the background jobs that failed for good and need a root admin (#3309). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league counts in withoutSportLeague. A fixed number of reads.',
+      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, the findings about the overrides of one of our rows counted once as the one row listFindings shows them as (#3284 slices 7+8), the background jobs that failed for good and need a root admin (#3309), and each kind of system email we failed to send, once however many failed (#4595). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league and a kind of failed email count in withoutSportLeague. A fixed number of reads.',
       operationId: 'countProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
     },
@@ -89,7 +89,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       tags: ['Ingestion'],
       summary: 'Resolve, waive or reopen a sync finding',
       description: 'Takes one of the finding\'s offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). '
-        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note.',
+        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, its `details` a `SyncFindingWaiveNoteRefusalDetails` naming the field `waiveNote`, for WAIVE with no note.',
       operationId: 'changeProviderSyncFindingStatus',
       params: FINDING_PARAMS,
       body: schemaRef('ChangeProviderSyncFindingStatusRequest'),

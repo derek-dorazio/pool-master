@@ -34,6 +34,8 @@ describe('refusedFieldOf', () => {
   it.each([
     ['ACCOUNT_EMAIL_TAKEN', 'email'],
     ['ACCOUNT_USERNAME_TAKEN', 'username'],
+    ['ADMIN_OVERRIDE_NOTE_REQUIRED', 'note'],
+    ['SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'waiveNote'],
     ['SQUAD_NAME_TAKEN', 'name'],
     ['SQUAD_NAME_TAKEN', 'teamName'],
     ['CONTEST_ENTRY_NAME_DUPLICATE', 'name'],

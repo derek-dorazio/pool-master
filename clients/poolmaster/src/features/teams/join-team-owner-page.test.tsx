@@ -175,7 +175,7 @@ describe('JoinTeamOwnerPage', () => {
           isActive: true,
           isRootAdmin: false,
         },
-        tokens: { accessToken: 'access', refreshToken: 'refresh' },
+        tokens: { accessToken: 'access' },
       },
     });
 

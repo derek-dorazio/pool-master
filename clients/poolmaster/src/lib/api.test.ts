@@ -193,7 +193,6 @@ describe('poolmaster API client correlation headers', () => {
         new Response(
           JSON.stringify({
             accessToken: 'access-2',
-            refreshToken: 'refresh-2',
             csrfToken: 'csrf-2',
           }),
           {
@@ -253,7 +252,6 @@ describe('poolmaster API client correlation headers', () => {
         new Response(
           JSON.stringify({
             accessToken: 'access-2',
-            refreshToken: 'refresh-2',
             csrfToken: 'csrf-2',
           }),
           {
@@ -312,7 +310,7 @@ describe('poolmaster API client correlation headers', () => {
           return json({ error: { code: 'INVALID_REFRESH_TOKEN', kind: 'NOT_SIGNED_IN', message: 'Invalid or expired refresh token' } }, 401);
         }
         sessionValid = true;
-        return json({ accessToken: 'access-2', refreshToken: 'refresh-2', csrfToken: 'csrf-2' }, 200);
+        return json({ accessToken: 'access-2', csrfToken: 'csrf-2' }, 200);
       }
       if (!sessionValid) {
         return json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', kind: 'NOT_SIGNED_IN', message: 'Invalid or expired access token' } }, 401);

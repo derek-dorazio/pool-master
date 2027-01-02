@@ -238,6 +238,10 @@ export const selectionErrors = {
   tiebreakerOutOfRange: (entryId: string, range: { min: number; max: number }) =>
     new CodedError('CONTEST_TIEBREAKER_OUT_OF_RANGE', `Entry ${entryId}'s tiebreaker guess must be from ${String(range.min)} to ${String(range.max)}`, TIEBREAKER_FIELD),
 
+  /** The tiebreaker opens once its game and that game's lock are set (#4613). */
+  tiebreakerGameNotSet: (entryId: string) =>
+    new CodedError('CONTEST_ENTRY_LOCKED', `The tiebreaker game or its time is not set yet; entry ${entryId}'s tiebreaker cannot be given until it is`),
+
   /** The tiebreaker locks with its game's pick: when a bracket starts (#721), at a week's last kickoff (#717). */
   tiebreakerLocked: (entryId: string) =>
     new CodedError('CONTEST_ENTRY_LOCKED', `The tiebreaker game has started; entry ${entryId}'s tiebreaker can no longer be changed`),

@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { join } from 'node:path';
 import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
@@ -462,6 +464,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
 
     const unexplained = await enter(null);
     expect([unexplained.statusCode, unexplained.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unexplained.json<ErrorEnvelope>().error)).toBe('note');
     expect((await enter('The card was signed for 68.')).statusCode).toBe(200);
     const standing = await prisma.adminOverride.findMany({ where: { enteredByUserId: admin.user.id, status: 'OPEN' }, select: { id: true, fact: true, kind: true } });
     expect(standing).toEqual([{ id: expect.any(String), fact: AdminOverrideFact.STROKE_PLAY_ROUND, kind: AdminOverrideKind.CORRECTION }]);
@@ -479,6 +482,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const venue = (note: string | null) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${sportEventId}`, headers: admin.headers, payload: { venue: 'Old Course', ...(note !== null && { note }) } });
     const unexplainedVenue = await venue(null);
     expect([unexplainedVenue.statusCode, unexplainedVenue.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unexplainedVenue.json<ErrorEnvelope>().error)).toBe('note');
     expect((await venue('Moved to the Old Course.')).statusCode).toBe(200);
     expect(await prisma.adminOverride.findMany({ where: { enteredByUserId: admin.user.id, status: 'OPEN' }, select: { fact: true } })).toEqual([{ fact: AdminOverrideFact.EVENT_VENUE }]);
   });
