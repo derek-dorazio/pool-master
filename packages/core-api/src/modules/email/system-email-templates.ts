@@ -17,6 +17,7 @@ import {
   PickWindowScope,
   DEFAULT_DISPLAY_LOCALE,
   DigestEventState,
+  EventNoticeStage,
   BRAND_COLORS,
   PRODUCT_NAME,
   colorWithAlpha,
@@ -66,18 +67,6 @@ export interface SquadOwnerInviteEmailData {
   inviteUrl: string;
   expiresAt?: Date | string;
   /** Accepting makes them the squad's only owner: a replacement for its sole owner. */
-  soleOwner: boolean;
-}
-
-/** B5: someone with an account was made a co-owner of a squad straight away. */
-export interface SquadOwnerAddedEmailData {
-  userName: string;
-  inviterName: string;
-  squadName: string;
-  leagueName: string;
-  leagueCode: string;
-  leagueHomeUrl: string;
-  /** They are the squad's only owner: they replaced its sole owner. */
   soleOwner: boolean;
 }
 
@@ -498,37 +487,43 @@ export interface ContestSetupTile {
   url: string;
 }
 
-/** C1: a slot set (#2020) starts in `comingUpDays` or less, for a commissioner to plan a contest on it. */
-export interface EventComingUpEmailData {
+/** What an event notice says at either stage: a slot set (#2020), for a commissioner to set up a contest on. */
+interface EventNoticeFacts {
   userName: string;
   leagueName: string;
   event: EmailEventHeader;
-  /** Whether the slot set is open for contests yet: false while its event is a draft. */
-  released: boolean;
-  /** The default setups offered on it, each linking to the event's page, or to the league's contest types page when no page offers it (Q9). */
+  /**
+   * The default setups offered on it. Coming up, each links to the event's page, or to the league's
+   * contest types page when no page offers it (Q9); ready, each opens Create contest with it and the
+   * event chosen.
+   */
   setups: ContestSetupTile[];
   /** The league's contests on last year's edition, with their winners. */
   lastYear: PreviousContestWinners[];
+}
+
+/** C1: the slot set starts in `comingUpDays` or less. */
+interface EventComingUp extends EventNoticeFacts {
+  stage: typeof EventNoticeStage.COMING_UP;
+  /** Whether the slot set is open for contests yet: false while its event is a draft. */
+  released: boolean;
   /** The league's contests page for its commissioners. */
   contestsUrl: string;
 }
 
-/** C2: a default setup can open on a slot set (#2020) starting within `readyDays`, and the league has no contest on that set. */
-export interface EventReadyForContestsEmailData {
-  userName: string;
-  leagueName: string;
-  event: EmailEventHeader;
+/** C2: a default setup can open on a slot set starting within `readyDays`, and the league has no contest on that set. */
+interface EventReady extends EventNoticeFacts {
+  stage: typeof EventNoticeStage.READY;
   /** "89 golfers", or null while the field is empty. */
   field: string | null;
-  /** The default setups offered on it, each opening Create contest with it and the event chosen. */
-  setups: ContestSetupTile[];
-  /** The league's contests on last year's edition, with their winners. */
-  lastYear: PreviousContestWinners[];
   /** The event page offering it, from buildEventPageUrl, or null when no page does. */
   eventPageUrl: string | null;
   /** The league's contest types page, where "See every way to play" goes without an event page. */
   contestTypesUrl: string;
 }
+
+/** The event notice (#4562): one email, told at two stages. */
+export type EventNoticeEmailData = EventComingUp | EventReady;
 
 /** One person in a "New member joined" email. */
 export interface JoinedMember {
@@ -739,7 +734,6 @@ export interface SystemEmailTemplateDataByKey {
   LEAGUE_MEMBER_INVITE: LeagueMemberInviteEmailData;
   LEAGUE_JOIN_SUCCESS: LeagueJoinSuccessEmailData;
   SQUAD_OWNER_INVITE: SquadOwnerInviteEmailData;
-  SQUAD_OWNER_ADDED: SquadOwnerAddedEmailData;
   CONTEST_ENTRY_COMPLETED: ContestEntryCompletedEmailData;
   CONTEST_STARTED_SUMMARY: ContestStartedSummaryEmailData;
   CONTEST_ENTRY_REMINDER: ContestEntryReminderEmailData;
@@ -748,8 +742,7 @@ export interface SystemEmailTemplateDataByKey {
   CONTEST_STANDINGS: ContestStandingsEmailData;
   CONTEST_RESULTS: ContestResultsEmailData;
   CONTEST_EVENT_CHANGED: ContestEventChangedEmailData;
-  EVENT_COMING_UP: EventComingUpEmailData;
-  EVENT_READY_FOR_CONTESTS: EventReadyForContestsEmailData;
+  EVENT_NOTICE: EventNoticeEmailData;
   CONTEST_NOT_OPEN: ContestNotOpenEmailData;
   EVENT_STILL_DRAFT: EventStillDraftEmailData;
   SLOT_RESETTLED_AUTOMATICALLY: SlotResettledAutomaticallyEmailData;
@@ -857,7 +850,6 @@ const EMAIL_RENDERERS: EmailRendererRegistry = {
   LEAGUE_MEMBER_INVITE: renderLeagueMemberInviteEmail,
   LEAGUE_JOIN_SUCCESS: renderLeagueJoinSuccessEmail,
   SQUAD_OWNER_INVITE: renderSquadOwnerInviteEmail,
-  SQUAD_OWNER_ADDED: renderSquadOwnerAddedEmail,
   CONTEST_ENTRY_COMPLETED: renderContestEntryCompletedEmail,
   CONTEST_STARTED_SUMMARY: renderContestStartedSummaryEmail,
   CONTEST_ENTRY_REMINDER: renderContestEntryReminderEmail,
@@ -866,8 +858,7 @@ const EMAIL_RENDERERS: EmailRendererRegistry = {
   CONTEST_STANDINGS: renderContestStandingsEmail,
   CONTEST_RESULTS: renderContestResultsEmail,
   CONTEST_EVENT_CHANGED: renderContestEventChangedEmail,
-  EVENT_COMING_UP: renderEventComingUpEmail,
-  EVENT_READY_FOR_CONTESTS: renderEventReadyForContestsEmail,
+  EVENT_NOTICE: renderEventNoticeEmail,
   CONTEST_NOT_OPEN: renderContestNotOpenEmail,
   EVENT_STILL_DRAFT: renderEventStillDraftEmail,
   SLOT_RESETTLED_AUTOMATICALLY: renderSlotResettledAutomaticallyEmail,
@@ -1130,40 +1121,6 @@ function renderSquadOwnerInviteEmail(
       ...shared,
       ...details.map(([label, value]) => `${label}: ${value}`),
       `${accept}: ${data.inviteUrl}`,
-    ],
-  });
-}
-
-function renderSquadOwnerAddedEmail(
-  data: SquadOwnerAddedEmailData,
-  context: EmailRenderContext,
-): SystemEmailMessage {
-  const { language } = context;
-  const addedKey = data.soleOwner ? 'email.squadOwnerAdded.madeOwner' : 'email.squadOwnerAdded.addedCoOwner';
-  const added = displayString(addedKey, { inviter: data.inviterName, team: data.squadName, league: data.leagueName }, language);
-  const shared = data.soleOwner ? [] : [displayString('email.squadOwnerAdded.shared', undefined, language)];
-  const leagueCode = displayString('email.common.leagueCode', undefined, language);
-  const openLeague = displayString('email.common.openLeague', undefined, language);
-  return buildMessage(context, {
-    templateKey: 'SQUAD_OWNER_ADDED',
-    leagueName: data.leagueName,
-    subject: displayString(data.soleOwner ? 'email.squadOwnerAdded.subjectOwn' : 'email.squadOwnerAdded.subjectCoOwn', { team: data.squadName }, language),
-    preheader: added,
-    title: displayString(data.soleOwner ? 'email.squadOwnerAdded.titleOwn' : 'email.squadOwnerAdded.titleCoOwn', undefined, language),
-    bodyBlocks: [
-      paragraph(greeting(data.userName, language, escapeHtml)),
-      paragraph(displayString(addedKey, { inviter: escapeHtml(data.inviterName), team: strong(data.squadName), league: strong(data.leagueName) }, language)),
-      ...shared.map((line) => paragraph(escapeHtml(line))),
-      detailList([[leagueCode, data.leagueCode]]),
-      button(openLeague, data.leagueHomeUrl),
-    ].join(''),
-    textLines: [
-      greeting(data.userName, language),
-      '',
-      added,
-      ...shared,
-      `${leagueCode}: ${data.leagueCode}`,
-      `${openLeague}: ${data.leagueHomeUrl}`,
     ],
   });
 }
@@ -2040,86 +1997,86 @@ function previousWinnersSentence(previous: PreviousContestWinners, language: str
     : displayString('email.common.previousTie', { winners: listOf(winners, 'conjunction', language), contest: previous.contestName }, language);
 }
 
-function renderEventComingUpEmail(
-  data: EventComingUpEmailData,
-  context: EmailRenderContext,
-): SystemEmailMessage {
-  const { event } = data;
-  const { language } = context;
-  const sentences = [
-    displayString('email.eventComingUp.starts', { event: event.eventName, day: formatDay(event.startsAt, context), league: data.leagueName }, language),
-    ...(data.released ? [] : [displayString('email.eventComingUp.notReleased', undefined, language)]),
-  ];
-  const setupsTitle = displayString('email.eventComingUp.waysToPlay', undefined, language);
-  const lastYear = data.lastYear.map((previous) => previousWinnersSentence(previous, language));
-  const lastYearTitle = displayString('email.common.lastYearIn', { league: data.leagueName }, language);
-  const plan = displayString('email.eventComingUp.planContest', undefined, language);
-  const howItWorks = displayString('email.eventComingUp.howItWorks', undefined, language);
-  return buildMessage(context, {
-    templateKey: 'EVENT_COMING_UP',
-    subject: displayString('email.eventComingUp.subject', { event: event.eventName }, language),
-    preheader: sentences[0] ?? event.eventName,
-    title: displayString('email.eventComingUp.title', undefined, language),
-    leagueName: data.leagueName,
-    eventHeader: event,
-    notAffiliatedWith: [event.sportLeagueName],
-    bodyBlocks: [
-      paragraph(greeting(data.userName, language, escapeHtml)),
-      ...sentences.map((sentence) => paragraph(escapeHtml(sentence))),
-      ...(data.setups.length > 0 ? [sectionTitle(setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, howItWorks))] : []),
-      ...(lastYear.length > 0 ? [sectionTitle(lastYearTitle), ...lastYear.map((sentence) => paragraph(escapeHtml(sentence)))] : []),
-      button(plan, data.contestsUrl),
-    ].join(''),
-    textLines: [
-      greeting(data.userName, language),
-      '',
-      ...sentences,
-      ...(data.setups.length > 0 ? ['', `${setupsTitle}:`, ...data.setups.map(contestTypeTileLine)] : []),
-      ...(lastYear.length > 0 ? ['', `${lastYearTitle}:`, ...lastYear] : []),
-      '',
-      `${plan}: ${data.contestsUrl}`,
-    ],
-  });
+/** What an event notice's stage decides: its words, and where its button goes. */
+interface EventNoticeWords {
+  subject: string;
+  title: string;
+  sentences: string[];
+  /** The heading over the setups, and what each tile's link says. */
+  setupsTitle: string;
+  tileAction: string;
+  button: string;
+  buttonUrl: string;
+  /** The small print under the button: the field, when there is one. */
+  field: string | null;
 }
 
-function renderEventReadyForContestsEmail(
-  data: EventReadyForContestsEmailData,
+function eventNoticeWords(data: EventNoticeEmailData, context: EmailRenderContext): EventNoticeWords {
+  const { language } = context;
+  const event = data.event.eventName;
+  switch (data.stage) {
+    case EventNoticeStage.COMING_UP:
+      return {
+        subject: displayString('email.eventNotice.comingUpSubject', { event }, language),
+        title: displayString('email.eventNotice.comingUpTitle', undefined, language),
+        sentences: [
+          displayString('email.eventNotice.comingUpStarts', { event, day: formatDay(data.event.startsAt, context), league: data.leagueName }, language),
+          ...(data.released ? [] : [displayString('email.eventNotice.comingUpNotReleased', undefined, language)]),
+        ],
+        setupsTitle: displayString('email.eventNotice.comingUpWaysToPlay', undefined, language),
+        tileAction: displayString('email.eventNotice.comingUpHowItWorks', undefined, language),
+        button: displayString('email.eventNotice.comingUpPlanContest', undefined, language),
+        buttonUrl: data.contestsUrl,
+        field: null,
+      };
+    case EventNoticeStage.READY:
+      return {
+        subject: displayString('email.eventNotice.readySubject', { event }, language),
+        title: displayString('email.eventNotice.readyTitle', undefined, language),
+        sentences: [displayString('email.eventNotice.readyIntro', { event, league: data.leagueName }, language)],
+        setupsTitle: displayString('email.eventNotice.readyChooseWayToPlay', undefined, language),
+        tileAction: displayString('email.eventNotice.readySetUp', undefined, language),
+        button: displayString('email.common.seeEveryWayToPlay', undefined, language),
+        buttonUrl: data.eventPageUrl ?? data.contestTypesUrl,
+        field: data.field === null ? null : displayString('email.eventNotice.readyField', { field: data.field }, language),
+      };
+  }
+}
+
+function renderEventNoticeEmail(
+  data: EventNoticeEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
   const { event } = data;
   const { language } = context;
-  const intro = displayString('email.eventReadyForContests.intro', { event: event.eventName, league: data.leagueName }, language);
-  const setupsTitle = displayString('email.eventReadyForContests.chooseWayToPlay', undefined, language);
+  const words = eventNoticeWords(data, context);
   const lastYear = data.lastYear.map((previous) => previousWinnersSentence(previous, language));
   const lastYearTitle = displayString('email.common.lastYearIn', { league: data.leagueName }, language);
-  const field = data.field === null ? null : displayString('email.eventReadyForContests.field', { field: data.field }, language);
-  const seeEveryWayToPlay = displayString('email.common.seeEveryWayToPlay', undefined, language);
-  const setUp = displayString('email.eventReadyForContests.setUp', undefined, language);
   return buildMessage(context, {
-    templateKey: 'EVENT_READY_FOR_CONTESTS',
-    subject: displayString('email.eventReadyForContests.subject', { event: event.eventName }, language),
-    preheader: intro,
-    title: displayString('email.eventReadyForContests.title', undefined, language),
+    templateKey: 'EVENT_NOTICE',
+    subject: words.subject,
+    preheader: words.sentences[0] ?? event.eventName,
+    title: words.title,
     leagueName: data.leagueName,
     eventHeader: event,
     notAffiliatedWith: [event.sportLeagueName],
     bodyBlocks: [
       paragraph(greeting(data.userName, language, escapeHtml)),
-      paragraph(escapeHtml(intro)),
-      ...(data.setups.length > 0 ? [sectionTitle(setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, setUp))] : []),
+      ...words.sentences.map((sentence) => paragraph(escapeHtml(sentence))),
+      ...(data.setups.length > 0 ? [sectionTitle(words.setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, words.tileAction))] : []),
       ...(lastYear.length > 0 ? [sectionTitle(lastYearTitle), ...lastYear.map((sentence) => paragraph(escapeHtml(sentence)))] : []),
-      button(seeEveryWayToPlay, data.eventPageUrl ?? data.contestTypesUrl),
-      ...(field === null ? [] : [smallPrint(field)]),
+      button(words.button, words.buttonUrl),
+      ...(words.field === null ? [] : [smallPrint(words.field)]),
     ].join(''),
     textLines: [
       greeting(data.userName, language),
       '',
-      intro,
-      ...(data.setups.length > 0 ? ['', `${setupsTitle}:`, ...data.setups.map(contestTypeTileLine)] : []),
+      ...words.sentences,
+      ...(data.setups.length > 0 ? ['', `${words.setupsTitle}:`, ...data.setups.map(contestTypeTileLine)] : []),
       ...(lastYear.length > 0 ? ['', `${lastYearTitle}:`, ...lastYear] : []),
       '',
-      `${seeEveryWayToPlay}: ${data.eventPageUrl ?? data.contestTypesUrl}`,
-      ...(field === null ? [] : [field]),
+      `${words.button}: ${words.buttonUrl}`,
+      ...(words.field === null ? [] : [words.field]),
     ],
   });
 }

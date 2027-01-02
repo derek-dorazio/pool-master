@@ -49,6 +49,7 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: 'match-2',
+    tiebreakerSeriesFormat: 'SINGLE_GAME',
     bracket: null,
     games: [previewGame(1), previewGame(2)],
     ...overrides,

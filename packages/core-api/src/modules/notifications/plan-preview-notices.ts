@@ -25,7 +25,7 @@ import {
   type EmailService,
 } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { easternDateOf, easternDayOf } from './overnight-day';
+import { easternDateOf, easternDayOf } from '../../core/eastern-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 

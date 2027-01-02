@@ -518,6 +518,25 @@ describeRepositoryContract<OutboxWorld>(
       });
     });
 
+    describe('EmailMessageRepository.countRecordedByLeagueSince', () => {
+      it('counts the league\'s emails of the templates recorded at or after the time, skipped ones included, and not an earlier one, another template\'s or another league\'s', async () => {
+        const w = world();
+        const inOther = { leagueId: w.otherLeagueId, about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: w.otherLeagueId, championshipYear: 2026 } } as const;
+        // Times past any other file's email, and apart from the window cases' own.
+        const since = new Date('2090-01-01T00:00:00.000Z');
+        const at = (minutes: number) => new Date(since.getTime() + minutes * MINUTE);
+        const { templateKey, recipientEmail, about, leagueId, fromName, fromAddress } = queued(w);
+        await w.recordedAt(at(0), queued(w));
+        await w.recordedAt(at(1), { templateKey, recipientEmail, about, leagueId, fromName, fromAddress, status: EmailMessageStatus.SKIPPED, skipReason: 'EMAIL_DISABLED' });
+        await w.recordedAt(at(2), move(w, w.sportEventId, DUE));
+        await w.recordedAt(at(-1), queued(w));
+        await w.recordedAt(at(3), queued(w, inOther));
+
+        await expect(w.messages.countRecordedByLeagueSince({ leagueId: w.leagueId, templateKeys: ['YEAR_IN_REVIEW'], since })).resolves.toBe(2);
+        await expect(w.messages.countRecordedByLeagueSince({ leagueId: w.leagueId, templateKeys: ['YEAR_IN_REVIEW', 'CONTEST_EVENT_CHANGED'], since })).resolves.toBe(3);
+      });
+    });
+
     describe('EmailSuppressionRepository.suppress', () => {
       it('adds the address lower-cased once, the first reason standing', async () => {
         const { suppressions } = world();

@@ -143,7 +143,7 @@ describe("NavigationBar", () => {
     expect(links[0]).toHaveAttribute("href", "/league/abc");
     expect(screen.getByTestId("navigation-bar-mode")).toHaveTextContent("Commissioner tools");
     // Its gold reads on the dark bar only while it says it is on one.
-    expect(screen.getByTestId("navigation-bar-mode")).toHaveAttribute("data-surface", "inverse");
+    expect(screen.getByTestId("navigation-bar-first")).toHaveAttribute("data-surface", "inverse");
   });
 
   it("holds the way out and the mode's mark outside the scrolling items, and draws the mode's name from the sm width up while still reading it out", () => {
@@ -179,12 +179,23 @@ describe("NavigationBar", () => {
     expect(screen.getByTestId("nav-teams")).toHaveAttribute("aria-current", "true");
   });
 
+  it.each([
+    ["light", "default"],
+    ["manage", "inverse"],
+  ] as const)("says in %s mode that both its rows are a %s surface, so what is on them, the focus ring included, takes that surface's colours", (mode, surface) => {
+    const rows = { label: "Menu", items: manageItems, current: "findings", second: { label: "Inside", items: manageItems, current: "sports" } };
+    showBar(mode === "light" ? { mode, ...rows } : { mode, modeName: "Manage", ...rows });
+
+    expect(screen.getByTestId("navigation-bar-first")).toHaveAttribute("data-surface", surface);
+    expect(screen.getByTestId("navigation-bar-second")).toHaveAttribute("data-surface", surface);
+  });
+
   it("names Manage mode in its bar and gives it no way out", () => {
     const nav = showBar({ mode: "manage", label: "Manage", modeName: "Manage", items: manageItems, current: "findings" });
 
     expect(nav).toHaveAttribute("data-mode", "manage");
     expect(screen.getByTestId("navigation-bar-mode")).toHaveTextContent("Manage");
-    expect(screen.getByTestId("navigation-bar-mode")).toHaveAttribute("data-surface", "inverse");
+    expect(screen.getByTestId("navigation-bar-first")).toHaveAttribute("data-surface", "inverse");
     expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/findings", "/sports", "/customers"]);
   });
 

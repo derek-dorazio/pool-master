@@ -66,7 +66,7 @@ export interface ContestPorts {
   /** Whether a contest's championship year takes no change any more (#4017): asked by its Re-settle. */
   readonly championshipYears: ChampionshipYearFrozenRead;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
-  readonly contestEntries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'holdsABox' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad' | 'findNamesByContest' | 'findSubmitted' | 'findSubmittedOfSlot' | 'lockLeagueAndEnteredTeams'>;
+  readonly contestEntries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countNeverSubmitted' | 'countByContests' | 'create' | 'delete' | 'edit' | 'holdsABox' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad' | 'findNamesByContest' | 'findSubmitted' | 'findSubmittedOfSlot' | 'lockLeagueAndEnteredTeams'>;
   readonly entriesWithSquads: EntryWithSquadReads;
   readonly rosterPicks: RosterPickReads;
   readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntryAndEvent' | 'saveSettled'>;

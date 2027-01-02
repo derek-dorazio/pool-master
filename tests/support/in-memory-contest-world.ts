@@ -44,7 +44,7 @@ import type {
   UserRepository,
   EventSlotPlay,
 } from '@poolmaster/shared/db';
-import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind, markSlotsAfterEnd } from '@poolmaster/shared/domain';
 import { sumSlotStandingsByEntry } from './slot-totals';
 import { contestEntryRefusal, ContestEntryRefusal, LeagueStatus,
   entrySlotIdsOf,
@@ -57,6 +57,8 @@ import { contestEntryRefusal, ContestEntryRefusal, LeagueStatus,
   LeagueRole,
   isActiveAccount,
   SeasonSlotStatus,
+  type SeriesFormat,
+  type SlotKind,
   ContestType,
   TemplateCoverageMode,
   Sport,
@@ -187,7 +189,7 @@ export class InMemoryContestWorld {
   readonly sportLeagueNames = new Map<string, string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
-  readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date; locksAt?: Date | null }>();
+  readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date; locksAt?: Date | null; slotKind?: SlotKind; seriesFormat?: SeriesFormat }>();
   /** The event's tiers, per sport event — what `countTiersOfSet` counts. */
   readonly eventTiers = new Map<string, SetTier[]>();
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
@@ -832,6 +834,8 @@ export class InMemoryContestWorld {
           .filter((entry) => entry.squadId === squadId && contestIds.includes(entry.contestId))
           .sort((left, right) => left.contestId.localeCompare(right.contestId) || left.entryNumber - right.entryNumber),
       countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
+      countNeverSubmitted: async (contestId) =>
+        [...this.entries.values()].filter((entry) => entry.contestId === contestId && !entry.slots.some((slot) => slot.status === 'SUBMITTED')).length,
       countByContests: async (contestIds) => new Map(contestIds.map((contestId) => [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId).length])),
       // A lock: one process has no other writer to wait for.
       lockLeagueAndEnteredTeams: async () => true,
@@ -1113,6 +1117,7 @@ export class InMemoryContestWorld {
       status: transition.to,
       ...(transition.openedAt && { openedAt: transition.openedAt }),
       ...(transition.endsAt && { endsAt: transition.endsAt }),
+      ...(transition.endedEarlyOnContestSeasonSlotId !== undefined && { coveredSlots: markSlotsAfterEnd(existing.coveredSlots, transition.endedEarlyOnContestSeasonSlotId) }),
     });
     if (transition.nextReminderAt) this.reminderChecks.set(id, transition.nextReminderAt);
     return true;

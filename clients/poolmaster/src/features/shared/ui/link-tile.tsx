@@ -5,7 +5,7 @@ import { cn } from "./class-names";
 import { TILE_PADDING, type TilePadding } from "./tile-styles";
 
 const linkTileVariants = cva(
-  "block h-full rounded-lg border bg-[var(--workflow-default-surface)] transition hover:border-[color:var(--status-active-border)] hover:bg-[var(--workflow-default-hover-surface)] active:border-[color:var(--status-active-border)] active:bg-[var(--workflow-default-hover-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "block h-full rounded-lg border bg-[var(--workflow-default-surface)] transition hover:border-[color:var(--status-active-border)] hover:bg-[var(--workflow-default-hover-surface)] active:border-[color:var(--status-active-border)] active:bg-[var(--workflow-default-hover-surface)] focus-ring-spaced",
   {
     variants: {
       emphasis: {

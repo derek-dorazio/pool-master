@@ -141,7 +141,7 @@ function EnumColumnFilter<TData>({ column, label, table, testId }: ColumnFilterP
         />
         {displayString('page.shared.columnFilterSelectAll')}
       </label>
-      <div className="grid max-h-60 gap-1.5 overflow-y-auto">
+      <div className="grid max-h-60 gap-1.5 overflow-y-auto p-1.5">
         {shown.map((option) => (
           <label className="flex items-center gap-2" key={option.value}>
             <Checkbox

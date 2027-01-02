@@ -10,7 +10,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { LeagueContextResponse } from '@poolmaster/shared/dto';
+import type { LeagueContextResponse, TeamOwnerInvitationResponse } from '@poolmaster/shared/dto';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -42,6 +42,16 @@ const leave = (user: TestUserResult, leagueId: string) =>
 const inviteOwner = (user: TestUserResult, leagueId: string, squadId: string, email: string) =>
   getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/owner-invitations`, headers: user.headers, payload: { email } });
 
+const acceptAsOwner = (user: TestUserResult, inviteCode: string) =>
+  getApp().inject({ method: 'POST', url: '/api/v1/team-invitations/accept', headers: user.headers, payload: { inviteCode } });
+
+/** Invites `invitee` onto the team; answers the code their emailed link carries. */
+async function ownerInviteCode(inviter: TestUserResult, leagueId: string, squadId: string, invitee: TestUserResult): Promise<string> {
+  const invited = await inviteOwner(inviter, leagueId, squadId, invitee.user.email);
+  expect(invited.statusCode).toBe(201);
+  return invited.json<TeamOwnerInvitationResponse>().invitation.inviteCode;
+}
+
 /**
  * A league run by its commissioner, with a join link, and team S: U1 joined by the link and owns
  * it, and U2, invited onto it as a co-owner, has left the league again, so S is active for U1
@@ -59,7 +69,7 @@ async function teamWithFormerCoOwner(name: string) {
   });
   expect((await accept(u1, link.inviteCode)).statusCode).toBe(201);
   const { squadId } = await getPrisma().squadMembership.findFirstOrThrow({ where: { leagueId, userId: u1.user.id } });
-  expect((await inviteOwner(u1, leagueId, squadId, u2.user.email)).statusCode).toBe(201);
+  expect((await acceptAsOwner(u2, await ownerInviteCode(u1, leagueId, squadId, u2))).statusCode).toBe(201);
   expect((await leave(u2, leagueId)).statusCode).toBe(200);
   // The joins' at-once emails are jobs (#3446) whose outbox rows take a key-share lock on the
   // league: run them now, so none is still running while a test counts the sessions it blocks.
@@ -81,13 +91,14 @@ describe('a team held by a settle or a new entry (key share)', () => {
   it('lets an owner rejoin, an owner leave, a co-owner be seated and a commissioner inactivate the team without waiting for the settle', async () => {
     const { commissioner, u1, u2, leagueId, squadId, inviteCode } = await teamWithFormerCoOwner('Key Share Seats');
     const invitee = await createTestUser({ displayName: 'Key Share Seats Invitee' });
+    const ownerCode = await ownerInviteCode(u1, leagueId, squadId, invitee);
     const settle = holdTeam(squadId, 'KEY SHARE');
     await settle.ready;
 
     // Each answers while the settle still holds the team; one that waited would answer BUSY_TRY_AGAIN.
     expect((await accept(u2, inviteCode)).statusCode).toBe(201);
     expect((await leave(u1, leagueId)).statusCode).toBe(200);
-    expect((await inviteOwner(u2, leagueId, squadId, invitee.user.email)).statusCode).toBe(201);
+    expect((await acceptAsOwner(invitee, ownerCode)).statusCode).toBe(201);
     const inactivated = await getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/inactivate`, headers: withoutJsonBodyHeaders(commissioner.headers) });
     expect(inactivated.statusCode).toBe(200);
     await settle.release();

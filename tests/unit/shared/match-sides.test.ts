@@ -15,6 +15,10 @@ import {
   seriesGameStateOf,
   matchHomeAwayOf,
   matchScoreOf,
+  isDecidedTiebreakerSeries,
+  isGameInTiebreakerTotal,
+  movesTiebreakerTotal,
+  tiebreakerTotalOf,
   leadingParticipantId,
   winnerOfSides,
   opposingSideOf,
@@ -194,6 +198,65 @@ describe('a side\'s score in the match', () => {
     ];
     expect([matchScoreOf({ slot: twoLegs, sides, games: legs }, 1), matchScoreOf({ slot: twoLegs, sides, games: legs }, 2)]).toEqual([5, 5]);
     expect(matchScoreOf({ slot: twoLegs, sides, games: [game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 1), sideResult(2, 0)])] }, 1)).toBeNull();
+  });
+});
+
+/** A match of sides 1 and 2, its slot won by `seriesFormat`, with Games by score, side 1's first; a Game with none is still to play. */
+function tiebreakerMatch(seriesFormat: SeriesFormat, scores: ReadonlyArray<readonly [number | null, number | null] | null>, status: MatchStatus = MatchStatus.COMPLETED) {
+  const games = scores.map((score, index) => (score === null
+    ? game(index + 1, MatchStatus.SCHEDULED, [])
+    : game(index + 1, MatchStatus.COMPLETED, [sideResult(1, score[0]), sideResult(2, score[1])])));
+  const seriesGames = seriesFormat === SeriesFormat.SINGLE_GAME ? 1 : Math.max(2, scores.length);
+  return {
+    id: 'match-1',
+    status,
+    slot: roundSlot(SlotKind.FINAL, { seriesFormat, seriesGames, tiebreakerMatchId: 'match-1' }),
+    sides: [1, 2].map((sideNumber) => ({ id: `side-${String(sideNumber)}`, sideNumber, sportEventParticipantId: `team-${String(sideNumber)}`, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: null })),
+    games,
+  };
+}
+
+describe('what a tiebreaker is measured against (#4622)', () => {
+  it.each([
+    ['a single game: both teams\' points', SeriesFormat.SINGLE_GAME, [[24, 17]], 41],
+    ['a best-of series: the last game played, never the games won or an earlier game', SeriesFormat.BEST_OF, [[101, 90], [95, 99], [120, 111], [88, 97], [104, 92], [108, 104]], 212],
+    ['a series its winner ended early: the last game played, not the scheduled one after it', SeriesFormat.BEST_OF, [[101, 90], [102, 99], null], 201],
+    ['a tie over two legs: every leg together', SeriesFormat.AGGREGATE, [[2, 1], [0, 3]], 6],
+  ] as const)('is, for %s', (_name, format, scores, total) => {
+    expect(tiebreakerTotalOf(tiebreakerMatch(format, scores))).toBe(total);
+  });
+
+  it('is nothing while the match is not complete, or when the game it is read from lacks a team\'s score', () => {
+    expect(tiebreakerTotalOf(tiebreakerMatch(SeriesFormat.BEST_OF, [[101, 90]], MatchStatus.IN_PROGRESS))).toBeNull();
+    expect(tiebreakerTotalOf(tiebreakerMatch(SeriesFormat.SINGLE_GAME, [[21, null]]))).toBeNull();
+    expect(tiebreakerTotalOf(tiebreakerMatch(SeriesFormat.BEST_OF, [null, null]))).toBeNull();
+    expect(tiebreakerTotalOf({ ...tiebreakerMatch(SeriesFormat.SINGLE_GAME, [[24, 17]]), sides: [] })).toBeNull();
+  });
+
+  it('moves with the last game\'s score in a decided series, whoever won it, and not with an earlier game\'s', () => {
+    const match = tiebreakerMatch(SeriesFormat.BEST_OF, [[101, 90], [102, 99]]);
+    const before = match.games.map(seriesGameStateOf);
+    const withGame = (gameNumber: number, score: number) => before.map((each) => (each.gameNumber === gameNumber
+      ? { ...each, sides: each.sides.map((side) => (side.sideNumber === 1 ? { ...side, score } : side)) } : each));
+
+    expect(movesTiebreakerTotal(match, before, withGame(2, 110))).toBe(true);
+    expect(movesTiebreakerTotal(match, before, withGame(1, 110))).toBe(false);
+    expect([isGameInTiebreakerTotal(match, before, 'game-2'), isGameInTiebreakerTotal(match, before, 'game-1')]).toEqual([true, false]);
+  });
+
+  it('moves with no game of a series still being played, or one its slot does not name as its tiebreaker, or of a single game', () => {
+    const playing = tiebreakerMatch(SeriesFormat.BEST_OF, [[101, 90], [102, 99]], MatchStatus.IN_PROGRESS);
+    const decided = tiebreakerMatch(SeriesFormat.BEST_OF, [[101, 90], [102, 99]]);
+    const another = { ...decided, slot: { ...decided.slot, tiebreakerMatchId: 'match-2' } };
+    const single = tiebreakerMatch(SeriesFormat.SINGLE_GAME, [[24, 17]]);
+
+    for (const match of [playing, another, single]) {
+      const games = match.games.map(seriesGameStateOf);
+      expect(isDecidedTiebreakerSeries(match)).toBe(false);
+      expect(movesTiebreakerTotal(match, games, [])).toBe(false);
+      expect(games.some((each) => isGameInTiebreakerTotal(match, games, each.id))).toBe(false);
+    }
+    expect(isDecidedTiebreakerSeries(decided)).toBe(true);
   });
 });
 

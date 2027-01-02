@@ -306,17 +306,19 @@ describe('a board of several weeks keeps what its settled weeks saved apart from
     {
       board: 'pick\'em', table: 'contest_entry_slot_standings', rules: storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
       read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getPickEmLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
-      before: ['1', '0'], after: ['2', '1'],
+      before: ['1', '1', '0'], after: ['2', '2', '1'],
     },
     {
       board: 'survivor', table: 'contest_entry_slot_survivor_standings', rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
       read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getSurvivorLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
-      before: ['1', '0'], after: ['2', '0'],
+      before: ['1', '1', '0'], after: ['2', '2', '0'],
     },
   ])('reads a $board board\'s settled week once, in one statement of saved rows alone: not again when a game of the open week is scored, and again after the settled week\'s Re-settle', async ({ table, rules, read, before, after }) => {
     const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
     const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
     const { contest, viewerId, settle, resettle } = await contestWithPicks(event.id, rules, [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+      // A second entry left after week 1, so a survivor plays on (#4625).
       [[first, HOME_SIDE], [second, HOME_SIDE]],
       [[first, AWAY_SIDE], [second, HOME_SIDE]],
     ]);
@@ -352,12 +354,12 @@ describe('a board of several weeks keeps what its settled weeks saved apart from
 describe('a week that settles while a board is being computed is counted once (#4098)', () => {
   const boards = [
     {
-      board: 'pick\'em', afterTwoWeeks: ['2', '1'], rules: storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
+      board: 'pick\'em', afterTwoWeeks: ['2', '2', '1'], rules: storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
       read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getPickEmLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
     },
     {
       // The entry that lost week 1 is out, so week 2 adds nothing to it.
-      board: 'survivor', afterTwoWeeks: ['2', '0'], rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
+      board: 'survivor', afterTwoWeeks: ['2', '2', '0'], rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
       read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getSurvivorLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
     },
   ];
@@ -367,6 +369,8 @@ describe('a week that settles while a board is being computed is counted once (#
     const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
     const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
     const seeded = await contestWithPicks(event.id, rules, [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+      // A second entry left after week 1, so a survivor plays on (#4625).
       [[first, HOME_SIDE], [second, HOME_SIDE]],
       [[first, AWAY_SIDE], [second, HOME_SIDE]],
     ]);
@@ -397,7 +401,7 @@ describe('a week that settles while a board is being computed is counted once (#
     const racingRead = await read(service, contest.id, viewerId);
 
     expect(racingRead).toEqual(await read(freshService(), contest.id, viewerId));
-    expect(racingRead).toEqual(['1', '0']);
+    expect(racingRead).toEqual(['1', '1', '0']);
   });
 
   it.each(boards)('shows a $board board\'s week once when its settle commits after the key was read and before the contest is, with a settled part already kept', async ({ rules, read }) => {
@@ -409,7 +413,7 @@ describe('a week that settles while a board is being computed is counted once (#
 
     const racingRead = await read(service, contest.id, viewerId);
 
-    expect([before, racingRead]).toEqual([['1', '0'], ['1', '0']]);
+    expect([before, racingRead]).toEqual([['1', '1', '0'], ['1', '1', '0']]);
     expect(racingRead).toEqual(await read(freshService(), contest.id, viewerId));
   });
   it.each(boards)('shows a $board board\'s second week once when its settle commits before the contest is read, with the first week\'s part already kept', async ({ rules, read, afterTwoWeeks }) => {
@@ -526,6 +530,8 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
     const { contest, settle, openedRow } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [
       [[first, HOME_SIDE], [second, HOME_SIDE]],
       [[first, AWAY_SIDE], [second, HOME_SIDE]],
+      // A second entry left after week 1, so the contest plays on (#4625).
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
     ]);
     const week1SlotId = expectDefined(contest.coveredSlots[0]).seasonSlotId;
     await passSlotKickoffs(getPrisma(), event.id, week1SlotId);

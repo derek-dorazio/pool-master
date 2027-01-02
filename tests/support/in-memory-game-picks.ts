@@ -131,6 +131,7 @@ export class InMemoryGamePicks {
       const existing = this.world.seasonSlots.get(match.slot.seasonSlotId);
       this.world.seasonSlots.set(match.slot.seasonSlotId, {
         ...existing, sportEventId: match.sportEventId, slotDefinitionId: match.slot.slotDefinitionId, status: existing?.status ?? SeasonSlotStatus.SCHEDULED,
+        slotKind: match.slot.slotKind, seriesFormat: match.slot.seriesFormat,
         // A slot with no lock of its own locks at its Games' earliest lock (#3078), none while they have none.
         ...(existing?.locksAt !== undefined || existing?.startsAt !== undefined ? {} : { locksAt: this.earliestLockOf(match.slot.seasonSlotId, match) }),
       });

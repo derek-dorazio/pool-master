@@ -22,10 +22,12 @@ import {
   PlayInOutcome,
   ContestType,
   LeaderboardKind,
+  SeriesFormat,
   SportEventStatus,
   contestEntrySlotTiebreaker,
   type ContestEntry,
   type ContestScoring,
+  type SportEventRoundMatchResults,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
@@ -67,6 +69,21 @@ const FINAL_T1_70_66 = new Map<number, GameResult>([[7, { home: 'T1', away: 'T2'
 
 const CHALK: Array<[number, string]> = [[1, 'T1'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T1'], [6, 'T2'], [7, 'T1']];
 const CARA: Array<[number, string]> = [[1, 'T8'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T4'], [6, 'T2'], [7, 'T2']];
+
+/** A played single-game final as a best-of-seven with these Games, each given T1's score first. */
+function asSeriesFinal(match: SportEventRoundMatchResults, scores: ReadonlyArray<readonly [number, number]>): SportEventRoundMatchResults {
+  const [gameOne] = match.games;
+  return {
+    ...match,
+    slot: { ...match.slot, seriesGames: 7, seriesFormat: SeriesFormat.BEST_OF },
+    games: scores.map(([home, away], index) => ({
+      ...gameOne,
+      id: `m7-g${String(index + 1)}`,
+      gameNumber: index + 1,
+      sideResults: gameOne.sideResults.map((result) => ({ ...result, score: result.sideNumber === AWAY_SIDE ? away : home })),
+    })),
+  };
+}
 
 function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null>; seats?: EventBracketSeats } = {}) {
   const world = new InMemoryContestWorld();
@@ -135,6 +152,11 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     setNow: (when: Date) => { now = when; },
     play: (...rounds: Array<ReadonlyMap<number, GameResult>>) => {
       for (const results of rounds) games.putMatches(withResults([...games.matches.values()], results));
+    },
+    /** The bracket played by its chalk to a best-of-seven final, each of its Games by its score, T1's first. */
+    playSeriesFinal: (scores: ReadonlyArray<readonly [number, number]>) => {
+      for (const results of [ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66]) games.putMatches(withResults([...games.matches.values()], results));
+      games.putMatches([...games.matches.values()].map((match) => (match.id === 'm7' ? asSeriesFinal(match, scores) : match)));
     },
     /** The event and its covered slots complete, as the slot refresh moves them (18.A). */
     completeEvent: () => world.setEventStatus(sportEvent.id, SportEventStatus.COMPLETED),
@@ -274,6 +296,32 @@ describe('loadBracketStandings', () => {
     ]);
     expect(standings.tiebreakerActual).toBe(136);
     expect(standings.entries[0].score).toMatchObject({ correctPickCount: 7, decidedPickCount: 7 });
+  });
+
+  it('breaks the tie by the combined score of the last game when the final is a best-of series, never by its games won', async () => {
+    const context = setup();
+    context.enter('Ann', 1, CHALK, 212);
+    context.enter('Ben', 1, CHALK, 9);
+    context.playSeriesFinal([[101, 90], [95, 99], [120, 111], [88, 97], [104, 92], [108, 104]]);
+
+    const standings = await standingsOf(context);
+
+    // T1 wins 4 games to 2, the last of them 108 to 104: 212. Against the 6 games won, Ben's 9 would rank first.
+    expect(standings.tiebreakerActual).toBe(212);
+    expect(rows(standings).map(([name, , , place]) => [name, place])).toEqual([
+      ['Ann', '1'], ['Alice', '2'], ['Bob', '3'], ['Ben', '4'], ['Cara', '5'],
+    ]);
+  });
+
+  it('leaves entries level on points sharing their place while the played final has no result to read', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    const gameResults = { ...context.deps.gameResults, matchResults: async () => null };
+
+    const standings = await standingsOf({ ...context, deps: { ...context.deps, gameResults } });
+
+    expect(standings.tiebreakerActual).toBeNull();
+    expect(rows(standings).map(([name, , , place]) => [name, place])).toEqual([['Alice', 'T1'], ['Bob', 'T1'], ['Cara', '3']]);
   });
 });
 
@@ -567,7 +615,7 @@ describe('ContestService.getBracketLeaderboard', () => {
 
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
-    expect(leaderboard).toMatchObject({ contestId: context.contest.id, events: [expect.objectContaining({ sportEventId: context.sportEvent.id })], eventCancelled: false, finalTotalPoints: null });
+    expect(leaderboard).toMatchObject({ contestId: context.contest.id, events: [expect.objectContaining({ sportEventId: context.sportEvent.id })], eventCancelled: false, finalTotalPoints: null, tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME });
     expect(leaderboard.entries.map((row) => [row.name, row.displayPosition, row.totalText, bracketOf(row).maxPossiblePoints])).toEqual([
       ['Alice', 'T1', '8', 12],
       ['Bob', 'T1', '8', 12],

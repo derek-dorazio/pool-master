@@ -237,6 +237,21 @@ describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () 
     await expect(contests().countDueOnSeasonSlot({ ...slot, seasonSlotId: randomUUID() })).resolves.toBe(0);
   });
 
+  it('[ended-early] ContestRepository.findDueOnSeasonSlot and countDueOnSeasonSlot leave out a contest that ended early on a finished slot after its end that it never took in, and answer it once it took that slot in below the slot\'s revision (#4625)', async () => {
+    const { season, week1, week2, otherWeek } = await reach();
+    const ended = await contestOnSlots(season, [week1, week2], { status: ContestStatus.COMPLETED });
+    const endSlot = await getPrisma().contestSeasonSlot.findFirstOrThrow({ where: { contestId: ended.id, sportLeagueSeasonCompetitionSlotId: week1 }, select: { id: true } });
+    await getPrisma().contest.update({ where: { id: ended.id }, data: { endedEarlyOnContestSeasonSlotId: endSlot.id } });
+    const slot = { seasonSlotId: week2, resultsRevision: 1, finished: true };
+    const due = async () => [(await contests().findDueOnSeasonSlot(slot)).map((contest) => contest.id), await contests().countDueOnSeasonSlot(slot)];
+
+    // Week 2 is covered, finished and never taken in, but comes after the week the contest ended on.
+    expect(await due()).toEqual([[season.contest.id, otherWeek.id], 2]);
+
+    await takenInAt(ended.id, week2, 0);
+    expect(await due()).toEqual([[season.contest.id, otherWeek.id, ended.id], 3]);
+  });
+
   it('[in-play] ContestRepository.findDueOnSeasonSlot lists only the contests that took the slot in at a lower revision while the slot is still played, a squares contest on one of its Games among them, and countDueOnSeasonSlot counts them, leaving out every contest that never took it in', async () => {
     const { week1, open, active } = await reach();
     const squares = await getPrisma().contest.findFirstOrThrow({ where: { contestType: ContestType.SQUARES, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: week1 } } }, select: { id: true } });

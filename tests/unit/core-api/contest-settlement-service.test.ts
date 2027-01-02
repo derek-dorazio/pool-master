@@ -40,6 +40,7 @@ import {
   type ContestCoveredSlot,
   type ContestScoring,
   BackgroundJobType,
+  markSlotsAfterEnd,
   slotsDueOf,
   TiebreakerKind,
   type ContestTiebreaker,
@@ -721,6 +722,27 @@ describe('ContestSettlementService.settleContest — a field contest over severa
     expect(w.standings).toEqual([]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null, notLive: false, yearClosed: false, corrected: [] });
+  });
+
+  it('takes in a finished slot after the one the contest ended early on as it stands, settling nothing on it, so the contest is not due on it again (#4625, #4553)', async () => {
+    const w = twoEvents();
+    w.finish(SLOT);
+    await settle(w);
+    const frozen = structuredClone(w.slotStandings);
+    // Ended on its first slot, with the Open's first slot finished since and its results corrected once.
+    w.contests.set('majors', { ...w.contest(), status: ContestStatus.COMPLETED, coveredSlots: markSlotsAfterEnd(w.contest().coveredSlots, ENTRY_SLOT) });
+    w.finish(OPEN_ROUND_ONE.seasonSlotId);
+    w.resultsRevisions.set(OPEN_ROUND_ONE.seasonSlotId, 1);
+    w.revisionWrites.mockClear();
+
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0, corrected: [] });
+
+    expect(w.revisionWrites.mock.calls.flatMap(([, slots]) => slots.map((slot) => [slot.contestSeasonSlotId, slot.resultsRevision]))).toEqual([[OPEN_SLOT, 1]]);
+    expect(w.slotStandings).toEqual(frozen);
+    // Taken in at the slot's revision, a second settle finds nothing due.
+    w.revisionWrites.mockClear();
+    await settle(w);
+    expect(w.revisionWrites.mock.calls.flatMap(([, slots]) => slots)).toEqual([]);
   });
 
   it('stays ACTIVE with its one event frozen and no totals while a slot it covers is held by no event yet, though every held slot finished', async () => {

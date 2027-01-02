@@ -7,7 +7,7 @@ import {
   LeaguePhase,
   MatchFormat,
   ContestType,
-  SlotKind,
+  SlotKind, SeriesFormat,
   TemplateCoverageMode,
   TemplateCoverageProblem,
   compareCoveredSlots,
@@ -38,6 +38,7 @@ function slot(overrides: Partial<ContestTemplateSlot> = {}): ContestTemplateSlot
     competitionOrderIndex: 1,
     phase: LeaguePhase.POSTSEASON,
     matchFormat: MatchFormat.HEAD_TO_HEAD,
+    seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null,
     ...overrides,
     ...ofKind(overrides.slotKind ?? SlotKind.SEMIFINAL),
   };

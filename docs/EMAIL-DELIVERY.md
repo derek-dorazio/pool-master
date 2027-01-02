@@ -293,6 +293,16 @@ There is no Reply-To (#844, Q6.2): a reply to the sender bounces.
 - **Platform emails** (account emails, with no league) come from `Primetime Commissioner
   <noreply@…>`.
 
+## The Day's Invitation Emails
+
+One league may send at most `INVITATION_EMAILS_PER_LEAGUE_DAY_MAX` (500) invitation emails in one US
+Eastern day, on every plan (#4628). League and co-owner invitations count together
+(`countsTowardsInvitationLimit` on the template's definition), first sends and resends alike. The
+count is read from the outbox, whatever became of each email; there is no counter. A send that would
+pass it is refused whole, 409 `LEAGUE_INVITATION_DAILY_LIMIT_REACHED` with how many are left, by
+`EmailService.requireInvitationEmailsLeft`, which the caller asks behind the league's row lock. Both
+invitation lists state it beforehand as `sendRefusal`.
+
 ## Providers
 
 `EMAIL_PROVIDER=smtp` is the local default. It sends through Mailpit in the
@@ -503,13 +513,12 @@ another way. Resend gives
 the invitation a new invite code and a fresh seven-day expiry and queues a new email, so the
 old link stops working.
 
-Co-owner emails (#845 B4, B5) are queued when a commissioner or squad owner invites a co-owner,
-or replaces an owner. An address with no account gets the invitation (`SQUAD_OWNER_INVITE`): who
+The co-owner email (#845 B4) is queued when a commissioner or squad owner invites a co-owner,
+or replaces an owner: the invitation (`SQUAD_OWNER_INVITE`), whether or not the address has an
+account (#4627). It says who
 invited them, the squad, the league and its code, the expiry and an Accept invitation button to
-`/team-invite/:code`. An account that is seated on the squad straight away is told it was added
-(`SQUAD_OWNER_ADDED`), with an Open league button, and gets no invitation. Both come from the
-league. A replacement for a squad's only owner is invited to own it, or told they now own it,
-with no mention of other owners. Either is written in the invitation's own transaction, so a
+`/team-invite/:code`. It comes from the league. A replacement for a squad's only owner is invited
+to own it, with no mention of other owners. It is written in the invitation's own transaction, so a
 failure to write it refuses the invitation with a server error and saves nothing (#3646).
 
 Contest entry confirmation emails ("Entry submitted") are receipts, queued when a member
@@ -790,14 +799,14 @@ Create contest would take them, and only those checks decide whether a C2 can go
 in one email listing every default setup covering exactly it, named as the offerings name it
 ("Ready for contests: Super Bowl"). A slot set starts when its first slot does.
 
-- **Coming up soon** (`EVENT_COMING_UP`): a slot set of any sport league, released or still a
+- **Coming up soon** (`EVENT_NOTICE`, stage `COMING_UP`): a slot set of any sport league, released or still a
   draft, starts in 7 to 10 days. It gives the start, says when the set isn't open for
   contests yet, shows the default contest setups covering it as tiles linking to the
   event's page (the league's contest types page when no event page offers it), names last
   year's winners of the league's own contests on the
   event's previous edition (the latest earlier event on one of its slot definitions, #2010), and links to the league's contests
   page.
-- **Ready for contests** (`EVENT_READY_FOR_CONTESTS`): a slot set starts within 7 days, at the
+- **Ready for contests** (`EVENT_NOTICE`, stage `READY`): a slot set starts within 7 days, at the
   later of a default setup on it being able to open and 7 days before it starts, and the league has
   no contest on exactly that set. It gives the default setups that can open on it as tiles in
   their sort order, each opening Create contest with that setup, the event and the slot it starts
@@ -815,9 +824,14 @@ sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
 Event emails) hears only about its favorites; a league with none, the default, hears about
 every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
 holds its competition's first week (`findFirstSetUpWeekSlotIds`, on the slot's kind), so a weekly league
-hears of its season's first week only. Its subject (the slot set and league, per person; for C4,
+hears of its season's first week only. Its subject (the stage, slot set and league, per person; for C4,
 the contest, per person) sends each once, and a league or contest already told is skipped before its
-email is built. The slot set is its Season slot ids, sorted and without repeats (`emailSlotSet`),
+email is built. C1 and C2 are one email, **Event notice** (`EVENT_NOTICE`, plan feature
+`EMAIL_EVENT_NOTICES`, #4562), at two stages: its data and its subject both carry the stage
+(`EventNoticeStage`: `COMING_UP` for C1, `READY` for C2), one renderer picks the words and the
+button from it, and a league told of a set coming up is still told when it is ready. Each stage
+keeps its own due rule; the days each goes ahead are on the email's definition. One plan setting
+and one switch in the email settings cover both. The slot set is its Season slot ids, sorted and without repeats (`emailSlotSet`),
 and is matched whole, so two orders of one set are one set. A set whose slots change after it was
 told of (a slot added to the Season, or one cancelled inside a set that covers several) is a
 different set, so the league is told of it again: intended, not a lost subject.
@@ -844,13 +858,12 @@ and Next week, each beside a small crop of its sport's picture and linked to its
 one offers it, with the same first-week rule for weeks: "Contest set up" when the league has a
 contest on exactly that set, "Ready for contests" with a Create contest link (the event and the
 set's slot chosen) when a default setup can open on it, "Not ready for contests yet" otherwise. A league with nothing coming up gets no digest that week. It starts
-on the plan of `EMAIL_EVENT_COMING_UP`, which it replaces, so the Event emails page offers it
+on the plan of `EMAIL_EVENT_NOTICES`, the emails it replaces, so the Event emails page offers it
 only on that plan. Its subject (the league and Monday's date, per person) sends one a week.
 
 **New member joined** (`LEAGUE_MEMBER_JOINED`, #903 B6, category Commissioner updates, plan
 feature `EMAIL_LEAGUE_MEMBER_JOINED`) tells a league's commissioners when someone joins: by
-accepting a league invitation, or as a squad's co-owner (added straight away, or accepting a
-co-owner invitation). It says who joined, their squad, how many members the league has now, and
+accepting a league invitation, or a co-owner invitation. It says who joined, their squad, how many members the league has now, and
 links to Members and owners. The first three joins of a league's day (US Eastern) are each told
 at once by a `LEAGUE_MEMBER_JOINED_EMAIL` job the join queues in its own transaction (#3446),
 so a failed email fails that job alone, which the runner tries again, and never the join. The rest of a

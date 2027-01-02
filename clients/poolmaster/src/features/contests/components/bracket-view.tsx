@@ -2,6 +2,9 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button, PartPicker, PickChoice, PickChoiceSet, TeamLine, Text, Tile, TrophyMark, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
+import type { SeriesFormat } from '@poolmaster/contract';
+import type { ContestDetailDto } from '@/lib/api';
+import { bracketTiebreakerGuess } from '../tiebreaker-words';
 import type { GamePickAction } from '../use-game-picks';
 import {
   PHONE_ROUNDS_SHOWN,
@@ -39,8 +42,8 @@ export interface BracketViewProps {
   mode?: BracketMode;
   /** Whether the bracket is the viewer's own, so its champion is "Your champion". */
   isOwnEntry: boolean;
-  /** The entry's guess of the final's total and what it counts ("points"), said under the middle; omitted, nothing is said. */
-  tiebreaker?: { value: number | null; unit: string };
+  /** The entry's guess, with how its final is won and the sport whose words it takes (`bracketTiebreakerGuess`), said under the middle; omitted, nothing is said. */
+  tiebreaker?: { value: number | null; format: SeriesFormat | null; sport: ContestDetailDto['sport'] };
 }
 
 /** What a press on a line the entry can pick does: the pick it saves, or a setup preview's trial, which saves nothing. */
@@ -236,9 +239,9 @@ function BracketMiddle({
       </div>
       {tiebreaker ? (
         <Text as="div" data-testid="bracket-view-tiebreaker" size="sm" variant="meta">
-          {tiebreaker.value === null
+          {tiebreaker.value === null || tiebreaker.format === null
             ? displayString('page.contests.layoutNoTiebreaker')
-            : displayString('page.contests.layoutTiebreaker', { value: tiebreaker.value, unit: tiebreaker.unit })}
+            : bracketTiebreakerGuess(tiebreaker.format, tiebreaker.value, tiebreaker.sport)}
         </Text>
       ) : null}
     </div>

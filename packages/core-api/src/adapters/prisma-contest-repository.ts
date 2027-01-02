@@ -26,7 +26,7 @@ import type {
   UnfinishedRankedContest,
   ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, markSlotsAfterEnd, slotPeriodsOf, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -83,6 +83,7 @@ const CONTEST_ROW_SELECT = {
 /** The contest with its covered slots, each with its definition and event (`ContestWithCoverage`). */
 const CONTEST_WITH_COVERAGE_SELECT = {
   ...CONTEST_ROW_SELECT,
+  endedEarlyOnContestSeasonSlotId: true,
   seasonSlots: {
     select: {
       id: true,
@@ -226,8 +227,12 @@ function takenInBelow(resultsRevision: number): Prisma.ContestSeasonSlotWhereInp
   return { settledResultsRevision: { lt: resultsRevision } };
 }
 
-/** A contest's row for a slot it never took in, but a contest played on one Game (squares), whose first settle is its Game's. */
-const NEVER_TAKEN_IN = { settledResultsRevision: null, contest: { squaresGame: { is: null } } } satisfies Prisma.ContestSeasonSlotWhereInput;
+/**
+ * A contest's row for a slot it never took in, but a contest played on one Game (squares), whose
+ * first settle is its Game's, and a contest that ended early (#4625): it took in every slot it
+ * played as it ended, so a slot it never took in comes after its end and is none of its weeks.
+ */
+const NEVER_TAKEN_IN = { settledResultsRevision: null, contest: { squaresGame: { is: null }, endedEarlyOnContestSeasonSlotId: null } } satisfies Prisma.ContestSeasonSlotWhereInput;
 
 /** A pick'em that counts only ranked games: its rules name a top N (#2165). */
 const RANKED_PICK_EM = { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } } satisfies Prisma.ContestWhereInput;
@@ -716,6 +721,7 @@ export class PrismaContestRepository implements ContestRepository {
           ...(move.nextReminderAt && { nextReminderAt: move.nextReminderAt }),
           ...(move.endsAt && { endsAt: move.endsAt }),
           ...(move.settledAt && { settledAt: move.settledAt }),
+          ...(move.endedEarlyOnContestSeasonSlotId && { endedEarlyOnContestSeasonSlotId: move.endedEarlyOnContestSeasonSlotId }),
         },
         select: { id: true },
       })).map((row) => row.id);
@@ -916,7 +922,7 @@ function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereIn
 type ContestWithCoverageRow = Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_COVERAGE_SELECT }>;
 type CoveredSlotRow = ContestWithCoverageRow['seasonSlots'][number];
 
-function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): ContestCoveredSlot {
+function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): Omit<ContestCoveredSlot, 'isAfterEnd'> {
   const slot = covered.seasonSlot;
   return {
     playOrder,
@@ -930,6 +936,9 @@ function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): ContestCover
     // round or week it plays (#2696).
     name: slot.label === null ? slot.definition.name : testSlotName({ ...slot.definition, label: slot.label }),
     slotKind: slot.definition.slotKind,
+    seriesFormat: slot.seriesFormat,
+    canEndTied: slot.definition.canEndTied,
+    periods: slotPeriodsOf(slot.definition),
     weekNumber: slot.definition.weekNumber,
     status: slot.status,
     startsAt: slot.startsAt,
@@ -973,7 +982,7 @@ function toContestWithCoverage(row: ContestWithCoverageRow, typeDefinitions: Con
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
     coveredSeasonSlotIds: seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
     // `seasonSlots` are in play order (`inPlayOrder`): each slot's place there is its play order.
-    coveredSlots: seasonSlots.map(toCoveredSlot),
+    coveredSlots: markSlotsAfterEnd(seasonSlots.map(toCoveredSlot), row.endedEarlyOnContestSeasonSlotId),
   };
 }
 

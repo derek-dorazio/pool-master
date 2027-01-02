@@ -213,13 +213,11 @@ enum PrismaEmailTemplateKey {
   CONTEST_STANDINGS
   CONTEST_RESULTS
   CONTEST_EVENT_CHANGED
-  EVENT_COMING_UP
-  EVENT_READY_FOR_CONTESTS
+  EVENT_NOTICE
   EVENT_WEEKLY_DIGEST
   CONTEST_NOT_OPEN
   EVENT_STILL_DRAFT
   SQUAD_OWNER_INVITE
-  SQUAD_OWNER_ADDED
   EMAIL_TEST
   YEAR_IN_REVIEW
   LEAGUE_MEMBER_JOINED
@@ -321,13 +319,18 @@ enum PrismaContestConfigurationKind {
   CONTEST
 }
 
+/// The moment an event notice email tells of (#4562): EventNoticeStage.
+enum PrismaEventNoticeStage {
+  COMING_UP
+  READY
+}
+
 /// What one system email is about (#2418): EmailSubjectKind.
 enum PrismaEmailSubjectKind {
   NONE
   LEAGUE_INVITATION_CODE
   LEAGUE_INVITATION
   OWNER_INVITATION_CODE
-  OWNER_INVITATION
   PASSWORD_RESET_TOKEN
   EMAIL_CHANGE_UNDO_TOKEN
   LEAGUE_YEAR
@@ -1767,7 +1770,6 @@ model EmailMessage {
   subjectLeagueInvitationCodes   EmailSubjectLeagueInvitationCode[]
   subjectLeagueInvitations       EmailSubjectLeagueInvitation[]
   subjectOwnerInvitationCodes    EmailSubjectOwnerInvitationCode[]
-  subjectOwnerInvitations        EmailSubjectOwnerInvitation[]
   subjectPasswordResetTokens     EmailSubjectPasswordResetToken[]
   subjectEmailChangeUndoTokens   EmailSubjectEmailChangeUndoToken[]
   subjectLeagueYears             EmailSubjectLeagueYear[]
@@ -1888,31 +1890,6 @@ model EmailSubjectOwnerInvitationCode {
   @@unique([templateKey, recipientKey, squadOwnerInvitationId, inviteCode])
   @@index([squadOwnerInvitationId])
   @@map("email_subject_owner_invitation_codes")
-}
-
-/// An email about a squad owner invitation alone (#2418), such as the owner-added notice.
-/// Definitive for: which team owner invitation an owner-added email to its recipient was about; the unique key says once.
-model EmailSubjectOwnerInvitation {
-  /// Source: FK (EmailMessage). Write: ONCE.
-  emailMessageId         String                 @id @map("email_message_id") @db.Uuid
-  /// Always OWNER_INVITATION (a check holds it): with the template and the recipient, the email's own scoped key, which the
-  /// unique below hangs from, as SquadMembership.leagueId does.
-  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
-  subjectKind            PrismaEmailSubjectKind @map("subject_kind")
-  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
-  templateKey            PrismaEmailTemplateKey @map("template_key")
-  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
-  recipientKey           String                 @map("recipient_key") @db.VarChar(255)
-  /// The invitation.
-  /// Source: FK (SquadOwnerInvitation). Write: ONCE.
-  squadOwnerInvitationId String                 @map("squad_owner_invitation_id") @db.Uuid
-
-  emailMessage         EmailMessage         @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_owner_invitations_email_message_fkey")
-  squadOwnerInvitation SquadOwnerInvitation @relation(fields: [squadOwnerInvitationId], references: [id], onDelete: Cascade)
-
-  @@unique([templateKey, recipientKey, squadOwnerInvitationId])
-  @@index([squadOwnerInvitationId])
-  @@map("email_subject_owner_invitations")
 }
 
 /// A password reset email's subject (#2418): the token it carries, so each reset asked for is one email.
@@ -2504,8 +2481,8 @@ model EmailSubjectContestSlot {
   @@map("email_subject_contest_slots")
 }
 
-/// A league commissioner's email about a set of Season slots (#2418): an event coming up or ready for contests. One event can have more than one set (a Wild Card round and the whole playoffs), and no row stands for a set, so the set is its slots.
-/// Definitive for: which set of Season slots a league's event email to its recipient was about; the unique key says once.
+/// A league commissioner's event notice about a set of Season slots (#2418) at one stage (#4562): coming up, or ready for contests. One event can have more than one set (a Wild Card round and the whole playoffs), and no row stands for a set, so the set is its slots.
+/// Definitive for: which set of Season slots, at which stage, a league's event notice to its recipient was about; the unique key says once.
 model EmailSubjectLeagueSlotSet {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId String                 @id @map("email_message_id") @db.Uuid
@@ -2520,6 +2497,9 @@ model EmailSubjectLeagueSlotSet {
   /// The league, the same as its email's own league.
   /// Source: FK (League). Write: ONCE.
   leagueId       String                 @map("league_id") @db.Uuid
+  /// Which of the notice's two moments the email told of: each is told once.
+  /// Source: SYSTEM (`commissioner-notices-due.ts`). Write: ONCE.
+  stage          PrismaEventNoticeStage
   /// The set's Season slots, sorted and without repeats, never empty (`emailSlotSet` builds it; a check holds it non-empty). Not a foreign key: Postgres has none on an array's elements, and a set has no row of its own to point at; the slots outlive the email, which is kept 30 days.
   /// Source: SYSTEM (`emailSlotSet` over the set's Season slots). Write: ONCE.
   seasonSlotIds  String[]               @map("season_slot_ids") @db.Uuid
@@ -2527,7 +2507,7 @@ model EmailSubjectLeagueSlotSet {
   emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_slot_sets_email_message_fkey")
   league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
 
-  @@unique([templateKey, recipientKey, leagueId, seasonSlotIds])
+  @@unique([templateKey, recipientKey, leagueId, stage, seasonSlotIds])
   @@index([leagueId])
   @@map("email_subject_league_slot_sets")
 }
@@ -2710,7 +2690,6 @@ model SquadOwnerInvitation {
   replacedFor User?  @relation("SquadOwnerReplacementFor", fields: [replacementForUserId], references: [id], onDelete: SetNull)
 
   emailSubjectCodes EmailSubjectOwnerInvitationCode[]
-  emailSubjects     EmailSubjectOwnerInvitation[]
 
   /// One PENDING co-owner invitation per address in a league, whichever team it is for: the partial
   /// unique index `squad_owner_invitations_one_pending_per_email` on (league_id, email) WHERE
@@ -3448,54 +3427,66 @@ model SportLeagueParticipantProviderMapping {
 /// and ContestSeasonSlot is the only record of what (#1917).
 /// Definitive for: a contest, its type and its status.
 model Contest {
-  id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
-  leagueId                 String              @map("league_id") @db.Uuid
+  leagueId                        String              @map("league_id") @db.Uuid
   /// Source: MEMBER (commissioner). Write: UPDATED.
-  name                     String
+  name                            String
   /// Moved only by a declared move of `CONTEST_STATUS_MOVES` through `ContestRepository.moveStatus`,
   /// which `ContestLifecycle` alone calls; created in `CONTEST_INITIAL_STATUS` (#3160).
   /// Source: MEMBER (commissioner opens it) | SYSTEM (the contest lifecycle moves it to Live and Final). Write: UPDATED.
-  status                   PrismaContestStatus @default(DRAFT)
+  status                          PrismaContestStatus @default(DRAFT)
   /// Source: COPY (ContestConfigTemplate.contestType). Write: ONCE.
-  contestType              PrismaContestType   @map("contest_type")
+  contestType                     PrismaContestType   @map("contest_type")
   /// The composite its picks are scored by (#2027): the sport league's profile when the contest
   /// was made, kept so a league picking another profile later does not change a running
   /// contest's scores. Null for a contest type that scores no composite.
   /// Source: COPY (SportLeague.platformScoringProfileId). Write: ONCE.
-  platformScoringProfileId String?             @map("platform_scoring_profile_id") @db.Uuid
+  platformScoringProfileId        String?             @map("platform_scoring_profile_id") @db.Uuid
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
   /// Source: SYSTEM (the move to Open). Write: ONCE.
-  openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
+  openedAt                        DateTime?           @map("opened_at") @db.Timestamptz
   /// Source: SYSTEM (the contest lifecycle's status moves). Write: UPDATED.
-  endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
+  endsAt                          DateTime?           @map("ends_at") @db.Timestamptz
   /// When the contest completed (18.B): the moment its last slot finished, which settlement completes
   /// it at, however late the settle runs (#2690), so the championship and history order contests by
   /// when they were played. Its standings' own `settledAt` say when the settle ran. Null until it
   /// completes, and for contests completed before it was kept.
   /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
-  settledAt                DateTime?           @map("settled_at") @db.Timestamptz
+  settledAt                       DateTime?           @map("settled_at") @db.Timestamptz
+  /// The contest's own covered slot it ended on with slots still to play (#4625): a survivor's week
+  /// that left one entry in, or none. Written only by settlement, in the move to COMPLETED (database
+  /// check), and never again: once ended a contest does not start again, and a corrected result
+  /// writes its places again over the slots it played without changing that it ended, or when. That
+  /// is the product's rule, not a gap: leagues do not correct results, so a correction is a feed's
+  /// mistake put right. Null while the contest runs, and for one that ran its whole coverage. No
+  /// slot after it is settled or shown (`slotsPlayed`).
+  /// Don't use for: the slots the contest covers, which stay as they were set up.
+  /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
+  endedEarlyOnContestSeasonSlotId String?             @map("ended_early_on_contest_season_slot_id") @db.Uuid
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null
   /// when no reminder is left; the sweep reads only contests whose moment has come.
   /// Source: SYSTEM (the entry reminder sweep). Write: UPDATED.
-  nextReminderAt           DateTime?           @map("next_reminder_at") @db.Timestamptz
+  nextReminderAt                  DateTime?           @map("next_reminder_at") @db.Timestamptz
   /// The sport league Season the contest is in (#2014): fixed at creation, and every slot it covers
   /// is one of this Season's (composite key on `ContestSeasonSlot`). Its cup is this Season's.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
-  sportLeagueSeasonId      String              @map("sport_league_season_id") @db.Uuid
+  sportLeagueSeasonId             String              @map("sport_league_season_id") @db.Uuid
   /// Its Season's championship year (#2021), copied at creation and held to the Season by the
   /// composite key below, so the two can never disagree: the year its cup, championship and
   /// history count it in, never the year it happened to settle.
   /// Source: COPY (SportLeagueSeason.championshipYear). Write: ONCE.
-  championshipYear         Int                 @map("championship_year")
-  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  championshipYear                Int                 @map("championship_year")
+  createdAt                       DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                       DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
   league                 League                  @relation(fields: [leagueId], references: [id])
   sportLeagueSeason      SportLeagueSeason       @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
   platformScoringProfile PlatformScoringProfile? @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
-  seasonSlots            ContestSeasonSlot[]
+  seasonSlots            ContestSeasonSlot[]     @relation("ContestCoverage")
+  /// The composite key keeps the slot the contest's own.
+  endedEarlyOn           ContestSeasonSlot?      @relation("ContestEndedEarlyOn", fields: [id, endedEarlyOnContestSeasonSlotId], references: [contestId, id], onDelete: NoAction, onUpdate: NoAction, map: "contests_ended_early_on_fkey")
   configuration          ContestConfiguration?
   entries                ContestEntry[]
   entryStandings         ContestEntryStanding[]
@@ -3530,6 +3521,7 @@ model Contest {
 
   /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   @@unique([id, sportLeagueSeasonId])
+  @@unique([id, endedEarlyOnContestSeasonSlotId])
   /// The scoped target of a squad finish's key (#2022, #2335).
   @@unique([id, leagueId, championshipYear])
   @@index([leagueId, sportLeagueSeasonId])
@@ -4119,7 +4111,8 @@ model ContestSeasonSlot {
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
   /// The value this contest's settle of this slot ranked the entries' tiebreaker guesses against
-  /// (#3969): the tiebreaker Game's combined score, or the event winner's score to par, as the
+  /// (#3969): the tiebreaker match's combined score (by its slot's series format, #4622: a single
+  /// game's, the last Game played of a best-of series, every leg of a tie over legs), or the event winner's score to par, as the
   /// contest's tiebreaker kind says. A settlement output kept with the contest, never a copy of a
   /// score the board reads in its place. Null with no tiebreaker, before the slot settles, for a
   /// slot whose standings are kept on another covered slot, and where the fact was not in; so
@@ -4150,11 +4143,12 @@ model ContestSeasonSlot {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
-  contest            Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
+  contest            Contest                          @relation("ContestCoverage", fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
   seasonSlot         SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
   entrySlots         ContestEntrySlot[]
   entrySlotStandings ContestEntrySlotStanding[]
   survivorOuts       ContestEntrySurvivorStanding[]
+  endedContest       Contest?                         @relation("ContestEndedEarlyOn")
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -5631,8 +5625,9 @@ model SportEventSlot {
   sportLeagueSeasonId                String            @map("sport_league_season_id") @db.Uuid
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   sportLeagueSeasonCompetitionSlotId String            @map("sport_league_season_competition_slot_id") @db.Uuid
-  /// The slot's tiebreaker game (#2048): the one Game whose combined score every contest covering
-  /// the slot guesses. Set by one rule (the latest scheduled start, ties to the lower Game id, an
+  /// The slot's tiebreaker game (#2048): the Game whose match every contest covering the slot
+  /// guesses the combined score of, and whose pick closes the guess. In a series it is the latest
+  /// scheduled Game, which may never be played: the score measured is the last Game's that was (#4622). Set by one rule (the latest scheduled start, ties to the lower Game id, an
   /// unscheduled Game after every scheduled one, the later round first) once the slot has a Game,
   /// and chosen again on each schedule change until it starts;
   /// written only by `SlotTiebreakerService`, which keeps it one of the slot's own Games.

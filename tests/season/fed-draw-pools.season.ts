@@ -8,22 +8,23 @@
  *
  * A knockout survivor pool, created before play, covering the Round of 16 to the final and picked a
  * round at a time:
- * - Dana picks Barcelona (an entrant, in its first game), Bayern Munich, Arsenal and Paris
- *   Saint-Germain, every one a winner: still in at the end.
+ * - Dana picks Barcelona (an entrant, in its first game) and Bayern Munich, both winners: still in.
  * - Eli picks Manchester City (an entrant), who lose to Real Madrid: out in week 1.
  * - Fran picks Real Madrid, then Liverpool (an entrant), who lose their quarterfinal: out in week 2.
+ * - Dana is the one left then, so the pool ends with the quarterfinals and she wins it (#4625); it
+ *   lists no round after, and the semifinals and the final change nothing in it.
  *
  * A sweepstakes dealt from the whole field before play, entrants included: a dealt team scores for
  * each round it wins, an entrant from its first Game.
  */
 import { openedSurvivorBoard } from '../support/opened-weekly-boards';
-import { getContest, getEvent, getEventSchedule, getSelectionState, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventSchedule, getGamePicks, getSelectionState, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
 import { must } from './harness';
-import { contestFromSetup, coveredSlots, enter, joinCastLeague, seasonCast, type Member } from './journey';
+import { awaitContestStatus, contestFromSetup, coveredSlots, enter, joinCastLeague, seasonCast, type Member } from './journey';
 import { SeasonRun } from './run';
 import { openedLineupBoard } from '../support/opened-lineups';
 import { scoreOfText } from '../support/score-text';
@@ -41,7 +42,7 @@ afterAll(async () => {
   await run?.stop();
 });
 
-test('releases a fed draw before its first round though the teams that enter a later round are on no match yet, then runs a survivor pool picked a round at a time and a sweepstakes dealt from the whole field, a later entrant counting as in until it loses', async () => {
+test('releases a fed draw before its first round though the teams that enter a later round are on no match yet, then runs a survivor pool picked a round at a time, over once one entry is left, and a sweepstakes dealt from the whole field, a later entrant counting as in until it loses', async () => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
   const a = started.admin;
@@ -136,19 +137,26 @@ test('releases a fed draw before its first round though the teams that enter a l
   await pickRound('dana', 2, 'Bayern Munich');
   await pickRound('fran', 2, 'Liverpool');
   await playRound(3);
-  await pickRound('dana', 3, 'Arsenal');
+  await awaitContestStatus(eli.client, survivor.id, ContestStatus.COMPLETED);
+  const ended = await board();
+  const notPlayed = await getGamePicks({ throwOnError: false, client: dana.client, path: path('dana', 3) });
+  expect((notPlayed.error as { error?: { code?: string } } | undefined)?.error?.code).toBe('CONTEST_SLOT_NOT_IN_CONTEST');
   await playRound(4);
-  await pickRound('dana', 4, 'Paris Saint-Germain');
   await playRound(5);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the knockout')).event.status).toBe('COMPLETED');
 
   const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
   expect((await must(getContest({ client: eli.client, path: { contestId: survivor.id } }), 'Read the survivor pool')).contest.status).toBe(ContestStatus.COMPLETED);
-  expect((await board()).entries).toEqual({
-    [entries.dana]: ['1', true, null, '4', [S, S, S, S]],
-    [entries.fran]: ['2', false, 2, '1', [S, E, null, null]],
-    [entries.eli]: ['3', false, 1, '0', [E, null, null, null]],
+  expect(ended).toEqual({
+    weeks: [1, 2],
+    entries: {
+      [entries.dana]: ['1', true, null, '2', [S, S]],
+      [entries.fran]: ['2', false, 2, '1', [S, E]],
+      [entries.eli]: ['3', false, 1, '0', [E, null]],
+    },
   });
+  expect(await board()).toEqual(ended);
+  expect(await coveredSlots(eli.client, survivor.id)).toHaveLength(2);
 
   // --- The sweepstakes: a dealt team scores each round it won, an entrant from its first Game -----
   expect((await must(getContest({ client: eli.client, path: { contestId: sweepstakes.id } }), 'Read the sweepstakes')).contest.status).toBe(ContestStatus.COMPLETED);

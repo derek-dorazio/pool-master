@@ -26,6 +26,11 @@ describe('currentSlotStatusOf', () => {
     expect(currentSlotStatusOf(contest, entryWith({ 'slot-1': SUBMITTED }), NOW)).toBe(SUBMITTED);
   });
 
+  it('reads the week a survivor contest ended on, never the next one, which nobody is asked to pick (#4625)', () => {
+    const contest = { typeDefinition: typeDefinitionOf(ContestType.SURVIVOR), coveredSlots: WEEKS.map((week, index) => ({ ...week, isAfterEnd: index > 0 })) };
+    expect(currentSlotStatusOf(contest, entryWith({ 'slot-1': SUBMITTED, 'slot-2': DRAFT }), NOW)).toBe(SUBMITTED);
+  });
+
   it('is a draft where the entry has no row yet, or the contest covers no slot', () => {
     expect(currentSlotStatusOf({ typeDefinition: typeDefinitionOf(ContestType.PICK_EM), coveredSlots: WEEKS }, entryWith({}), NOW)).toBe(DRAFT);
     expect(currentSlotStatusOf({ typeDefinition: typeDefinitionOf(ContestType.TIERED), coveredSlots: [] }, entryWith({}), NOW)).toBe(DRAFT);

@@ -3,7 +3,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useId } from "react";
 import { Link, useLocation, type LinkProps } from "react-router";
 import { ChoiceCardMark, ChoiceCardText } from "./choice-card";
-import { CHOICE_CARD_FOCUS, choiceCardClassName } from "./choice-card-styles";
+import { choiceCardClassName } from "./choice-card-styles";
 import { cn } from "./class-names";
 import { CountPeek, type CountPeekProps } from "./count-peek";
 import type { StatedRefusal } from "./refusal";
@@ -94,7 +94,7 @@ function Card<TAnswer, TError, TRow, TKey extends QueryKey>({ isChosen, option, 
 }) {
   const reasonId = useId();
   const { count, description, icon, label, link, refusal } = option;
-  const look = cn(choiceCardClassName({ isOff: Boolean(refusal), isSelected: isChosen }), CHOICE_CARD_FOCUS);
+  const look = choiceCardClassName({ isOff: Boolean(refusal), isSelected: isChosen });
   const content = (
     <>
       <ChoiceCardMark isSelected={isChosen} />
