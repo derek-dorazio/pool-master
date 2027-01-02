@@ -331,6 +331,8 @@ Form rules (#1598), for every member and signed-out form:
 - Buttons are the shared `DialogActions` (in `FormDialog`, `ConfirmDialog`) or
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
+- A `FormPage` the API refuses for now says why at the top and again beside its button, in the
+  footer and in the phone's bottom bar. The frame does it; a page never repeats the reason.
 - A placeholder is an example value only ("you@example.com"), never an
   instruction ("Enter your password").
 - A page that is only a status (not found, a crash, a dead or expired link,
@@ -490,9 +492,9 @@ administration area (root admin included), reusing the same shared components.
    dialog is opened by a query parameter so Back and links still work; a save closes it and
    confirms with a toast, never a success box. The only other dialogs are the question a
    destructive or irreversible action asks: inactivate, delete, leave, remove.
-   A form page's parts are `FormSection`s, numbered in a filled circle only when
-   the form is a sequence (Create contest), each with its how-it-works behind
-   the title's (?). A setup form whose result members see shows it as they will,
+   A form page's parts are `FormSection`s (`field.section` in a `FormPage`), numbered in
+   a filled circle only when the form is a sequence (Create contest), each with its
+   how-it-works behind the title's (?). A setup form whose result members see shows it as they will,
    in `HandWiredFormPage`'s `preview` slot under the fields (`MemberPreview` for a
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.
@@ -548,7 +550,8 @@ administration area (root admin included), reusing the same shared components.
    action that cannot be used now stays in the menu, muted and never faded, with its reason; the
    keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
    the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
-   empty words. A manage list's
+   empty words. A row that leaves a section card, or by a dialog the page draws, hands it to the
+   next or previous row the same way. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title

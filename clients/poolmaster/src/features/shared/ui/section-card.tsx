@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronRight } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
 import { cn, HELD_AT_END, TOP_EDGE_WHEN_REFUSED } from "./class-names";
@@ -14,6 +14,7 @@ import { SectionFooterLink } from "./section-footer-link";
 import { EmptyState, PlaceholderBar, type StateSize } from "./state";
 import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
 import { isFact } from "./is-fact";
+import { RowFocusContext, useRowFocus } from "./row-focus";
 import type { RowNoun } from "./row-count-text";
 import type { RowValue } from "./row-value";
 import { Text } from "./text";
@@ -365,7 +366,9 @@ export function SectionStack({ children, testId }: { children: ReactNode; testId
 
 /** A section's rows: divided, every other one lightly shaded. */
 export function SectionRows({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <ul className="divide-y divide-border" data-testid={testId}>{children}</ul>;
+  const listRef = useRef<HTMLUListElement>(null);
+  const rowFocus = useRowFocus(listRef);
+  return <RowFocusContext value={rowFocus}><ul className="divide-y divide-border" data-testid={testId} ref={listRef}>{children}</ul></RowFocusContext>;
 }
 
 /** Every SectionRow layout but `stacked`. */
@@ -475,6 +478,7 @@ export function SectionRow({
   valueState,
   valueTestId,
 }: SectionRowProps) {
+  const rowFocus = useContext(RowFocusContext);
   const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue, layout === "setting" ? "end" : "start");
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
@@ -512,7 +516,7 @@ export function SectionRow({
   const ariaCurrent = isSelected ? "true" : undefined;
   if (layout === "action") {
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4" data-testid={testId}>
           <div className="min-w-0 max-w-xl">
             <Text as="div" size="base" variant="strong" weight="semibold">{words}{tip}</Text>
@@ -525,7 +529,7 @@ export function SectionRow({
   }
   if (layout === "stacked") {
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         <div className="min-w-0 px-4 py-3" data-testid={testId}>
           <Text as="div" size="base" variant="strong" weight="semibold">{words}{tip}</Text>
           {value !== undefined && value !== null ? <div className="block break-words text-sm font-semibold tabular-nums text-foreground" data-testid={valueTestId}>{value}</div> : null}
@@ -536,7 +540,7 @@ export function SectionRow({
   }
   if (layout === "setting") {
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         {/* Wraps: a value too long to share the line drops under its name, still at the right. */}
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2" data-testid={testId}>
           <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{words}{tip}</div></Text></div>
@@ -578,7 +582,7 @@ export function SectionRow({
     // own targets (a button is never inside a link) and a tap anywhere else opens `to`: the space
     // around the buttons, and the arrow, let a press through to the link.
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         <div
           className={cn(className, "relative flex-wrap")}
           {...look}
@@ -596,7 +600,7 @@ export function SectionRow({
   }
 
   return (
-    <li className="even:bg-row-alt">
+    <li className="even:bg-row-alt" {...rowFocus}>
       {to ? (
         <Link aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={linkRef} to={to}>
           {content}

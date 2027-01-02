@@ -67,15 +67,18 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
  *   `-message`, each field is `-<key>`).
  * - The form's field kinds (`field.<kind>(key, { label, ... })`):
- *   - `text`: one line. `as: "email"` and `as: "code"` set the keyboard and the lettering only.
+ *   - `text`: one line. `as: "email"` and `as: "code"` set the keyboard; a code also holds capitals as typed.
  *   - `longText`: a description or a message.
  *   - `password`: with show and hide. `confirm` adds the box it is typed into again. That the two
  *     match is the only check the form itself owns; every other check is the API's request schema.
  *   - `number`: a text box read as a number. Bounds are the schema's; `min` and `max` only for a
  *     bound an API read gave.
+ *   - `money`: US dollars in the box, cents in the form's value and in what it sends. Bounds are the
+ *     schema's, in cents. A screen converts nothing.
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
  *     refused, with the API's `refusal`.
+ *   - `numbers`: a few whole numbers in one box, separated by commas.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
  *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
@@ -86,8 +89,8 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   - On any kind but the icon: `locked` (the API's reason the value cannot change), `helperText`
  *     as a function of the form's values (words only, never a worked-out fact), and `shownWhen: {
  *     field, is }` (shown only for those values of another field; unsent and unchecked while
- *     hidden). On `select`, `number` and `choice`: `proposes`, which fills another field from rows
- *     an API read gave until the person sets that field themselves.
+ *     hidden). On `select`, `number`, `money` and `choice`: `proposes`, which fills another field
+ *     from rows an API read gave until the person sets that field themselves.
  * - `reads`: only for a dialog whose choices are not on the page, because most visits never open
  *   it. Give it the read's generated query options, as `Page` takes them, and `fields`, `values`
  *   and `request` are handed the data. The reads run only while the dialog is open. Until they
@@ -264,6 +267,7 @@ function FormInDialog<Schema extends FormSchema, TAnswer, TRequest extends Write
           {engine.fields}
         </RefusableFields>
         <ModalFooter>
+          {engine.checkButton}
           <DialogActions
             actionLabel={engine.actionLabel ?? displayString('page.shared.buttonSave')}
             actionTestId={`${formOf.testId}-save`}

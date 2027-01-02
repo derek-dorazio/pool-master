@@ -585,7 +585,7 @@ function DataGridBody<TData>({
   const pinnedHeaderSurface = headerTone === "scoreboard" ? "bg-surface-inverse" : PINNED_PLAIN_HEADER_SURFACE;
   const headerGroups = table.getHeaderGroups();
   const rows = table.getRowModel().rows;
-  const rowFocus = useRowFocus(tableRef, rows.map((row) => row.id));
+  const rowFocus = useRowFocus(tableRef);
   const visibleColumnCount = useMemo(
     () => table.getVisibleLeafColumns().length + (hasEndColumn ? 1 : 0),
     [hasEndColumn, table],
@@ -793,7 +793,7 @@ function DataGridBody<TData>({
                           data-row-tone={tone}
                           data-testid={rowTestId?.(row.original, index)}
                           onClick={link || openRowDialog ? openRowFromClick : undefined}
-                          {...rowFocus(row.id)}
+                          {...rowFocus}
                         >
                           {row.getVisibleCells().map((cell) => (
                             <td

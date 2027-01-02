@@ -17,6 +17,7 @@ import { HelpTip, type WordsHelp } from "./help-tip";
 import { Notice } from "./notice";
 import { PlainList } from "./plain-list";
 import { ReadStates } from "./read-states";
+import { placeInstead } from "./row-focus";
 import { SectionRow, SectionRows } from "./section-card";
 import { ServerErrorBar, type ServerErrorDisplayProps } from "./server-error";
 import { Text } from "./text";
@@ -86,10 +87,12 @@ export function Modal({
   const resolvedDescriptionId = descriptionId ?? generatedDescriptionId;
 
   function returnFocusToTrigger() {
-    const target = returnFocusRef.current;
+    const from = returnFocusRef.current;
     returnFocusRef.current = null;
+    // The row it was opened from may have left while it was open, as a deleted one does.
+    const target = from && !document.contains(from) ? placeInstead(from) : from;
 
-    if (!target || !document.contains(target)) {
+    if (!target) {
       return;
     }
 
