@@ -2,6 +2,7 @@ import { zUpdateLeagueChampionshipSettingsRequest } from '@poolmaster/contract/s
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueFeatureSwitch, PointsProfileKind, PointsSource, PlanFeature } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
@@ -89,7 +90,13 @@ export function EditChampionshipSettingsPage() {
 function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
   // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
   const currentYear = useCurrentChampionshipYear(league.id);
-  const profilesQuery = useChampionshipProfilesQuery(league.id, currentYear);
+  const { data, error, errorUpdatedAt, isError, isFetching, isSuccess, refetch } = useChampionshipProfilesQuery(league.id, currentYear);
+  // The form takes the league's points once, as it opens, so it opens on the API's latest answer:
+  // after a save, the one still in the cache names the points the league was on before.
+  const [isOpen, setIsOpen] = useState(false);
+  const isLatest = !isFetching && isSuccess;
+  if (isLatest && !isOpen) setIsOpen(true);
+  const profilesQuery = { data: isOpen || isLatest ? data : undefined, error, errorUpdatedAt, isError, isFetching, refetch };
   return (
     <QueryState error={displayString('page.championships.championshipSettingsWeCouldNot')} loading={displayString('page.championships.championshipSettingsLoadingTheChampionship')} query={profilesQuery} testId="edit-championships">
       {(profiles) => (

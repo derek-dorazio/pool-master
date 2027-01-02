@@ -692,6 +692,31 @@ describe('Championship settings', () => {
     expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { pointsSource: 'PROFILE', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' } });
   });
 
+  it('opens again on the points just saved, however late the API answers, never on the ones it showed before', async () => {
+    primeMocks();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
+    const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
+    fireEvent.click(await screen.findByTestId('edit-championships-points-TOP_TEN'));
+    // From the save on, the profiles are read late.
+    let answer: (() => void) | undefined;
+    listChampionshipProfilesMock.mockReturnValue(new Promise((resolve) => {
+      answer = () => resolve(apiSuccess(buildChampionshipProfiles({ currentPoints: { pointsSource: 'PROFILE', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' } })));
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('commissioner-tools-settings-championships'));
+    expect(await screen.findByText('Loading the championship settings...')).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-championships-points-TOP_TEN')).not.toBeInTheDocument();
+    act(() => answer?.());
+
+    expect(await screen.findByTestId('edit-championships-points-TOP_TEN')).toBeChecked();
+    // Once open, a read in the background takes away neither the form nor what was typed.
+    fireEvent.change(screen.getByLabelText('Championship name'), { target: { value: 'Half typed' } });
+    await act(() => queryClient.invalidateQueries());
+    expect(screen.getByLabelText('Championship name')).toHaveValue('Half typed');
+  });
+
   it('says how many of the year\'s final contests each counting choice counts, warns when Cup contests counts none, and saves the choice', async () => {
     const profiles = buildChampionshipProfiles();
     primeMocks({ profiles: { ...profiles, championshipProfiles: profiles.championshipProfiles.map((profile) => (profile.code === 'CUP_CONTESTS' ? { ...profile, countedContestCount: 0 } : profile)) } });
