@@ -8,7 +8,7 @@ import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import type { SportLeagueDto } from '@/lib/api';
 import { bindApiMocks, type ApiMockResult } from '@/test/msw-api';
-import { championshipWeekendFixture } from '@/features/event-pages/event-page-test-fixtures';
+import { championshipWeekendFixture } from '@/features/event-pages/test/event-page-fixtures';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { HowToPlayPage } from './how-to-play-page';
 

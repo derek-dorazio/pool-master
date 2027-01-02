@@ -32,7 +32,7 @@ export interface LinkPreview {
  * `football-nfl-championship-weekend.jpg`: one 1200 by 630 JPEG per event page, kept small
  * because WhatsApp drops a preview image over about 300 KB.
  */
-export function linkPreviewImageFile(path: string): string {
+function linkPreviewImageFile(path: string): string {
   return `${path.replace(/^\/play\//, '').replaceAll('/', '-')}.jpg`;
 }
 
