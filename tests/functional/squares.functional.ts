@@ -196,6 +196,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect((await clearSquaresBox({ throwOnError: false, client: bob.client, path: box(5, 0) })).response?.status).toBe(200);
     const claimed = expectMatchesSchema(SquaresBoardResponseSchema, (await claimSquaresBox({ client: bob.client, path: box(5, 0), body: { contestEntryId: bobEntry } })).data);
     expect(claimed.boxes).toHaveLength(19);
+    // Who a commissioner with no entry of their own starts claiming for (#4683).
+    expect(claimed.claimOpensOnEntryId).toBe(claimed.entries[0]?.contestEntryId);
     expect([claimed.claimsOpen, claimed.drawOpen, claimed.digits]).toEqual([true, true, null]);
 
     // The board says which entry can take no more boxes: Bob holds nine of ten; Alice, ten of the eleven allowed since the limit was raised.

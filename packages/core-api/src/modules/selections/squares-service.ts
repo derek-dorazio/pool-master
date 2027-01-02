@@ -160,6 +160,8 @@ export interface SquaresBoard {
   scoringMoments: SquaresMoment[];
   winners: SquaresBoardWinner[];
   entries: SquaresBoardEntry[];
+  /** The entry a commissioner with no entry or link of their own opens claiming on (#4683). */
+  claimOpensOnEntryId: string | null;
   /** When the board was read, and when to read it again (#4400). */
   times: CheckTimes;
 }
@@ -474,6 +476,7 @@ export class SquaresService {
         entryName: winner.contestEntryId === null ? null : nameOf.get(winner.contestEntryId) ?? null,
       })),
       entries: boardEntries.map(({ position: _position, ...entry }) => entry),
+      claimOpensOnEntryId: boardEntries.at(0)?.contestEntryId ?? null,
       times: squaresCheckTimesOf({
         contestStatus: contest.status,
         closesAt: game.locksAt,

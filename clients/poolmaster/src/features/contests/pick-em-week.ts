@@ -1,5 +1,5 @@
 import { PicksSubmitRefusal, formatSpread } from '@poolmaster/contract';
-import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
+import type { GamePickPreviewResponse, GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { gameNameLine, teamLabel } from '@/lib/game-names';
 
@@ -10,13 +10,11 @@ import { gameNameLine, teamLabel } from '@/lib/game-names';
  * rule; these only shape its answer for the screen.
  */
 
-type EntryGame = GamePicksResponse['games'][number];
-
 /**
- * A game as the pick screens read it: an entry's, or a setup's before it is saved (#1612), whose
- * trial pick has no pick time and is not scored yet.
+ * A game as the pick screens read it: a setup's preview answers it (#1612), and an entry's is the
+ * same with its pick's time.
  */
-export type PickEmGame = Omit<EntryGame, 'pick'> & { pick: Omit<NonNullable<EntryGame['pick']>, 'pickedAt'> | null };
+export type PickEmGame = GamePickPreviewResponse['games'][number];
 export type PickEmSide = PickEmGame['sides'][number];
 export type PickEmTeam = NonNullable<PickEmSide['team']>;
 

@@ -75,8 +75,7 @@ function SquaresSections({ board, canManage, contest, linkedEntryId = null, myEn
     ? claimForEntryId
       ?? shownLinkedEntryId
       ?? myEntryId
-      ?? board.entries.at(0)?.contestEntryId
-      ?? null
+      ?? board.claimOpensOnEntryId
     : myEntryId;
   const canChooseEntry = canManage && board.claimsOpen && claimingEntryId !== null;
   const canDraw = canManage && board.drawOpen;
