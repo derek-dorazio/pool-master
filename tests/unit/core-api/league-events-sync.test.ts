@@ -57,6 +57,7 @@ import { NO_WEEK_POLLS } from '../../support/week-polls';
 import type { WholeSportLeague } from '../../support/sport-league-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 /** A Season import that met no root admin's start fill (#3498). */
 const NO_START_FILLS = { flags: [], closedOverrideIds: [], met: [] };
@@ -213,7 +214,7 @@ function build(options: {
   const slotStatuses = { cancelUnplayedWeek: jest.fn(async (_seasonSlotId: string) => true) };
   const logger = fakeLogger();
   const seasonRows = { lockForWrite: jest.fn(async (_sportLeagueSeasonId: string) => undefined) };
-  const runLedger = new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
+  const runLedger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   // The sync runs as its job; Sync now's job is built in the admin route's scope (`syncNow`).
   const job = calledVia(new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
@@ -1571,9 +1572,9 @@ describe('LeagueEventsSync', () => {
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, attempts: 1, itemErrorCount: 1, changedCount: 1 });
       expect(jobs.rows[0]?.lastError).toBeUndefined();
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorMessage: null, stats: { skipped: 1, alreadyStarted: 0, writeRows: 1, writeCreated: 1 }, changedCount: 1, errorCount: 1 });
-      // The run's outcome is checked as what it is; until the item-errors finding is built the failed-sync finding stands for it.
+      // The run's outcome is checked as what it is, with how many items failed.
       expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
-      expect(findings.checkRunOutcome).toHaveBeenCalledWith(expect.objectContaining({ id: syncRuns.rows[0]?.id }), ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS);
+      expect(findings.checkRunOutcome).toHaveBeenCalledWith(expect.objectContaining({ id: syncRuns.rows[0]?.id }), ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, 1);
     });
 
     it('marks the run an earlier try left IN_PROGRESS as interrupted, then records its own', async () => {

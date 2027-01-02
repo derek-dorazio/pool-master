@@ -14,10 +14,8 @@ export type {
   IngestionJobRecord,
   JobType,
 } from './event-feed-sync';
-export {
-  publishLiveScoreUpdate,
-  LiveScoreValidationError,
-} from './score-publisher';
+export { publishLiveScoreUpdate } from './score-publisher';
+export { LiveScoreValidationError } from './usable-live-scores';
 export type { LiveScorePublisherDeps } from './score-publisher';
 export {
   SyncOrchestrator,

@@ -56,9 +56,11 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
     currentSlotId: 'slot-1',
     times: { locksAt: CONTEST_LOCK, startsAt: CONTEST_START },
     pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
+    isBeingSetUp: false,
     isPickingOver: false,
     resultsShown: false,
     myEntryIds: ['entry-1'],
+    myFinishes: [],
     entriesPerContest: 50,
     isFull: false,
     entriesOpen: true,
@@ -86,7 +88,7 @@ function contestService(overrides: Partial<ContestService> = {}) {
     listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name, currentPick: entry.currentPick, currentSlotStatus: entry.currentSlotStatus }], enteredTeamCount: 1, leagueTeamCount: 4 })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildContestLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
-    getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildBracketLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
+    getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read({ ...buildBracketLeaderboard(), myBestEntryId: 'entry-1' }), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
     getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildPickEmLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
     getSurvivorLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildSurvivorLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
     createEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
@@ -105,7 +107,7 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
   };
 }
 /** The commissioner's reminder offer: allowed, unless a test says otherwise. */
-const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null, unlockedBy: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
+const reminderOffers = (offer: EntryReminderOffer | null = { block: null, availableAgainAt: null, unlockedBy: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
 const handlersOver = (fake = contestService(), offers = reminderOffers()) => createContestHandlers(asContests(fake), offers);
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
@@ -157,14 +159,14 @@ describe('contest read handlers', () => {
   it('answers a contest whole for the reader: its row, its events each with the slot whose set it picks from, its entry cap, each covered slot\'s pick window, and what this viewer may do', async () => {
     const fake = contestService();
 
-    const reply = await callHandler(handlersOver(fake).getContest, stubRequest({ params: contestParams, authUser: me }));
+    const reply = await callHandler(handlersOver(fake, reminderOffers(null)).getContest, stubRequest({ params: contestParams, authUser: me }));
 
     expect(fake.getContestDetail).toHaveBeenCalledWith('contest-1', { userId: 'user-1', isRootAdmin: false });
     expect(reply).toMatchObject({ statusCode: 200, body: { contest: {
       id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', name: 'The Masters', tierSetSeasonSlotId: 'season-slot-1' }],
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), currentSlotId: 'slot-1',
       isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
-      myEntryIds: ['entry-1'], picksPlayers: false, entryReminder: null,
+      myEntryIds: ['entry-1'], myFinishes: [], isBeingSetUp: false, picksPlayers: false, entryReminder: null,
       entriesOpen: true, isFull: false, entryRefusal: null, canWithdraw: true, canManage: false,
     } } });
   });
@@ -182,18 +184,16 @@ describe('contest read handlers', () => {
     expect(reply.body).toMatchObject({ contest: { entryRefusal, isFull } });
   });
 
-  it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {
+  it('answers the entry reminder offered to this viewer with when it is available again, or none, asking with what the viewer may do and whether the contest takes entries', async () => {
     const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT, unlockedBy: null });
     const request = () => stubRequest({ params: contestParams, authUser: me });
 
-    const commissioner = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ canManage: true })) }), offers).getContest, request());
-    expect(commissioner.body).toMatchObject({ contest: { canManage: true, entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: AT.toISOString() } } });
-    expect(offers.offerOf).toHaveBeenCalledWith(contest, true);
+    const offered = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ canManage: true })) }), offers).getContest, request());
+    expect(offered.body).toMatchObject({ contest: { canManage: true, entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: AT.toISOString() } } });
+    expect(offers.offerOf).toHaveBeenCalledWith(expect.objectContaining({ contest, canManage: true, entriesOpen: true }));
 
-    offers.offerOf.mockClear();
-    const member = await callHandler(handlersOver(contestService(), offers).getContest, request());
-    expect(member.body).toMatchObject({ contest: { canManage: false, entryReminder: null } });
-    expect(offers.offerOf).not.toHaveBeenCalled();
+    const none = await callHandler(handlersOver(contestService(), reminderOffers(null)).getContest, request());
+    expect(none.body).toMatchObject({ contest: { canManage: false, entryReminder: null } });
   });
 
   it('answers a contest with no entry cap with none', async () => {

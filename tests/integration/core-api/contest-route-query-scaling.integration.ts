@@ -85,7 +85,7 @@ import { newScoringConfigurationId, newTemplateScoringConfigurationId, newTempla
 import { newRulesConfigurationId, newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { scoreOfText } from '../../support/score-text';
-import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
+import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 
 // No mocks.
 
@@ -960,7 +960,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/entries/{entryId}',
       seed: (events) => seedRosterContest({ entries: 1, events }),
       call: ({ contest, entries, commissioner }) => get(`/api/v1/contests/${contest.id}/entries/${expectDefined(entries[0]).id}`, commissioner),
-      rowsShown: (response) => okBody(response, ContestEntryDetailResponseSchema).entry.participants.length,
+      rowsShown: (response) => okBody(response, ContestEntryDetailResponseSchema).entry.lineups.flatMap(({ picks }) => picks).length,
     });
   });
 
@@ -970,6 +970,23 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: (events) => seedRosterContest({ entries: 2, events }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}`, commissioner),
       rowsShown: (response) => okBody(response, ContestResponseSchema).contest.sportEvents.length,
+    });
+  });
+
+  it("GET a completed contest: the same statements for a team's own 2 entries' places as for 20, each place its own (#4270)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}',
+      seed: async (count) => {
+        const prisma = getPrisma();
+        const { contest, squads, entries } = await seedRosterContest({ entries: count, events: 1 });
+        const owner = expectDefined(squads[0]);
+        await Promise.all(entries.map(({ id }, index) => prisma.contestEntry.update({ where: { id }, data: { squadId: owner.id, entryNumber: index + 1 } })));
+        await prisma.contest.update({ where: { id: contest.id }, data: { status: ContestStatus.COMPLETED } });
+        await writeSettledStandings(prisma, contest.id, entries.map(({ id }, index) => ({ contestEntryId: id, position: index + 1 })));
+        return { contest, owner: await prisma.user.findUniqueOrThrow({ where: { id: owner.createdBy } }) };
+      },
+      call: ({ contest, owner }) => getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}`, headers: authHeaders(owner.id, owner.email) }),
+      rowsShown: (response) => okBody(response, ContestResponseSchema).contest.myFinishes.length,
     });
   });
 
@@ -1586,6 +1603,30 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a bracket leaderboard for a team with an entry makes three statements, its membership one of them, and names its best placed entry, as its tag tells (#4270)", async () => {
+    const { contest, commissioner } = await seedBracketContest(2);
+    const first = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: contest.id }, orderBy: { createdAt: 'asc' } });
+    const squad = await getPrisma().squad.findUniqueOrThrow({ where: { id: first.squadId } });
+    const url = `/api/v1/contests/${contest.id}/bracket-leaderboard`;
+    const read = (headers: Record<string, string>) => getApp().inject({ method: 'GET', url, headers });
+    const own = authHeaders(squad.createdBy, `test-${squad.createdBy}@integration.test`);
+    // The first read keeps the board and the reader's league membership (#1438), as any earlier poll did.
+    await read(own);
+
+    const { result, statements } = await recordStatements(() => read(own));
+    const mine = okBody(result, bracketLeaderboardSchema);
+    const noTeam = await get(url, commissioner);
+
+    expect(mine.myBestEntryId).toBe(mine.entries.find((entry) => entry.squad.id === squad.id && entry.position !== null)?.id ?? null);
+    expect(okBody(noTeam, bracketLeaderboardSchema).myBestEntryId).toBeNull();
+    expect(result.headers.etag).not.toBe(noTeam.headers.etag);
+    expect((await read({ ...own, 'if-none-match': String(result.headers.etag) })).statusCode).toBe(304);
+    expect((await read({ ...own, 'if-none-match': String(noTeam.headers.etag) })).statusCode).toBe(200);
+    // The contest's row, the board's key, and the viewer's team, which a viewer with none costs too.
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(1);
+    expect(statements).toHaveLength(3);
+  });
+
   // The commissioner holds no team, so My entries answers the whole board.
   it('GET a bracket leaderboard narrowed to My entries: the same statements for 2 entries as for 20 (#3173)', async () => {
     await expectConstantQueries({
@@ -1769,10 +1810,10 @@ describe('game pick actions read what each one checks (#3989)', () => {
 
 describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
   it.each([
-    ['bracket', 'bracket-leaderboard', () => seedBracketContest(3)],
-    ['survivor', 'survivor-leaderboard', () => seedPredictionContest(ContestType.SURVIVOR, { entries: 3, weeks: 2 })],
-    ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(ContestType.PICK_EM, { entries: 3, weeks: 2 })],
-  ])('answers a %s board from the board the task keeps in a pinned count, reading no entries, picks or games', async (_kind, path, seed) => {
+    ['bracket', 'bracket-leaderboard', 3, () => seedBracketContest(3)],
+    ['survivor', 'survivor-leaderboard', 2, () => seedPredictionContest(ContestType.SURVIVOR, { entries: 3, weeks: 2 })],
+    ['pick\'em', 'pick-em-leaderboard', 2, () => seedPredictionContest(ContestType.PICK_EM, { entries: 3, weeks: 2 })],
+  ])('answers a %s board from the board the task keeps in a pinned count, reading no entries, picks or games', async (_kind, path, pinned, seed) => {
     const { contest, commissioner } = await seed();
     const url = `/api/v1/contests/${contest.id}/${path}`;
     expect((await get(url, commissioner)).statusCode).toBe(200);
@@ -1785,8 +1826,9 @@ describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
     }
     // The contest's own row (1: read once for the league check, #2089; the task keeps the league
     // membership, #1438) and the board's key (1, one statement, #3114): the same 2 for every
-    // prediction board, as for a lineup board.
-    expect(statements).toHaveLength(2);
+    // prediction board, as for a lineup board. A bracket board also reads the viewer's team, for
+    // their best placed entry, which the kept board does not hold (#4270).
+    expect(statements).toHaveLength(pinned);
   });
 
   it.each([
@@ -1868,12 +1910,12 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     });
   });
 
-  it("shows a lineup's picks in a live event with their names, scores and tiers, and the entry's total there beside the contest's", async () => {
+  it("shows a lineup's picks in a live event with their names, scores and tiers, and the entry's total", async () => {
     const { board, entryId, detail } = await openedOnKeptBoard(await seedTeamRosterContest({ games: 2 }), 'leaderboard', lineupLeaderboardSchema, -1);
     const row = expectDefined(board.entries.find((entry) => entry.id === entryId));
 
-    // The contest's one event, so its total there is the contest's: a point for each of the two games' winners.
-    expect([row.totalText, detail.totalText, detail.slotResult?.totalText]).toEqual(['2', '2', '2']);
+    // The contest's one event, so its result there is the contest's and is not said twice: a point for each of the two games' winners.
+    expect([row.totalText, detail.totalText, detail.slotResult]).toEqual(['2', '2', null]);
     if (detail.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
     const field = await getPrisma().sportEventParticipant.findMany({ where: { id: { in: detail.picks.picks.map((pick) => pick.sportEventParticipantId) } }, include: { participant: { select: { name: true } } } });
     const nameOf = new Map(field.map((participant) => [participant.id, participant.participant.name]));

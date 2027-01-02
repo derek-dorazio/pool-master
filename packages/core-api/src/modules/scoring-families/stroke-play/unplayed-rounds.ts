@@ -77,17 +77,17 @@ export function isRoundFinished(round: ScoredRound, holes: number | null): boole
   );
 }
 
+/** Whether a golfer's standing says they play no further round: cut, or withdrawn. */
+export function isStandingOut(standing: { status: ParticipantStandingStatus } | null): boolean {
+  return standing?.status === ParticipantStandingStatus.WITHDRAWN || standing?.status === ParticipantStandingStatus.ELIMINATED;
+}
+
 /**
  * Whether a golfer is out of the event: their field row is not active, or they withdrew or were
  * cut.
  */
-export function isOutOfEvent(row: RoundProgressRow): boolean {
-  const status = row.standing?.status;
-  return (
-    !isInField(row.entry) ||
-    status === ParticipantStandingStatus.WITHDRAWN ||
-    status === ParticipantStandingStatus.ELIMINATED
-  );
+export function isOutOfEvent(row: { entry: Pick<RoundProgressRow['entry'], 'status'>; standing: RoundProgressRow['standing'] }): boolean {
+  return !isInField(row.entry) || isStandingOut(row.standing);
 }
 
 /** The field-wide facts every golfer's score is read against, computed once per field. */

@@ -44,11 +44,6 @@ export function buildLeagueTeamAllTimePath(leagueCode: string, teamId: string) {
   return pathTo('teamAllTime', { leagueCode, teamId });
 }
 
-/** The Teams tab of a championship year (#4122), which opens the viewer's own team. */
-export function buildLeagueTeamYearIndexPath(leagueCode: string, year: number) {
-  return pathTo('championshipTeams', { leagueCode, year });
-}
-
 /** A team's championship year (#4122), or with a place the contests it finished there. */
 export function buildLeagueTeamYearPath(leagueCode: string, year: number, teamId: string, place: number | null = null) {
   const path = pathTo('teamYear', { leagueCode, year, teamId });

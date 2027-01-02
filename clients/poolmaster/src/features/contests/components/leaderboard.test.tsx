@@ -33,7 +33,6 @@ vi.mock('@/features/auth/auth-context', () => ({
 }));
 
 beforeEach(() => {
-  // The viewer's team is squad-1.
   getLeagueMock.mockReset().mockResolvedValue({ data: bracketLeagueContextFixture() });
   getContestEntryStandingMock.mockReset();
   listEventRoundsMock.mockReset().mockResolvedValue(eventRoundsResponse('event-1', TOURNAMENT_ROUND_SLOTS));
@@ -69,7 +68,7 @@ function openedRowsShow(picks: Parameters<typeof standingWith>[0], overrides: Pa
 }
 
 describe('Leaderboard of a contest that picks a lineup', () => {
-  const contest = rosterContestFixture();
+  const contest = rosterContestFixture({ myEntryIds: ['entry-1'] });
   // Not in place order, so a board that sorted them would show it.
   const board = rosterLeaderboardFixture({ entries: [rosterRowFixture(2, 'Chalk Talk'), rosterRowFixture(1, 'Birdie Hunters')] });
   const readOf = (overrides: Partial<ContestLeaderboardResponse> = {}, searching = {}): LeaderboardRead => ({
@@ -427,7 +426,7 @@ describe('Leaderboard of a bracket contest', () => {
 
   it('leads the board with an unplaced entry\'s place and total as dashes, and names no best for a viewer with none placed', async () => {
     const board = bracketLeaderboardFixture();
-    renderBoard(contest, readOf({ ...board, entries: board.entries.map((entry) => ({ ...entry, position: null, displayPosition: null, totalText: null })) }));
+    renderBoard(contest, readOf({ ...board, myBestEntryId: null, entries: board.entries.map((entry) => ({ ...entry, position: null, displayPosition: null, totalText: null })) }));
 
     expect(await screen.findByText('Yours')).toBeInTheDocument();
     expect(cell('place', 'entry-1')).toHaveTextContent('—');
@@ -436,8 +435,7 @@ describe('Leaderboard of a bracket contest', () => {
   });
 
   it('marks nothing Yours, and offers no My entries, for a viewer whose team has no entry on the board', async () => {
-    getLeagueMock.mockResolvedValue({ data: { ...bracketLeagueContextFixture(), squadMembership: null } });
-    renderBoard(contest, readOf());
+    renderBoard({ ...contest, myEntryIds: [] }, readOf({ ...bracketLeaderboardFixture(), myBestEntryId: null }));
     await waitFor(() => expect(getLeagueMock).toHaveBeenCalled());
     await act(async () => { await Promise.resolve(); });
 

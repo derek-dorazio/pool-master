@@ -627,6 +627,28 @@ describe('ContestService.getBracketLeaderboard', () => {
     ]);
   });
 
+  it('names the viewer\'s own entry placed highest, and none to a viewer whose team has no entry or who has no team (#4270)', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
+    const squadOf = (entryId: string) => expectDefined(context.world.entries.get(entryId)).squadId;
+    const memberOf = (squadId: string) => {
+      const user = context.world.addUser({ email: `${squadId}@example.com` });
+      context.world.addMember(context.contest.leagueId, user.id);
+      context.world.addSquadMember(squadId, user.id);
+      return user.id;
+    };
+    // Cara's team holds Bob's entry too, so its best is Bob's, placed above Cara's.
+    const bob = expectDefined(context.world.entries.get('entry-bob'));
+    context.world.entries.set(bob.id, { ...bob, squadId: squadOf('entry-cara') });
+    const [cara, alice, onlooker] = [memberOf(squadOf('entry-cara')), memberOf(squadOf('entry-alice')), memberOf(context.world.addSquad(context.contest.leagueId, 'Onlookers').id)];
+
+    const answers = await Promise.all([cara, alice, onlooker, context.viewer.id].map((userId) => context.contestService.getBracketLeaderboard(context.contest.id, userId)));
+
+    expect(answers.map(({ board }) => board.myBestEntryId)).toEqual(['entry-bob', 'entry-alice', null, null]);
+    const mine = await context.contestService.getBracketLeaderboard(context.contest.id, cara, { mine: true });
+    expect([mine.board.entries.map(({ id }) => id), mine.board.entryCount, mine.board.myBestEntryId]).toEqual([['entry-bob', 'entry-cara'], 3, 'entry-bob']);
+  });
+
   it('says it stands level until a pick comes true, and is read again 30 seconds after each answer while live and never once final', async () => {
     const context = setup();
     const read = () => context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);

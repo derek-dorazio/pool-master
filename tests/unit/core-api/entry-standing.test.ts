@@ -196,7 +196,7 @@ describe('a lineup', () => {
       picks: [boardPick('scottie', '-9', { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [3] })],
       slotResult: { displayPosition: '1', totalText: '-9' },
     }) });
-    const detail = await open(contestOf(ContestType.TIERED, [golf]), {
+    const detail = await open(contestOf(ContestType.TIERED, [golf, next]), {
       boards, tiers: { pickValuesOfRows: async () => ({ byRowId: new Map([['scottie', { tierNumber: 3, price: 900 }]]), salaryCap: null }) },
     });
 
@@ -231,6 +231,13 @@ describe('a lineup', () => {
     });
   });
 
+  it('over one event has no result of its own there, though the event is played over several slots: it is the contest\'s', async () => {
+    const rounds = [golf, slotNamed('open-weekend', { sportEventId: 'event-open' })];
+    const { boards } = keptBoards({ ROSTER: board('event-open', [], { slotResult: { displayPosition: '1', totalText: '-9' } }) });
+
+    expect(await open(contestOf(ContestType.TIERED, rounds), { boards })).toMatchObject({ ...PLACE, totalText: '-9', slotResult: null });
+  });
+
   /** A golfer's own row, read by id. */
   const golferRow = (id: string): PickedFieldRow => ({
     entry: buildSportEventParticipant({ id, participantId: `p-${id}` }), participant: { id: `p-${id}`, name: `Name of ${id}` },
@@ -243,7 +250,7 @@ describe('a lineup', () => {
   };
 
   it('settled, shows its saved place, total and picks with their own result lines, what a budget lineup spent, and builds no board', async () => {
-    const contest = contestOf(ContestType.BUDGET_PICK, [{ ...golf, status: SeasonSlotStatus.COMPLETED }], { status: ContestStatus.COMPLETED });
+    const contest = contestOf(ContestType.BUDGET_PICK, [{ ...golf, status: SeasonSlotStatus.COMPLETED }, next], { status: ContestStatus.COMPLETED });
     const detail = await open(contest, {
       ...settledGolf,
       standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding({ totalScore: -8 }) }),
@@ -447,6 +454,14 @@ describe('a pick\'em week', () => {
     expect(strangers).toMatchObject({ ...PLACE, totalText: '6', standing: { correctPickCount: 6, winningInPlayPickCount: 3 }, slotResult: { displayPosition: '3', totalText: '2' } });
     expect(picksOf(strangers)).toEqual({ ids: ['early'], guess: null });
     expect(picksOf(await open(contest, { boards }, { slot: 1, viewer: OWNER }))).toEqual({ ids: ['early', 'late'], guess: 41 });
+  });
+
+  it('the only one of its contest has no result of its own, whether being played or settled: it is the contest\'s', async () => {
+    const only = (slot: typeof live) => contestOf(ContestType.PICK_EM, [slot]);
+    const slotStandings = fakeContestEntrySlotStandingRepo({ findOfEntryInSlot: async () => savedSlotStanding('slot-week-1', { totalScore: 2 }) });
+
+    expect(await open(only(live), { boards })).toMatchObject({ ...PLACE, totalText: '6', slotResult: null });
+    expect(await open(only(settled), { ...stored(NOW, 'CORRECT'), slotStandings })).toMatchObject({ ...PLACE, totalText: '6', slotResult: null });
   });
 
   it('still to come, shows its stored picks to its own team alone, with no place there', async () => {

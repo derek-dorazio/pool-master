@@ -1,7 +1,8 @@
 /**
  * What a contest's leaderboard answers (#4097): the facts every board states of itself, and its
  * rows, one `ContestEntryStandingSummaryDto` an entry. A row carries no picks and nothing of the
- * viewer's, so one answer serves every reader; `getContestEntryStanding` opens one row.
+ * viewer's, so one kept board serves every reader; a bracket's answer adds the viewer's own best
+ * entry to it (`myBestEntryId`). `getContestEntryStanding` opens one row.
  */
 import { z } from 'zod';
 import { ContestStatus, PickEmMode, SeriesFormat, SportEventStatus } from '@poolmaster/contract';
@@ -14,6 +15,7 @@ import { ContestEntryStandingSummaryDtoSchema } from './contest-entry-standing.d
 const BOARD_FIELDS = {
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
   contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095): COMPLETED once it is final. A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
+  entryCount: z.number().int().min(0).describe('How many entries the whole board ranks, which a narrowed read (`mine`, `search`) leaves unchanged: the "of 24" beside a place. Don\'t use for: how many entries the contest holds, or is allowed.'),
   standsLevel: z.boolean().describe('Whether the board stands level (#1768): the contest is live and nothing has been scored for any entry yet, so every entry it has placed shares 1st. False otherwise. While it is true a client says when scoring starts: the contest\'s own `startsAt` (#4386).'),
   answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
   checkAgainAt: z.iso.datetime().nullable().describe('When to read the board again: 30 seconds on while the contest is live, null otherwise, so a final board is not read again on a timer. A 304 changes neither time: the same wait starts over.'),
@@ -28,6 +30,7 @@ const ContestLeaderboardResponseSchema = z.object({
   ...BOARD_FIELDS,
   ...EVENTS_FIELD,
   sportEventId: z.string().describe('The event `currentRound` is about, and whose picks an entry\'s row opens on: the one asked for, else the contest\'s latest event whose picks are revealed.'),
+  contestSeasonSlotId: z.uuid().describe('The covered slot an entry\'s row opens on, which `getContestEntryStanding` is asked for: the first the contest covers of the event in `sportEventId`.'),
   countingRule: ContestCountingRuleDtoSchema,
   currentRound: z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
@@ -40,6 +43,7 @@ export type ContestLeaderboardResponse = z.infer<typeof ContestLeaderboardRespon
 const BracketLeaderboardResponseSchema = z.object({
   ...BOARD_FIELDS,
   ...EVENTS_FIELD,
+  myBestEntryId: z.string().nullable().describe('The viewer\'s own entry placed highest now, by its `id` in `entries`: "Your best". It is the one thing on a board that is the viewer\'s, worked out for each reader from the kept rows. Null when their team has no placed entry on the board. Don\'t use for: where the viewer\'s entries finished (`ContestDetailDto.myFinishes`, saved once the contest is final), or which rows are theirs (`ContestDetailDto.myEntryIds`).'),
   eventCancelled: z.boolean().describe('The event was cancelled: it counts for nothing, so every entry stands unscored.'),
   finalTotalPoints: z.number().int().nullable().describe('What the tiebreakers are measured against, once the final is played: its combined score, both teams together, over the games `tiebreakerSeriesFormat` names.'),
   tiebreakerSeriesFormat: z.enum(SeriesFormat).nullable().describe('How the match the tiebreaker guesses is won (#4622), which says what the guess is measured against: SINGLE_GAME the game\'s combined score, BEST_OF that of the last game played of the series, AGGREGATE that of every leg together. The format of the slot the final is played in. Null where the contest covers no one final.'),
@@ -51,7 +55,7 @@ const ContestLeaderboardWeekDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016, 18.A0): what `getContestEntryStanding` opens an entry\'s row on.'),
   name: z.string().describe('What the week is called: its slot\'s label when its event plays several weeks, else the event\'s name.'),
   status: z.enum(SportEventStatus).describe('The status of the event that plays the week, or CANCELLED when the week itself was called off: a cancelled week counts for nothing.'),
-  started: z.boolean().describe('Whether the week\'s first game has kicked off: until then no entry has points for it.'),
+  started: z.boolean().describe('Whether the week\'s first game has kicked off, and so whether an entry can be opened on it: until then no entry has points for it, and a client offers no way to it.'),
 }).describe('One week of a contest picked week by week, as its leaderboard lists it.');
 
 /** The weeks of a board shown by week, and the one it opens on. */
@@ -73,6 +77,7 @@ export type PickEmLeaderboardResponse = z.infer<typeof PickEmLeaderboardResponse
 const SurvivorLeaderboardResponseSchema = z.object({
   ...BOARD_FIELDS,
   rules: SurvivorContestRulesSchema.describe('The contest\'s survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.'),
+  stillInCount: z.number().int().min(0).describe('How many of the whole board\'s entries are still in the contest, which a narrowed read (`mine`, `search`) leaves unchanged.'),
   ...WEEKS_FIELDS,
   entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one week, each with the weeks it survived as its total: entries still in first, then by lives left, then by weeks survived. Entries out in the same week share a place, as do entries still in at the end with the same lives left. Never a page of them: without `mine` or `search` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
 }).describe('A survivor contest\'s leaderboard: who is still in, and when each entry went out. A settled week counts as its settlement saved it; a COMPLETED contest\'s places are the ones saved at its own.');

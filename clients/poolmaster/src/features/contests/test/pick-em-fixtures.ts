@@ -228,9 +228,8 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     resultSlotIds: [],
     tiebreakerValue: null,
     picksCount: 0,
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     createdAt: '2099-09-01T12:00:00.000Z',
     updatedAt: '2099-09-01T12:00:00.000Z',
   });
@@ -252,6 +251,7 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    entryCount: overrides.entries?.length ?? 2,
     standsLevel: false,
     answeredAt: '2099-09-20T18:00:00.000Z',
     checkAgainAt: '2099-09-20T18:00:30.000Z',
@@ -317,10 +317,12 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    entryCount: overrides.entries?.length ?? 2,
     standsLevel: false,
     answeredAt: '2099-09-20T18:00:00.000Z',
     checkAgainAt: '2099-09-20T18:00:30.000Z',
     rules: { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true },
+    stillInCount: 1,
     currentWeekId: 'slot-week-2',
     weeks: [
       { contestSeasonSlotId: 'slot-week-1', name: 'Week 1', status: 'COMPLETED', started: true },

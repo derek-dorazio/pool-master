@@ -181,3 +181,6 @@ export function readRecordedResponse(league: string, file: string): unknown {
   if (recorded === null || typeof recorded !== 'object' || !('response' in recorded)) throw new Error(`${league}/${file} is not a recorded response`);
   return recorded.response;
 }
+
+/** A vendor list answer whose every row fits `row`: a fixture's, whose rows all read. */
+export const vendorListOf = <Row extends z.ZodType>(row: Row) => z.object({ data: z.array(row) });

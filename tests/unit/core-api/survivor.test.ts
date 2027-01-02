@@ -826,6 +826,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     ]);
     // Still in after each week: week 1's three survivors; in week 2 only Alice, her game still to play.
     expect(board.weeks.map((week) => [week.name, week.started, week.aliveCount])).toEqual([['Week 1', true, 3], ['Week 2', true, 1], ['Week 3', false, 0]]);
+    expect(board.stillInCount).toBe(1);
   });
 
   it('leaves an entry that never submitted a week off the board', async () => {

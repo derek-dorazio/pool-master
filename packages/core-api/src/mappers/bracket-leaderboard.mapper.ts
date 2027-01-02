@@ -37,14 +37,15 @@ export interface BracketLeaderboardModel {
   entries: BracketLeaderboardEntryRow[];
 }
 
-/** The board as the cache keeps it: no time worked out from now. */
-export type BracketBoard = Omit<BracketLeaderboardResponse, keyof CheckTimes>;
+/** The board as the cache keeps it: no time worked out from now, and nothing of the viewer's. */
+export type BracketBoard = Omit<BracketLeaderboardResponse, keyof CheckTimes | 'myBestEntryId'>;
 
 export function toBracketBoard(model: BracketLeaderboardModel): BracketBoard {
   return {
     contestId: model.contestId,
     contestStatus: model.contestStatus,
     events: model.events.map(toContestLeaderboardEvent),
+    entryCount: model.entries.length,
     standsLevel: model.standsLevel,
     eventCancelled: model.eventCancelled,
     finalTotalPoints: model.finalTotalPoints,

@@ -113,7 +113,15 @@ type FactValueProps = {
  *
  * Do not use it for: a page, which gives its facts to the shared piece that shows them.
  */
-export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactValueProps): ReactNode {
+export function FactValue(props: FactValueProps): ReactNode {
+  return <AlignedFactValue align="start" {...props} />;
+}
+
+/**
+ * `FactValue` with the edge its text and the line under it share. Inside shared UI only, for
+ * `SectionRow`, whose settings layout ends its value at the right: never exported to a page.
+ */
+export function AlignedFactValue({ align, fact, isOneLine = false, linkProps, testId }: FactValueProps & { align: "start" | "end" }): ReactNode {
   const preferences = useDisplayPreferences();
   switch (fact.kind) {
     case "text":
@@ -122,7 +130,7 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
         return <span className="inline-flex items-center" data-testid={testId}>{fact.text}<HelpTip {...help}>{text}</HelpTip></span>;
       }
       return fact.detail ? (
-        <span className="flex min-w-0 flex-col items-start">
+        <span className="flex min-w-0 flex-col items-start data-[align=end]:items-end" data-align={align}>
           <span data-testid={testId}>{fact.text}</span>
           <DetailLine fact={fact.detail} testId={testId} />
         </span>
