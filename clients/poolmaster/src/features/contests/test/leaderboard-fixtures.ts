@@ -35,7 +35,9 @@ export function rosterLeaderboardFixture(overrides: Partial<ContestLeaderboardRe
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    entryCount: overrides.entries?.length ?? 2,
     sportEventId: 'event-1',
+    contestSeasonSlotId: 'contest-slot-event-1',
     events: [{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate, status: 'IN_PROGRESS', isRevealed: true }],
     standsLevel: false,
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
