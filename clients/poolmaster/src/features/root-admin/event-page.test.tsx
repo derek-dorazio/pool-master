@@ -394,18 +394,32 @@ describe('Event page syncs', () => {
     })));
   });
 
-  it('keeps Sync now disabled on a sync the API says the event cannot run now: live scores before play', async () => {
+  it('offers no Sync now on a sync the API says the event cannot run now: live scores before play', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/rounds', { event: tournament({ syncKinds: ['FIELD'] }), overview: syncedOverview, synced: true });
 
     const row = await screen.findByTestId('root-admin-event-sync-SCORES', {}, { timeout: 5_000 });
-    expect(within(row).getByTestId('root-admin-event-sync-now-SCORES')).toBeDisabled();
+    expect(within(row).queryByTestId('root-admin-event-sync-now-SCORES')).not.toBeInTheDocument();
   });
 
-  it('keeps the field\'s Sync now disabled on a completed event the API offers no field sync for, past its correction window', async () => {
+  it('offers no Sync now for the field of a completed event the API offers no field sync for, past its correction window', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'COMPLETED', syncKinds: [] }), overview: syncedOverview, synced: true });
 
     const row = await screen.findByTestId('root-admin-event-sync-FIELD', {}, { timeout: 5_000 });
-    expect(within(row).getByTestId('root-admin-event-sync-now-FIELD')).toBeDisabled();
+    expect(within(row).queryByTestId('root-admin-event-sync-now-FIELD')).not.toBeInTheDocument();
+  });
+
+  it('leads a sync run by loaded documents to the load screen for this event, with its last loaded document to start from', async () => {
+    const overview = eventOverview({
+      syncHealth: 'OK',
+      syncs: [{ kind: 'FIELD', health: 'OK', mode: 'ON_LOAD', offReason: null, providerName: 'Poolmaster documents', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, documentDownloads: ['LAST_LOADED'], lastRun: null }],
+    });
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ syncKinds: [] }), overview, synced: true });
+
+    const link = await screen.findByTestId('root-admin-event-load-document-FIELD', {}, { timeout: 5_000 });
+    expect(link).toHaveTextContent('Load a document');
+    expect(link).toHaveAttribute('href', expect.stringContaining('kind=FIELD'));
+    expect(link).toHaveAttribute('href', expect.stringContaining('tour-1'));
+    expect(link).toHaveAttribute('href', expect.stringContaining('download=LAST_LOADED'));
   });
 
   it('says a sync with no provider is off for that reason, never that a schedule runs it, and offers no Sync now', async () => {

@@ -33,8 +33,6 @@ bindApiMocks({
   selectContestPick: selectContestPickMock,
 });
 
-const golfer = { one: 'golfer', many: 'golfers' };
-const team = { one: 'team', many: 'teams' };
 const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport: 'GOLF' } as const;
 const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL' } as const;
 
@@ -121,10 +119,8 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
           contestName="Masters Pool"
           event={golfEvent}
           leagueId="league-1"
-          participant={golfer}
           previewRefusal={null}
-          rulesError={null}
-          scoring={null}
+          scoring={{ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }}
           tiebreaker={null}
           {...overrides}
         />
@@ -158,16 +154,30 @@ describe('Preview contest entry', () => {
     });
   });
 
-  it('says the picks page could not be drawn, with a retry, when the server refuses the preview', async () => {
+  it('says why the server refuses the preview, with no retry, since asking again cannot help', async () => {
     previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', kind: 'INVALID_REQUEST', message: 'Pick at least one golfer per tier.' } }, status: 400 });
     renderAction();
 
     openPreview();
 
     const refusal = await screen.findByTestId('pick-preview-error');
-    expect(refusal).toHaveTextContent('We could not draw the picks page. Please try again.');
-    expect(within(refusal).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(refusal).toHaveTextContent('We could not draw the picks page.');
+    expect(within(refusal).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument();
+  });
+
+  it('says the picks page could not be drawn, with a retry that draws it, when the server faults', async () => {
+    previewRosterPicksMock
+      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, status: 500 })
+      .mockResolvedValue({ data: rosterPreview() });
+    renderAction();
+
+    openPreview();
+
+    const failed = await screen.findByTestId('pick-preview-error');
+    expect(failed).toHaveTextContent('We could not draw the picks page. Please try again.');
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('contest-entry-participant-sep-scheffler')).toBeInTheDocument();
   });
 
   it('closes the preview from its Close button, leaving the setup form as it was', async () => {
@@ -210,7 +220,6 @@ describe('Preview contest entry', () => {
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -232,12 +241,83 @@ describe('Preview contest entry', () => {
     expect(saveGamePicksMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { mode: 'CONFIDENCE', numbers: 1 },
+    { mode: 'STRAIGHT_UP', numbers: 0 },
+  ] as const)('numbers each pick of a $mode pool preview $numbers time(s)', async ({ mode, numbers }) => {
+    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ mode, confidenceCount: 1, confidenceValues: [1] }, bills) });
+    renderAction({
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode, rankedTopN: null },
+      event: nflEvent,
+    });
+    openPreview();
+
+    await screen.findByTestId('pick-em-game-1-1-team-sep-bills');
+    expect(screen.queryAllByLabelText('Confidence, Bills')).toHaveLength(numbers);
+  });
+
+  it('drops a trial pick whose golfer has left the field from the next tap\'s request', async () => {
+    const withoutScheffler = (selected: readonly string[]) => {
+      const preview = rosterPreview(selected);
+      return {
+        ...preview,
+        selectionGroups: preview.selectionGroups.map((group) => ({
+          ...group,
+          selectedParticipantIds: group.selectedParticipantIds.filter((id) => id !== 'sep-scheffler'),
+          participants: group.participants.filter((row) => row.sportEventParticipantId !== 'sep-scheffler'),
+        })),
+      };
+    };
+    previewRosterPicksMock
+      .mockResolvedValueOnce({ data: rosterPreview() })
+      .mockImplementation(({ body }: { body: { sportEventParticipantIds: string[] } }) =>
+        Promise.resolve({ data: withoutScheffler(body.sportEventParticipantIds) }));
+    renderAction();
+    openPreview();
+
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+    await waitFor(() => expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument());
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-mcilroy'));
+
+    await waitFor(() => expect(previewRosterPicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ sportEventParticipantIds: ['sep-mcilroy'] }) as unknown,
+    })));
+  });
+
+  it('says why, with Try again, when a tap\'s own answer fails, and draws the screen again once it succeeds', async () => {
+    previewRosterPicksMock.mockResolvedValueOnce({ data: rosterPreview() });
+    previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+    renderAction({ contestName: ' ' });
+    openPreview();
+    expect(await screen.findByRole('heading', { name: 'Untitled contest · The Masters' })).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+
+    const failed = await screen.findByTestId('pick-preview-error');
+    previewRosterPicksMock.mockResolvedValue({ data: rosterPreview(['sep-scheffler']) });
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('contest-entry-picked-count')).toHaveTextContent('1 of 2');
+  });
+
+  it('tries a confidence value on a picked team', async () => {
+    const confidence = { mode: 'CONFIDENCE', confidenceCount: 2, confidenceValues: [1, 2] } satisfies Partial<GamePickPreviewResponse>;
+    const picked = gamesPreview(confidence, bills);
+    previewGamePicksMock.mockResolvedValue({ data: picked });
+    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null }, event: nflEvent });
+    openPreview();
+
+    fireEvent.change(await screen.findByRole('combobox', { name: /Bills/ }), { target: { value: '2' } });
+
+    await waitFor(() => expect(previewGamePicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ change: { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills', confidence: 2 } }) as unknown,
+    })));
+  });
+
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       event: nflEvent,
-      participant: team,
       tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     });
     openPreview();
@@ -266,7 +346,6 @@ describe('Preview contest entry', () => {
       configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' },
       contestName: 'Playoff Bracket',
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -282,7 +361,7 @@ describe('Preview contest entry', () => {
     previewGamePicksMock.mockResolvedValue({
       data: gamesPreview({ contestType: 'BRACKET', entryMethod: 'BRACKET', mode: null, againstTheSpread: false, bracket, games: games.map((game) => ({ ...game, pick: null })) }),
     });
-    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' }, event: nflEvent, participant: team });
+    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' }, event: nflEvent });
     openPreview();
 
     await screen.findByTestId('bracket-board');
@@ -294,7 +373,6 @@ describe('Preview contest entry', () => {
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: false },
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -308,11 +386,5 @@ describe('Preview contest entry', () => {
     expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
     expect(screen.getByTestId('pick-preview-unavailable')).toBeInTheDocument();
     expect(previewRosterPicksMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the button off for a contest type with no preview of its own, even with no reason from the API', () => {
-    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 } });
-
-    expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
   });
 });

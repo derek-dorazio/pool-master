@@ -2,6 +2,7 @@ import { coverageOfEvents, entrySlotIdOf } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ApiMockAnswer, bindApiMocks } from '@/test/msw-api';
 import { PicksSubmitRefusal, Sport } from '@poolmaster/contract';
@@ -125,7 +126,7 @@ function renderContestEntryPage() {
 
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter
+      <DataMemoryRouter
         initialEntries={['/league/BIGDAWGS/contests/contest-1/entries/entry-1']}
       >
         <Routes>
@@ -137,7 +138,7 @@ function renderContestEntryPage() {
           <Route element={<div data-testid="league-page" />} path="/league/:leagueCode" />
           <Route element={<div data-testid="team-page" />} path="/league/:leagueCode/team" />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </QueryClientProvider>,
   );
 

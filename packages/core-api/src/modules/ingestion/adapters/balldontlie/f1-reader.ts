@@ -63,6 +63,7 @@ export class F1Reader {
       ...toF1Event(this.sport, event, sessions),
       participants: standings.map((standing) => toF1Driver(this.sport, standing.driver, standing.position ?? undefined)),
       failedRows: [],
+      unreadGames: [],
     };
   }
 

@@ -432,7 +432,7 @@ jobs:
 
       # #2103 -- the per-file floors in scripts/coverage-floors-merged.json judge the unit and
       # integration runs together, so service-integration-tests downloads this report and merges
-      # it with the six shards'.
+      # it with the integration shards'.
       - name: Upload service unit coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -451,14 +451,17 @@ jobs:
   # Six since #2441, split by recorded file duration (tests/support/duration-sequencer.cjs),
   # not by Jest's path hash: four hash shards ran 22/22/14/17 min of tests on 2026-12-03, and
   # balanced six run about 12 each. The weekly CI timing check refreshes the durations.
+  # Three since #4705: each shard runs two test files at once, each Jest worker on its own
+  # database (tests/integration/workers.cjs, worker-database.cjs), which measured twice as fast
+  # on one shard. The split is still by recorded duration.
   service-integration-test-shards:
-    name: service-integration-tests (${{ matrix.shard }}/6)
+    name: service-integration-tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3]
     needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
@@ -508,7 +511,7 @@ jobs:
       # #1483 -- each shard collects Babel coverage (Jest's default provider; V8 slowed this suite
       # enough to time tests out, docs/CI-AND-QUALITY-GATES.md) and uploads its raw report. A
       # shard's own numbers mean nothing per file: it measures every source file but runs a
-      # sixth of the tests. `service-integration-tests` merges the six and checks the floors.
+      # third of the tests. `service-integration-tests` merges the three and checks the floors.
       - name: Run service integration tests with coverage
         run: >-
           npm run test:integration -- --shard=$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}
@@ -524,7 +527,7 @@ jobs:
           retention-days: 7
 
       # The repository query gate's records: which core-api query calls each test file ran
-      # (tests/integration/query-call-site-recorder.ts). `service-integration-tests` checks all six.
+      # (tests/integration/query-call-site-recorder.ts). `service-integration-tests` checks all three.
       - name: Upload shard query call sites
         # Only a passing shard uploads (a failed one's records are partial); the gate then refuses a short set by name.
         uses: actions/upload-artifact@v7
@@ -539,7 +542,7 @@ jobs:
   # passing, exactly as the unsharded job did: on a PR with no service change, and when
   # contract-output fails (all-contract-gates, a required check, is then red, so nothing slips through).
   #
-  # #1483 -- it also merges the six shards' coverage and fails when any file under a floor in
+  # #1483 -- it also merges the three shards' coverage and fails when any file under a floor in
   # scripts/coverage-floors.json (repositories: 90% lines, 80% branches) falls short. Only the
   # merged report has true per-file numbers, which is why the check lives here and not in Jest's
   # coverageThreshold.
@@ -591,7 +594,7 @@ jobs:
 
       - name: Check every query runs in a repository test
         if: ${{ !cancelled() }}
-        run: node scripts/check-query-call-sites.mjs --shards=6 coverage/query-call-sites
+        run: node scripts/check-query-call-sites.mjs --shards=3 coverage/query-call-sites
 
       # #2103 -- every backend and shared file at 80% lines and 80% branches, and job code at
       # 100% / 96%, judged on the unit and integration runs merged: a file counts as covered by
@@ -2153,5 +2156,5 @@ jobs:
         run: |
           node scripts/ci-failure-report.mjs \
             --title "CI is failing on main" \
-            --jobs "changes,contract-output,all-contract-gates,service-lint-typecheck,service-unit-tests,service-integration-tests (1/6),service-integration-tests (2/6),service-integration-tests (3/6),service-integration-tests (4/6),service-integration-tests (5/6),service-integration-tests (6/6),service-integration-tests,service-functional-api-tests (1/3),service-functional-api-tests (2/3),service-functional-api-tests (3/3),service-functional-api-tests,service-build,service-image-smoke,service-mock-provider-build,poolmaster-unit-tests,poolmaster-build,poolmaster-browser-e2e-local" \
+            --jobs "changes,contract-output,all-contract-gates,service-lint-typecheck,service-unit-tests,service-integration-tests (1/3),service-integration-tests (2/3),service-integration-tests (3/3),service-integration-tests,service-functional-api-tests (1/3),service-functional-api-tests (2/3),service-functional-api-tests (3/3),service-functional-api-tests,service-build,service-image-smoke,service-mock-provider-build,poolmaster-unit-tests,poolmaster-build,poolmaster-browser-e2e-local" \
             --managed-note "This issue is managed by the \`main-ci-health-issue\` CI job: it is commented on, with log excerpts, for every further failed build on main and closed automatically by the next green one."

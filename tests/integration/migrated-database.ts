@@ -7,9 +7,11 @@
  * anything could read them. This one is built by `prisma migrate deploy` alone, the same as a fresh
  * environment's first deploy.
  *
- * READ-ONLY. Two things may connect here, and nothing else:
+ * READ-ONLY. Three things may connect here, and nothing else:
  * - `index-plan-database.ts`, as the template its plan database is copied from
  *   (`CREATE DATABASE ... TEMPLATE`), so the migrations run once per build, not once per database;
+ * - `prepareWorkerDatabases` below, as the template of each Jest worker's test database, copied
+ *   in global setup before any test connects;
  * - `migration-queued-jobs.integration.ts`, which reads the queued jobs and writes nothing.
  * A template copy fails while any connection to its source is open, which keeps the first honest;
  * the test disconnects before it ends.
@@ -30,9 +32,13 @@ const MIGRATIONS = path.join(ROOT, 'packages/core-api/prisma/migrations');
 /** A Postgres identifier, quoted. */
 export const quoteIdentifier = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 
-/** The test database's URL, which the lane is given. */
+/**
+ * The URL of the database the lane is given, which every scratch database is named after. Inside a
+ * Jest worker `DATABASE_URL` names that worker's own copy (`worker-database.cjs`), and the one the
+ * lane was given is kept beside it.
+ */
 export function testDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
+  const url = process.env['INTEGRATION_BASE_DATABASE_URL'] ?? process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is required to build the integration lane\'s scratch databases.');
   return url;
 }
@@ -42,6 +48,16 @@ export function scratchDatabaseUrl(testUrl: string, suffix: string): string {
   const url = new URL(testUrl);
   url.pathname = `${url.pathname}${suffix}`;
   return url.toString();
+}
+
+/** The suffix of one Jest worker's databases: the same one `worker-database.cjs` puts on `DATABASE_URL`. */
+export const workerSuffix = (worker: number | string): string => `_w${worker}`;
+
+/** This worker's suffix. Jest numbers its workers from 1, and a run in one process is worker 1. */
+export function thisWorkerSuffix(): string {
+  const worker = process.env['JEST_WORKER_ID'];
+  if (!worker) throw new Error('JEST_WORKER_ID is not set: a worker database is read only inside a Jest worker.');
+  return workerSuffix(worker);
 }
 
 /** The migrated database's URL: the test database's, with `_migrated` after its name. */
@@ -112,5 +128,19 @@ export async function prepareMigratedDatabase(): Promise<void> {
     await markDatabase(migrated, url, key);
   } finally {
     await migrated.$disconnect();
+  }
+}
+
+/**
+ * Makes each Jest worker's test database, fresh on every run, as a copy of the migrated database:
+ * the schema and the rows the migrations wrote, which is what `prisma migrate deploy` leaves in the
+ * database the lane is given. Called by `global-setup.cjs` before any worker starts, so nothing is
+ * connected to the template while it is copied.
+ */
+export async function prepareWorkerDatabases(workers: number): Promise<void> {
+  const testUrl = testDatabaseUrl();
+  const run = `worker database ${new Date().toISOString()}`;
+  for (let worker = 1; worker <= workers; worker += 1) {
+    await remakeDatabase(scratchDatabaseUrl(testUrl, workerSuffix(worker)), run, migratedDatabaseUrl(testUrl));
   }
 }

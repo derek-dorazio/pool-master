@@ -4,9 +4,11 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-route
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
 import { errorCodeMessage } from '@/lib/errors';
+import { listContestEntriesQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
-import { ContestLeaderboardPage } from './contest-leaderboard-page';
+import { ContestPage } from './contest-page';
+import { Toaster } from '@/features/shared/ui';
 import {
   DRAWN_DIGITS,
   squaresBoardFixture,
@@ -80,17 +82,19 @@ function ContestPageStandIn() {
 
 function renderPage(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<ContestEntryPage />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
-          <Route element={<ContestLeaderboardPage />} path="/league/:leagueCode/contests/:contestId/leaderboard" />
+          <Route element={<ContestPage />} path="/league/:leagueCode/contests/:contestId/leaderboard" />
           <Route element={<ContestPageStandIn />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
       </MemoryRouter>
+      <Toaster />
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 function primeMocks({
@@ -102,7 +106,8 @@ function primeMocks({
   contest?: ReturnType<typeof squaresContestFixture>;
   role?: 'MEMBER' | 'COMMISSIONER';
 } = {}) {
-  getContestMock.mockResolvedValue({ data: { contest } });
+  // The API says the contest's page shows its board, and whether this viewer manages it.
+  getContestMock.mockResolvedValue({ data: { contest: { ...contest, resultsShown: true, canManage: role === 'COMMISSIONER' } } });
   getSquaresBoardMock.mockResolvedValue({ data: board });
   getLeagueMock.mockResolvedValue({ data: squaresLeagueContextFixture(role) });
 }
@@ -288,6 +293,48 @@ describe('Squares board', () => {
     await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalledTimes(2));
   });
 
+  it('lets a member clear only their own box, and a commissioner another member\'s too', async () => {
+    primeMocks();
+    const { unmount } = renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    await screen.findByTestId('squares-grid');
+    expect(box(0, 0).tagName).toBe('BUTTON');
+    expect(box(1, 1).tagName).not.toBe('BUTTON');
+
+    unmount();
+    primeMocks({ role: 'COMMISSIONER' });
+    clearSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture() });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    await screen.findByTestId('squares-claim-for');
+    fireEvent.click(box(1, 1));
+    await waitFor(() => expect(clearSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', rowIndex: '1', columnIndex: '1' } })));
+  });
+
+  it('claims for a commissioner\'s own entry first, not the board\'s first, when no link names one', async () => {
+    primeMocks({ role: 'COMMISSIONER' });
+    claimSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture() });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    expect(await screen.findByTestId('squares-claim-for')).toHaveValue('entry-1');
+    fireEvent.click(box(6, 3));
+    await waitFor(() => expect(claimSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ body: { contestEntryId: 'entry-1' } })));
+  });
+
+  it('reads the contest\'s entries again after the numbers are drawn', async () => {
+    primeMocks({ role: 'COMMISSIONER' });
+    drawSquaresNumbersMock.mockResolvedValue({ data: squaresBoardFixture({ claimsOpen: false, drawOpen: false, digits: DRAWN_DIGITS }) });
+    const { queryClient } = renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+    const entriesKey = listContestEntriesQueryKey({ path: { contestId: 'contest-1' } });
+    queryClient.setQueryData(entriesKey, { entries: [] });
+
+    fireEvent.click(await screen.findByTestId('squares-draw'));
+    expect(queryClient.getQueryState(entriesKey)?.isInvalidated).toBe(false);
+    fireEvent.click(await screen.findByTestId('squares-draw-confirm'));
+
+    await waitFor(() => expect(queryClient.getQueryState(entriesKey)?.isInvalidated).toBe(true));
+  });
+
   it('claims for the entry a commissioner\'s link names (?entry=), not their own, until they choose another', async () => {
     primeMocks({ role: 'COMMISSIONER' });
     claimSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture() });
@@ -323,7 +370,7 @@ describe('Squares board', () => {
     expect(screen.queryByTestId('squares-entry-lines')).not.toBeInTheDocument();
   });
 
-  it('says why a refused draw was refused inside its question, and starts clean when the commissioner cancels and asks again', async () => {
+  it('closes its question when a draw is refused and says why in the app message, as the board is read again', async () => {
     primeMocks({ role: 'COMMISSIONER' });
     drawSquaresNumbersMock.mockResolvedValue({
       error: { error: { code: 'SQUARES_DRAW_CLOSED', kind: 'CONFLICT', message: 'The draw is closed.' } },
@@ -333,14 +380,9 @@ describe('Squares board', () => {
 
     fireEvent.click(await screen.findByTestId('squares-draw'));
     fireEvent.click(await screen.findByTestId('squares-draw-confirm'));
-    expect(await screen.findByTestId('squares-draw-error')).toHaveTextContent(errorCodeMessage('SQUARES_DRAW_CLOSED'));
-    expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('?');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText(errorCodeMessage('SQUARES_DRAW_CLOSED'))).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('squares-draw'));
-    await screen.findByTestId('squares-draw-dialog');
-    expect(screen.queryByTestId('squares-draw-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('?');
   });
 
   it('says the board could not be loaded once asking again has failed too, and shows it when the viewer tries again', async () => {
@@ -488,6 +530,7 @@ describe('Squares contest leaderboard', () => {
         claimsOpen: false,
         drawOpen: false,
         digits: DRAWN_DIGITS,
+        game: squaresBoardGameFixture({ status: 'COMPLETED' }),
         winners: [{ periodNumber: 1, isFinal: false, columnScore: null, rowScore: null, rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys' }],
       }),
     });
@@ -540,7 +583,6 @@ describe('Squares contest leaderboard', () => {
     expect(screen.getByTestId('squares-column-digit-1')).toHaveClass('bg-done/20');
     expect(screen.getByTestId('squares-row-digit-6')).not.toHaveClass('bg-done/20');
 
-    fireEvent.mouseDown(screen.getByTestId('squares-tab-winners'));
     fireEvent.click(screen.getByTestId('squares-tab-winners'));
     expect(await screen.findByTestId('squares-winners')).toHaveTextContent('Q1Chiefs 7, Eagles 3');
   });

@@ -3,7 +3,7 @@ import { refusedByTheApi } from "@/test/refused-by-the-api";
 import { QueryState } from "./read-states";
 import { Text } from "./text";
 import { Notice } from "./notice";
-import { PendingPage } from "./pending-page";
+import { Page } from "./page";
 import { SectionCard } from "./section-card";
 import { StatusPage } from "./status-page";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -26,7 +26,7 @@ const meta = {
         notWhen: [
           { when: "a section waits on the read: give the card `reads`", use: { SectionCard } },
           { when: "the whole page is only a status", use: { StatusPage } },
-          { when: "the header names the thing being read", use: { PendingPage } },
+          { when: "the header names the thing being read", use: { Page } },
           { when: "the message is not a read's state", use: { Notice } },
         ],
       },

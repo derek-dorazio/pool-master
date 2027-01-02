@@ -1,8 +1,8 @@
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 
-/** A page's primary offer, the one whose next slot heads it; none when it is between seasons. */
+/** The offer the API names as heading a page (`primaryOfferId`), whose next slot dates it; none when it is between seasons. */
 export function primaryOffer(page: EventPageDto): EventPageOfferDto | undefined {
-  return page.offers.find((offer) => offer.isPrimary);
+  return page.offers.find((offer) => offer.id === page.primaryOfferId);
 }
 
 /**

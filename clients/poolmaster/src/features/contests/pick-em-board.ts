@@ -3,7 +3,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { PickEmBoardGameDto } from '@/lib/api';
 import { gameNameLine, sideTeamLabel } from '@/lib/game-names';
 import { logger } from '@/lib/logger';
-import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
+import { isTied, opposingSide, winningSide } from '@/lib/match-sides';
 
 /** A pick'em week's games as an entry's opened row and page list them (#1751), apart from how they are drawn, with the teams a pick is named by. */
 
@@ -46,9 +46,10 @@ function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => strin
         ? `${sideLabel(winner)} ${String(winner.score)}${SCORE_DASH}${String(loser.score)}`
         : displayString('page.contests.pickEmBoardWon', { team: sideLabel(winner) });
     }
-    const { first, second } = billedPickSides(game);
     if (isTied(game)) {
-      return displayString('page.contests.pickEmBoardTie', { score: first?.score != null && second?.score != null ? ` ${String(second.score)}${SCORE_DASH}${String(first.score)}` : '' });
+      // Both sides of a tie have one score, so the order they are sent in does not show.
+      const scores = game.sides.flatMap(({ score }) => score ?? []);
+      return displayString('page.contests.pickEmBoardTie', { score: scores.length > 0 ? ` ${scores.join(SCORE_DASH)}` : '' });
     }
   }
   if (game.status === MatchStatus.IN_PROGRESS) {

@@ -131,6 +131,20 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?seasons[]=2025&per_page=100']);
     });
 
+    it('answers a game the vendor sends without its home team as unread under its id, beside the games that read, and its season as a failed read when none reads', async () => {
+      const own = games.filter((row) => row.season === 2025);
+      const breaking = (broken: (row: (typeof games)[number]) => boolean) => setup({ ...defaultRoutes, '/ncaaf/v1/games': pagedRoute(own.map((row) => (broken(row) ? { ...row, home_team: undefined } : row))) });
+      const one = breaking((row) => row === own[0]);
+      const detail = await one.adapter.getEventDetails('ncaaf-2025-cfp', seasonScope('2025'));
+      one.restore();
+      const none = breaking(() => true);
+      restore = none.restore;
+
+      expect(detail?.unreadGames.map((game) => game.failedRow.externalId)).toEqual([String(own[0].id)]);
+      expect(detail?.participants.length).toBeGreaterThan(0);
+      await expect(none.adapter.getEventDetails('ncaaf-2025-cfp', seasonScope('2025'))).rejects.toThrow('has no home_team');
+    });
+
     it('gives nothing for a season the vendor has no game in yet', async () => {
       const harness = setup();
       restore = harness.restore;

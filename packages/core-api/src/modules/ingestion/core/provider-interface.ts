@@ -20,6 +20,7 @@ import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeague
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 import type { FailedSyncRow, FeedRows } from './sync-write-diagnostics';
+import type { UnreadGame } from './short-game-list';
 
 // --- Provider Interface ---
 
@@ -188,7 +189,11 @@ export type ProviderLiveScores =
     notStartedExternalIds: string[];
     failedRows: FailedSyncRow[];
   })
-  | Exclude<LiveScoreResult, { category: 'GOLF' }>;
+  | (Extract<LiveScoreResult, { category: 'GAME' }> & {
+    /** The games the provider sent that could not be read (#4602): still listed, so none is taken as dropped. */
+    unreadGames: readonly UnreadGame[];
+  })
+  | Extract<LiveScoreResult, { category: 'RACE' }>;
 
 /** Which league's events a caller of `getUpcomingEvents` wants (#1797, #2005). */
 export interface ProviderEventListOptions {
@@ -323,6 +328,8 @@ export type SportEvent = ProviderEvent;
 export type SportEventDetail = ProviderEventDetail & {
   /** The competitors the provider sent that could not be read (#4494): not among `participants`, and never read as off the field. */
   failedRows: FailedSyncRow[];
+  /** The games the provider sent for the event that could not be read (#4602): not among `games`, and never read as dropped from its list. */
+  unreadGames: readonly UnreadGame[];
 };
 
 /**

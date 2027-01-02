@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { myContestEntriesOf, useContestEntriesQuery, useMyContestEntries } from './use-contest-entries';
+import { contestEntriesQueryOptions, myContestEntriesOf, useMyContestEntries } from './use-contest-entries';
 import { listContestEntriesQueryKey } from '@/lib/api';
 
 const listContestEntriesMock = vi.fn();
@@ -16,7 +16,7 @@ function renderEntries(contestId: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const view = renderHook(() => useContestEntriesQuery(contestId), { wrapper });
+  const view = renderHook(() => useQuery(contestEntriesQueryOptions(contestId)), { wrapper });
   const refetchInterval = () => {
     const query = queryClient.getQueryCache().find({ queryKey: listContestEntriesQueryKey({ path: { contestId: contestId } }) });
     return (query?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
@@ -24,7 +24,7 @@ function renderEntries(contestId: string) {
   return { ...view, refetchInterval };
 }
 
-describe('useContestEntriesQuery', () => {
+describe('contestEntriesQueryOptions', () => {
   beforeEach(() => {
     listContestEntriesMock.mockReset();
     listContestEntriesMock.mockResolvedValue({ data: { entries: [] } });
