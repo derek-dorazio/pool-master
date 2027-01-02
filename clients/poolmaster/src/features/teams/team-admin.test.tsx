@@ -436,6 +436,26 @@ describe('Commissioner tools › Edit team', () => {
     expect(screen.getByTestId('edit-team-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('shows the league\'s reason when the league and the team are both inactive', async () => {
+    primeMocks({ isLeagueActive: false });
+
+    renderAdmin('/league/BIGDAWGS/admin/teams/team-3/edit');
+
+    expect(await screen.findByTestId('edit-team-refused')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
+    expect(screen.getByTestId('edit-team-refused')).not.toHaveTextContent('This team is inactive');
+  });
+
+  it('goes back to the team on Cancel, saving nothing', async () => {
+    primeMocks();
+
+    renderAdmin('/league/BIGDAWGS/admin/teams/team-2/edit');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByTestId('manage-team-page')).toBeInTheDocument();
+    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
+  });
+
   it('says a team that is not in the league is not there, with one way back to the teams', async () => {
     primeMocks();
     getLeagueSquadMock.mockResolvedValue({ error: { error: { code: 'SQUAD_NOT_FOUND', kind: 'NOT_FOUND', message: 'Squad not found' } } });
