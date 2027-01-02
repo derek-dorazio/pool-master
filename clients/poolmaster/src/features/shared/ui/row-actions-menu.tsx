@@ -71,7 +71,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
             const key = `${index}-${row.label}`;
             if ("to" in menu && row.refusal === null) {
               return (
-                <DropdownMenuItem aria-disabled={isOff || undefined} asChild data-testid={row.testId} key={key} onSelect={(event) => { if (isOff) event.preventDefault(); }}>
+                <DropdownMenuItem aria-disabled={isOff || undefined} asChild data-action={row.apiAction} data-testid={row.testId} key={key} onSelect={(event) => { if (isOff) event.preventDefault(); }}>
                   <Link onClick={(event: MouseEvent) => { if (isOff) event.preventDefault(); }} state={menu.state} to={menu.to}>{text}</Link>
                 </DropdownMenuItem>
               );
@@ -81,6 +81,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
                 aria-busy={isBusy || undefined}
                 // Off, and still where the keyboard is.
                 aria-disabled={isOff || undefined}
+                data-action={row.apiAction}
                 data-testid={row.testId}
                 key={key}
                 onSelect={(event) => {

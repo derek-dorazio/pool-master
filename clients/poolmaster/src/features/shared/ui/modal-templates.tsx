@@ -747,7 +747,8 @@ type Consequence<TRequest> = { body: ReactNode; isConfirmOff: boolean; request: 
 
 /**
  * The question a write's definition asks, in either of its two shapes. Internal to shared UI:
- * `useAskedWrite` draws it for a `Button` given an action and for a menu row that runs a write.
+ * `useAskedWrite` draws it for a `Button` given an action and for a menu row that runs a write, and
+ * the form engine for a form whose write asks.
  */
 export function AskedQuestion<TRequest, TShown>(props: AskedQuestionProps<TRequest, TShown>) {
   const { asks } = props;

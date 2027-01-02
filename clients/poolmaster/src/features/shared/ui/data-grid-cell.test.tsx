@@ -51,6 +51,25 @@ function shownRows() {
   return screen.queryAllByTestId(/^row-/).map((row) => row.getAttribute("data-testid")?.slice(4));
 }
 
+describe("enum column", () => {
+  const WORDS: Record<string, string> = { OPEN: "Open to all", ACTIVE: "Under way", COMPLETED: "All done", DRAFT: "Not ready" };
+  const inWords: ColumnDef<Row> = { accessorKey: "status", header: "Status", meta: { type: { kind: "enum", order: ContestStatusOrder, label: (value) => WORDS[value] ?? "?" } } };
+
+  it("says the column's own words for the value, never the API's code, and a dash for a row with none", () => {
+    renderGrid([inWords]);
+
+    for (const row of ROWS) {
+      expect(screen.getByTestId(`row-${row.id}`)).toHaveTextContent(row.status === null ? "—" : WORDS[row.status]);
+    }
+  });
+
+  it("says every value of a cell that holds several, in the words its filter lists", () => {
+    renderGrid([{ id: "issues", header: "Issues", accessorFn: () => ["SYNC", "LINK"], meta: { type: { kind: "enum", manyPerCell: true, values: [{ value: "LINK", label: "Linking" }, { value: "SYNC", label: "Sync" }] } } }]);
+
+    expect(screen.getByTestId(`row-${ROWS[0].id}`)).toHaveTextContent("Sync, Linking");
+  });
+});
+
 describe("name column", () => {
   it("links the name to its page and draws its supporting fact under it, and no line for a row with none", () => {
     renderGrid([nameColumn({ detail: teamLine, to: (row) => `/entries/${row.id}` })]);

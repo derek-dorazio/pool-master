@@ -144,7 +144,7 @@ describeRepositoryContract<ContestsWorld>(
 
         expect(ids(answered)).toEqual([newer, older]);
         const window = expectDefined(answered[1]);
-        expect(Object.keys(window).sort()).toEqual(['contestType', 'coveredSlots', 'drawnAt', 'id', 'leagueStatus', 'name', 'sportEventIds', 'squaresGame', 'status']);
+        expect(Object.keys(window).sort()).toEqual(['coveredSlots', 'drawnAt', 'id', 'leagueStatus', 'name', 'sportEventIds', 'squaresGame', 'status', 'typeDefinition']);
         expect(window).toEqual(expect.objectContaining({ status: ContestStatus.OPEN, leagueStatus: LeagueStatus.ACTIVE, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id] }));
         expect(window.coveredSlots).toEqual([{ seasonSlotId: covered.seasonSlotId, sportEventId: event.id, status: SeasonSlotStatus.SCHEDULED, locksAt: covered.locksAt }]);
       });
@@ -369,8 +369,8 @@ describeRepositoryContract<ContestsWorld>(
         const source = await w.contests.findStatusSourceById(contestId);
         const contest = await w.contests.findWithDrawById(contestId);
 
-        expect(source && Object.keys(source).sort()).toEqual(['contestType', 'drawnAt', 'squaresGame', 'coveredSlots'].sort());
-        expect(source).toMatchObject({ contestType: contest?.contestType });
+        expect(source && Object.keys(source).sort()).toEqual(['typeDefinition', 'drawnAt', 'squaresGame', 'coveredSlots'].sort());
+        expect(source?.typeDefinition).toBe(contest?.typeDefinition);
         expect(source?.coveredSlots).toEqual(contest?.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder })));
         expect(await w.contests.findStatusSourceById(randomUUID())).toBeNull();
       });

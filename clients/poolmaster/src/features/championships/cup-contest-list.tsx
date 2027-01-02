@@ -1,8 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { CupContestRowDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { useDisplayPreferences, SectionEmpty, SectionRows, EnumBadge } from '@/features/shared/ui';
-import { ContestRow } from '@/features/contests/contest-row';
+import { useDisplayPreferences, SectionEmpty, SectionRows } from '@/features/shared/ui';
+import { ContestRow } from '@/features/contests/components';
 import { cupContestNote } from './cup-view';
 
 /**
@@ -24,7 +24,7 @@ export function CupContestList({ contests, leagueCode }: { contests: CupContestR
           name={contest.name}
           note={cupContestNote(contest, locale)}
           startsAt={contest.firstEventStartsAt}
-          status={<EnumBadge enum="CupContestCount" value={contest.count} testId={`cup-contest-${contest.id}-status`} />}
+          status={{ kind: 'status', enumName: 'CupContestCount', value: contest.count }}
           testId={`cup-contest-${contest.id}`}
           to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
         />

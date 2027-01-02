@@ -4,8 +4,8 @@ import { enterContestMutation, type ContestDetailDto } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { Button } from '@/features/shared/ui';
+import { contestEntryWriteReads } from '../use-contest-entries';
 import type { StartEntryAction } from './start-entry-action';
-import { contestEntryWriteReads } from './use-contest-entries';
 
 const startEntryWrite = apiWrite(enterContestMutation, {
   invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
@@ -17,7 +17,7 @@ const startEntryWrite = apiWrite(enterContestMutation, {
 /**
  * Make your picks / Create another entry (#1739): starts a new entry for the viewer's team and
  * opens its pick screen at once, so the button never lands on the contest page. A refusal, such
- * as the team's entry limit, shows beneath it and the viewer stays where they are.
+ * as the team's entry limit, shows in the app message and the viewer stays where they are.
  */
 export function StartEntryButton({
   action,
@@ -28,9 +28,11 @@ export function StartEntryButton({
   testId,
   variant,
 }: {
+  /** Which way in it is, which the browser spec compares with what the API allows: `firstEntryAction` for a first entry. */
   action: StartEntryAction;
   /** The contest the entry is started in. */
   contest: Pick<ContestDetailDto, 'id'>;
+  /** The button's words, which follow the action and where it stands. */
   label: string;
   leagueCode: string;
   size?: 'sm';
