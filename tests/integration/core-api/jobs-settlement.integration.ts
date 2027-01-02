@@ -6,6 +6,7 @@ import { expectDefined } from '../../support/expect-defined';
  * docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim each test holds the job to.
  */
 import { expect } from '@jest/globals';
+import { zActivityJobDetailResponse, zActivityJobItemListResponse, zActivityJobRetryResponse, zErrorEnvelope, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import { Prisma } from '@prisma/client';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailSubjectKind, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
 import { createEmailOutbox, EMAIL_SETTINGS, type EmailService } from '../../../packages/core-api/src/modules/email';
@@ -21,7 +22,7 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, createTestUser, getApp, drainBackgroundJobs, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, drainBackgroundJobs, holdingBackgroundJobs, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { correctResult, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -113,25 +114,108 @@ describe('SETTLE_SLOT_CONTESTS job, stopped part way (#4552)', () => {
       await expect(prisma.jobItem.findMany({ where: { jobId }, select: { status: true, subjectId: true } })).resolves.toEqual([{ status: 'SUCCEEDED', subjectId: season.contest.id }]);
     },
   );
+});
 
-  it('a contest whose item failed for good stays unsettled and its job ends Failed, and a root admin\'s Re-settle of the slot then settles it: the way to settle it until a failed item can be retried (#4495)', async () => {
-    const { season, jobId, stops } = await lastWeekCompleted();
-    const prisma = getPrisma();
-    await stops['after its list committed']();
-    await prisma.jobItem.updateMany({ where: { jobId }, data: { status: 'FAILED', attempts: 4, completedAt: new Date(), errorType: 'OTHER', lastError: 'connection lost' } });
-    await drainBackgroundJobs();
-    await expect(prisma.backgroundJob.findUniqueOrThrow({ where: { id: jobId }, select: { status: true, itemCount: true, itemErrorCount: true } }))
-      .resolves.toEqual({ status: BackgroundJobStatus.FAILED, itemCount: 1, itemErrorCount: 1 });
-    expect((await season.settled()).slotStandings).toHaveLength(1);
-    const admin = await createTestUser({ displayName: 'Re-settle Admin', isRootAdmin: true });
-    const week2Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week2.input.contestSeasonSlotId));
+describe('a root admin\'s Retry of a slot settle that left contests unsettled (#4495)', () => {
+  let admin: Awaited<ReturnType<typeof createTestUser>>;
+  beforeEach(async () => { admin = await createTestUser({ displayName: 'Retry Admin', isRootAdmin: true }); });
 
-    const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week2Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
+  const get = async (url: string) => {
+    const res = await getApp().inject({ method: 'GET', url, headers: admin.headers });
     expect(res.statusCode).toBe(200);
+    return res.json<unknown>();
+  };
+  const post = (url: string) => getApp().inject({ method: 'POST', url, headers: admin.headers, payload: {} });
+  /** What a root admin reads of the job: its row with what a Retry would do, its items not done, and the open job rows on Findings. */
+  const opened = async (jobId: string) => ({
+    job: zActivityJobDetailResponse.parse(await get(`/api/v1/activity/jobs/${jobId}`)).job,
+    notDone: zActivityJobItemListResponse.parse(await get(`/api/v1/activity/jobs/${jobId}/items/not-done`)).items,
+    onFindings: zFindingsListResponse.parse(await get('/api/v1/ingestion/findings')).rows.flatMap((row) => (row.failedJob === null ? [] : [{ id: row.failedJob.id, severity: row.severity, needsAction: row.needsAction }])),
+  });
+  const storedItems = (jobId: string) => getPrisma().jobItem.findMany({ where: { jobId }, orderBy: { name: 'asc' }, select: { id: true, name: true, status: true, attempts: true, startedAt: true, completedAt: true } });
+  const frozenSlots = (contestId: string) => getPrisma().contestEntrySlotStanding.count({ where: { contestId } });
+
+  /** Runs the jobs while the database refuses the contest's frozen standings, each of its item's tries made due until the last has failed. */
+  async function settleFailsFor(contestId: string, jobId: string) {
+    await whileTableRefuses(getPrisma(), 'contest_entry_slot_standings', 'INSERT', async () => {
+      const waiting = () => getPrisma().jobItem.updateMany({ where: { jobId, status: 'QUEUED' }, data: { runAt: new Date() } });
+      await drainBackgroundJobs();
+      while ((await waiting()).count > 0) await drainBackgroundJobs();
+    }, `NEW.contest_id = '${contestId}'::uuid`);
+  }
+  /** The season's last week completed with its settle still queued, and a second contest on the same slots. */
+  async function twoContestsToSettle() {
+    const season = await seasonPlayed(new Date(), { secondContest: 'Zulu pool' });
+    const second = expectDefined(season.second ?? undefined);
+    await season.completeWeek(season.week1);
+    await season.completeWeek(season.week2, { runJobs: false });
+    const { id: jobId } = await getPrisma().backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } });
+    return { season, second, jobId };
+  }
+
+  it('shows a settle that left one of two contests unsettled as one WARNING row on Findings; Retry runs that contest alone, its preview the same as what it did, a second Retry is refused while it runs, and the job then ends Done and leaves Findings', async () => {
+    const { season, second, jobId } = await twoContestsToSettle();
+    await settleFailsFor(second.id, jobId);
+
+    const before = await opened(jobId);
+    expect(before.job).toMatchObject({
+      status: 'COMPLETED_WITH_ITEM_ERRORS', itemCount: 2, itemErrorCount: 1, canClose: true,
+      items: { queued: 0, running: 0, done: 1, failed: 1 }, retryConsequence: { runs: 'FAILED_ITEMS', itemsToRun: 1, itemsDone: 1 },
+    });
+    expect(before.notDone).toEqual([expect.objectContaining({ subjectId: second.id, name: second.name, status: 'FAILED', attempts: 4, errorType: 'OTHER', canRetry: true })]);
+    expect(before.onFindings).toEqual([{ id: jobId, severity: 'WARNING', needsAction: true }]);
+    expect((await season.settled()).contestStatus).toBe(ContestStatus.COMPLETED);
+    const doneItem = expectDefined((await storedItems(jobId)).find((item) => item.status === 'SUCCEEDED'));
+
+    await holdingBackgroundJobs(async () => {
+      const retried = await post(`/api/v1/activity/jobs/${jobId}/retry`);
+      expect(retried.statusCode).toBe(200);
+      const answer = zActivityJobRetryResponse.parse(retried.json());
+      expect(answer.job).toMatchObject({ id: jobId, status: 'RUNNING', canRetry: false });
+      expect(answer.consequence).toEqual(before.job.retryConsequence);
+      const queued = await storedItems(jobId);
+
+      const again = await post(`/api/v1/activity/jobs/${jobId}/retry`);
+      const itemAgain = await post(`/api/v1/activity/jobs/${jobId}/items/${expectDefined(before.notDone[0]).id}/retry`);
+      expect([again.statusCode, zErrorEnvelope.parse(again.json()).error.code]).toEqual([409, 'ACTIVITY_JOB_NOT_FAILED']);
+      expect([itemAgain.statusCode, zErrorEnvelope.parse(itemAgain.json()).error.code]).toEqual([409, 'ACTIVITY_JOB_ITEM_NOT_FAILED']);
+      expect(await storedItems(jobId)).toEqual(queued);
+      expect((await opened(jobId)).onFindings).toEqual([]);
+    });
     await drainBackgroundJobs();
 
-    const settled = await season.settled();
-    expect([settled.contestStatus, settled.slotStandings.length, settled.totals.length]).toEqual([ContestStatus.COMPLETED, 2, 1]);
+    const after = await opened(jobId);
+    expect(after.job).toMatchObject({ status: 'SUCCEEDED', itemCount: 2, itemErrorCount: 0, lastError: null, canClose: false, items: { queued: 0, running: 0, done: 2, failed: 0 }, retryConsequence: null });
+    expect([after.notDone, after.onFindings]).toEqual([[], []]);
+    expect(await frozenSlots(second.id)).toBe(2);
+    // The contest that was settled did not run again.
+    expect((await storedItems(jobId)).find((item) => item.id === doneItem.id)).toEqual(doneItem);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_SETTLED_EMAILS, payload: { path: ['contestId'], equals: season.contest.id } } })).resolves.toBe(1);
+  });
+
+  it('shows a settle that settled no contest as one ERROR row; Retry of one of its contests settles that one and leaves the other failed, so the job ends with item errors, and Retry of the job then settles the other', async () => {
+    const { season, second, jobId } = await twoContestsToSettle();
+    const prisma = getPrisma();
+    await prisma.backgroundJob.update({ where: { id: jobId }, data: { status: BackgroundJobStatus.RUNNING, step: 'ITEMS', itemCount: 2, attempts: 0, startedAt: new Date(), leaseUntil: null, dedupeKey: null } });
+    await prisma.jobItem.createMany({ data: [season.contest, second].map((contest) => ({ jobId, subjectKind: 'CONTEST' as const, subjectId: contest.id, name: contest.name, status: 'FAILED' as const, attempts: 4, completedAt: new Date(), errorType: 'OTHER' as const, lastError: 'connection lost' })) });
+    await drainBackgroundJobs();
+
+    const before = await opened(jobId);
+    expect(before.job).toMatchObject({ status: 'FAILED', itemErrorCount: 2, retryConsequence: { runs: 'FAILED_ITEMS', itemsToRun: 2, itemsDone: 0 } });
+    expect(before.onFindings).toEqual([{ id: jobId, severity: 'ERROR', needsAction: true }]);
+
+    const one = await post(`/api/v1/activity/jobs/${jobId}/items/${expectDefined(before.notDone.find((item) => item.subjectId === season.contest.id)).id}/retry`);
+    expect([one.statusCode, zActivityJobRetryResponse.parse(one.json()).consequence]).toEqual([200, { runs: 'FAILED_ITEMS', itemsToRun: 1, itemsDone: 0 }]);
+    await drainBackgroundJobs();
+
+    expect((await season.settled()).contestStatus).toBe(ContestStatus.COMPLETED);
+    const between = await opened(jobId);
+    expect([between.job.status, between.job.lastError, between.notDone.map((item) => item.subjectId), between.onFindings]).toEqual(['COMPLETED_WITH_ITEM_ERRORS', null, [second.id], [{ id: jobId, severity: 'WARNING', needsAction: true }]]);
+
+    expect((await post(`/api/v1/activity/jobs/${jobId}/retry`)).statusCode).toBe(200);
+    await drainBackgroundJobs();
+    expect((await opened(jobId)).job).toMatchObject({ status: 'SUCCEEDED', items: { queued: 0, running: 0, done: 2, failed: 0 } });
+    expect(await frozenSlots(second.id)).toBe(2);
   });
 });
 

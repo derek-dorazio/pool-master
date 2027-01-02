@@ -36,7 +36,7 @@ function written<T>(result: T | ProfileTaken): T {
 async function tierProfile() {
   const code = `TEST_${suffix()}`;
   const profile = written(await asWriteRoute(() => integrationOwners().profiles.platformTierProfiles.create({
-    code, name: code, description: 'A profile for this test.', type: TierProfileType.EQUAL_GROUPS, sources: [FieldOrderBasis.ODDS], tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null,
+    code, name: code, description: 'A profile for this test.', type: TierProfileType.EQUAL_GROUPS, sources: [FieldOrderBasis.ODDS], tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING,
   })));
   made.tier.add(profile.id);
   return profile;

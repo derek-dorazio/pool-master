@@ -66,7 +66,7 @@ export function ActionSlot({ about, actions, place, testId }: ActionSlotProps) {
     <>
       {/* The main action is listed first and drawn last, where a row of buttons ends. */}
       {buttons.reverse().map(({ drawn, isMain }) => (
-        <Fragment key={`${drawn.label}-${drawn.testId ?? ""}`}>{drawn.button({ isMain: isMain && mainIsPrimary, size })}</Fragment>
+        <Fragment key={drawn.testId ?? drawn.label}>{drawn.button({ isMain: isMain && mainIsPrimary, size })}</Fragment>
       ))}
       {folded.length > 0 ? (
         <RowActionsMenu actions={folded} label={about === undefined ? displayString('page.shared.actionsMore') : displayString('page.shared.actionsMoreFor', { name: about })} testId={testId ? `${testId}-more` : undefined} />

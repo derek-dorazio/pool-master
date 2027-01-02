@@ -75,8 +75,8 @@ import {
   integrationAdapters,
   asWriteRoute, integrationOwners } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
-import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
-import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
+import { zActivityJobDetailResponse, zActivityJobItemListResponse, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { failedJob, partlyFailedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { zSportLeagueSetupCheckListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -374,8 +374,19 @@ async function seedFindingsRows(rows: number) {
     await failedJob(getAppPrisma(), request, JobErrorType.BAD_DATA, new Date(Date.now() - 2 * DAY));
     await succeededJob(getAppPrisma(), request, new Date(Date.now() - DAY));
     await failedJob(getAppPrisma(), request, JobErrorType.BAD_DATA);
+    await partlyFailedJob(getAppPrisma(), slotSettleRequest());
   }
   return rootAdmin;
+}
+
+/** A slot's settle, whose contests are its items (#4552). */
+const slotSettleRequest = () => systemJobRequests(getAppPrisma()).request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), settleAt: new Date().toISOString() }, { dedupeKey: null });
+
+/** A root admin, and a slot's settle that finished with `items` failed items and one done. */
+async function seedJobItems(items: number) {
+  const jobId = await partlyFailedJob(getAppPrisma(), slotSettleRequest());
+  await getPrisma().jobItem.createMany({ data: Array.from({ length: items - 1 }, (_, index) => ({ jobId, code: `FAILED_${String(index)}`, name: `Failed item ${String(index)}`, status: 'FAILED' as const, attempts: 4, completedAt: new Date(), errorType: JobErrorType.BAD_DATA, lastError: 'failed in a test' })) });
+  return { jobId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /**
@@ -881,6 +892,31 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
+  it('GET one background job, its items not done and its items done: the same statements for a job with 2 items as for 20 (#4495)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/jobs/{jobId}/items/not-done',
+      seed: seedJobItems,
+      call: ({ jobId, rootAdmin }) => get(`/api/v1/activity/jobs/${jobId}/items/not-done`, rootAdmin),
+      rowsShown: (response) => okBody(response, zActivityJobItemListResponse).items.length,
+    });
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/jobs/{jobId}/items/done',
+      seed: async (items: number) => {
+        const seeded = await seedJobItems(items + 1);
+        await getPrisma().jobItem.updateMany({ where: { jobId: seeded.jobId, code: { startsWith: 'FAILED_' } }, data: { status: 'SUCCEEDED', changedCount: 1, errorType: null, lastError: null } });
+        return seeded;
+      },
+      call: ({ jobId, rootAdmin }) => get(`/api/v1/activity/jobs/${jobId}/items/done`, rootAdmin),
+      rowsShown: (response) => okBody(response, zActivityJobItemListResponse).items.length,
+    });
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/jobs/{jobId}',
+      seed: seedJobItems,
+      call: ({ jobId, rootAdmin }) => get(`/api/v1/activity/jobs/${jobId}`, rootAdmin),
+      rowsShown: (response) => okBody(response, zActivityJobDetailResponse).job.items?.failed ?? 0,
+    });
+  });
+
   it("GET a sync run: the same statements for 2 diagnostic rows as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/sync-runs/{syncRunId}',
@@ -908,7 +944,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET every Findings row: the same statements for 2 sync findings and 2 open failed jobs, one a newer success did, and 2 failed emails of each of two kinds, as for 20 of each (#3309, #4595)', async () => {
+  it('GET every Findings row: the same statements for 2 sync findings, 2 open jobs that failed and 2 that finished with failed items, and 2 a newer success did, and 2 failed emails of each of two kinds, as for 20 of each (#3309, #4495, #4595)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/findings/',
       seed: seedFindingsRows,

@@ -31,6 +31,7 @@ export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardRespons
     },
     winners: board.winners,
     entries: board.entries,
+    claimOpensOnEntryId: board.claimOpensOnEntryId,
     ...toCheckTimes(board.times),
   };
 }

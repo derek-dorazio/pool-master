@@ -985,7 +985,8 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   final, one `FINAL_BOX_SCORE_MISSING` ERROR per Game tells a root admin, and the contest keeps
   waiting: it never settles on unseen stats. The wait ends 24 hours after the contest's item was
   listed (`FINAL_BOX_SCORE_WAIT_MS`, #4552): the item then fails, "Final box scores never arrived",
-  and its job ends done with item errors, or failed when no contest of the slot settled. A league whose plan has no player stats has
+  and its job ends done with item errors, or failed when no contest of the slot settled: a row on
+  Findings either way, whose Retry settles that contest once the scores are in (#4495). A league whose plan has no player stats has
   `PROVIDER_PLAN_HAS_NO_STATS` open too, which is the cause. The findings resolve once the Games
   are read. A test event's Games are not waited on: a root admin enters their box scores. A
   settle after a correction waits as any settle does (#4553). Contests of every other type settle as before.

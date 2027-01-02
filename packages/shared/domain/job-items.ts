@@ -1,4 +1,4 @@
-import { BackgroundJobStep, JobItemStatus, type BackgroundJobSubjectKind, type JobErrorType } from '@poolmaster/contract';
+import { BackgroundJobStep, JobItemStatus, JobRetryRuns, type BackgroundJobSubjectKind, type JobErrorType } from '@poolmaster/contract';
 import { endOfItems, errorTypeOfNoItemDone, ItemsEnd } from './background-job-items';
 import type { BackgroundJobTypeDefinition } from './background-job-type-definition';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
@@ -60,14 +60,14 @@ export interface JobItemRequest {
 /**
  * A job item's declared status moves. An item slot claims a QUEUED item, or a RUNNING one whose
  * lease ran out, into RUNNING; a try ends it SUCCEEDED or FAILED, or puts it back QUEUED for a
- * later try or a wait. SUCCEEDED and FAILED are final here: Retry failed items (#4495) adds the
- * one move out of FAILED. Written only in the job table's adapter.
+ * later try or a wait. SUCCEEDED is final. FAILED goes back to QUEUED only by a root admin's
+ * retry (#4495, `RETRY_FAILED_ITEM`). Written only in the job item table's adapter.
  */
 export const JOB_ITEM_STATUS_MOVES = {
   [JobItemStatus.QUEUED]: [JobItemStatus.RUNNING],
   [JobItemStatus.RUNNING]: [JobItemStatus.RUNNING, JobItemStatus.QUEUED, JobItemStatus.SUCCEEDED, JobItemStatus.FAILED],
   [JobItemStatus.SUCCEEDED]: [],
-  [JobItemStatus.FAILED]: [],
+  [JobItemStatus.FAILED]: [JobItemStatus.QUEUED],
 } as const satisfies StatusMoves<JobItemStatus>;
 
 /** The status an item is listed in. */
@@ -79,9 +79,19 @@ export type JobItemStatusMove<To extends JobItemStatus = JobItemStatus> = To ext
   : never;
 
 /**
+ * A root admin's retry of a failed item (#4495): due again with its tries reset, on the same job. An
+ * item that is done has no such move.
+ */
+export const RETRY_FAILED_ITEM: JobItemStatusMove<typeof JobItemStatus.QUEUED> = { from: [JobItemStatus.FAILED], to: JobItemStatus.QUEUED };
+
+/** The statuses of an item with work left (#4495): what an opened job lists first. */
+export const JOB_ITEM_NOT_DONE_STATUSES = [JobItemStatus.FAILED, JobItemStatus.RUNNING, JobItemStatus.QUEUED] as const;
+
+/**
  * The steps of a job with items, and their moves (#4552). Its list saves its items and moves it to
  * ITEMS, or straight to CLOSE when there were none; the close claim moves it from ITEMS to CLOSE,
- * and CLOSE is the last step it reaches. Retry failed items (#4495) adds the one move back to ITEMS.
+ * and CLOSE is the last step it reaches. A root admin's retry of its failed items (#4495) is the one
+ * move back, from CLOSE to ITEMS: the same job waits on them and closes again.
  *
  * `step` in every status of a job whose type has items:
  *
@@ -89,7 +99,7 @@ export type JobItemStatusMove<To extends JobItemStatus = JobItemStatus> = To ext
  * |---|---|
  * | QUEUED, first try or a retry of its list | LIST |
  * | QUEUED, a retry of a close that threw | CLOSE |
- * | RUNNING | LIST, then ITEMS, then CLOSE |
+ * | RUNNING | LIST, then ITEMS, then CLOSE; put back by a retry of its failed items, ITEMS, then CLOSE |
  * | FAILED before its list committed | LIST |
  * | SUCCEEDED, COMPLETED_WITH_ITEM_ERRORS, FAILED by its close, CLOSED | CLOSE |
  *
@@ -99,7 +109,7 @@ export type JobItemStatusMove<To extends JobItemStatus = JobItemStatus> = To ext
 type BackgroundJobStepMoves = {
   readonly [BackgroundJobStep.LIST]: readonly [typeof BackgroundJobStep.ITEMS, typeof BackgroundJobStep.CLOSE];
   readonly [BackgroundJobStep.ITEMS]: readonly [typeof BackgroundJobStep.CLOSE];
-  readonly [BackgroundJobStep.CLOSE]: readonly [];
+  readonly [BackgroundJobStep.CLOSE]: readonly [typeof BackgroundJobStep.ITEMS];
 };
 
 /**
@@ -113,7 +123,7 @@ export function initialBackgroundJobStep(definition: Pick<BackgroundJobTypeDefin
 /** A declared move of a job's step into `To`. */
 export type BackgroundJobStepMove<To extends typeof BackgroundJobStep.ITEMS | typeof BackgroundJobStep.CLOSE> = StatusMove<BackgroundJobStepMoves, To>;
 
-/** How many of a job's items are in each status: one grouped count, read at the job's close. */
+/** How many of a job's items are in each status: one grouped count, read at the job's close and when a root admin opens the job. */
 export type JobItemCounts = Readonly<Record<JobItemStatus, number>>;
 
 /** A job's first failed item, as its close reads it for the job's own error text. */
@@ -147,4 +157,18 @@ export function jobEndOfItems(counts: JobItemCounts, failedKinds: readonly JobEr
     error: `Not one item was done: ${failed} failed${first}`,
     errorType: errorTypeOfNoItemDone(failedKinds.map((errorType) => ({ errorType }))),
   };
+}
+
+/**
+ * What a root admin's retry of a job does (#4495), told before it is taken and answered by it: the
+ * whole job runs again, or only failed items do, on the same job, while `itemsDone` stay done.
+ */
+export type JobRetryConsequence =
+  | { runs: typeof JobRetryRuns.WHOLE_JOB }
+  | { runs: typeof JobRetryRuns.FAILED_ITEMS; itemsToRun: number; itemsDone: number };
+
+/** The one rule for what a retry does, from how many failed items it runs and the job's item counts (null for a job with none). */
+export function jobRetryConsequence(itemsToRun: number, counts: JobItemCounts | null): JobRetryConsequence {
+  if (counts === null || itemsToRun === 0) return { runs: JobRetryRuns.WHOLE_JOB };
+  return { runs: JobRetryRuns.FAILED_ITEMS, itemsToRun, itemsDone: counts[JobItemStatus.SUCCEEDED] };
 }

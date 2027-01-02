@@ -414,8 +414,8 @@ export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeS
   return new LockTimeService({ ...deps, years: adapters.championshipYears, eventLocks: adapters.eventLocks, slotPlayWriter: adapters.slotPlayWriter, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, eventRows: adapters.sportEvents });
 }
 
-export function buildSportLeaguePageService(adapters: ModulePorts, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads' | 'eventContests'>): SportLeaguePageService {
-  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages, documentDownloads: buildProviderDocumentScopes(adapters), eventContests: adapters.sportEventContests });
+export function buildSportLeaguePageService(adapters: ModulePorts, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentScopes' | 'eventContests'>): SportLeaguePageService {
+  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages, documentScopes: buildProviderDocumentScopes(adapters), eventContests: adapters.sportEventContests });
 }
 
 /** Which provider document a sync asks for (#3283): the scope every download and the Syncs rows' offer of them resolve. */

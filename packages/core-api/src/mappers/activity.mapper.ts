@@ -2,11 +2,16 @@
  * Activity mapper (#1819): one background job, with the sync runs it ran and the names of the
  * sport league and event it is about, as the grid shows it.
  */
-import type { ActivityJobDto } from '@poolmaster/shared/dto';
-import { type BackgroundJob, formatPersonName } from '@poolmaster/shared/domain';
-import type { ActivityJob } from '../modules/activity/activity-service';
+import type { ActivityJobDetailDto, ActivityJobDto, ActivityJobItemDto } from '@poolmaster/shared/dto';
+import { type BackgroundJob, formatPersonName, JobItemStatus } from '@poolmaster/shared/domain';
+import type { ActivityJob, ActivityJobDetail, ActivityJobItem } from '../modules/activity/activity-service';
 
-export function toActivityJobDto({ job, kind, syncRunIds, sportLeague, sportEvent, waitingUntil, canRetry, canClose }: ActivityJob): ActivityJobDto {
+export function toActivityJobDto(row: ActivityJob): ActivityJobDto {
+  return { ...jobFields(row), canRetry: row.canRetry };
+}
+
+/** What a job's row and its opened detail both answer: all but whether it can be retried, which the detail says by its consequence. */
+function jobFields({ job, kind, syncRunIds, sportLeague, sportEvent, waitingUntil, canClose }: ActivityJob): Omit<ActivityJobDto, 'canRetry'> {
   return {
     id: job.id,
     type: job.type,
@@ -28,11 +33,46 @@ export function toActivityJobDto({ job, kind, syncRunIds, sportLeague, sportEven
     durationSeconds: durationSeconds(job),
     changedCount: job.changedCount ?? null,
     errorType: job.errorType ?? null,
+    itemCount: job.itemCount ?? null,
+    itemErrorCount: job.itemErrorCount,
     result: job.result ?? null,
     syncRunIds: [...syncRunIds],
-    canRetry,
     canClose,
     closedAt: job.closedAt?.toISOString() ?? null,
+  };
+}
+
+/** One job as a root admin opens it (#4495): its row, how its items stand, and what a retry would do. */
+export function toActivityJobDetailDto({ row, items, retryConsequence }: ActivityJobDetail): ActivityJobDetailDto {
+  return {
+    ...jobFields(row),
+    items: items === null ? null : {
+      queued: items[JobItemStatus.QUEUED],
+      running: items[JobItemStatus.RUNNING],
+      done: items[JobItemStatus.SUCCEEDED],
+      failed: items[JobItemStatus.FAILED],
+    },
+    retryConsequence,
+  };
+}
+
+/** One item of a job (#4495). */
+export function toActivityJobItemDto({ item, canRetry }: ActivityJobItem): ActivityJobItemDto {
+  return {
+    id: item.id,
+    subjectKind: item.subject.kind ?? null,
+    subjectId: item.subject.id ?? null,
+    code: item.subject.code ?? null,
+    name: item.name,
+    status: item.status,
+    attempts: item.attempts,
+    runAt: item.runAt.toISOString(),
+    startedAt: item.startedAt?.toISOString() ?? null,
+    completedAt: item.completedAt?.toISOString() ?? null,
+    changedCount: item.changedCount ?? null,
+    errorType: item.errorType ?? null,
+    lastError: item.lastError ?? null,
+    canRetry,
   };
 }
 

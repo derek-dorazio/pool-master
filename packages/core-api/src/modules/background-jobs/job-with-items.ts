@@ -285,7 +285,7 @@ export class JobItemSteps {
    */
   private async runItem({ item, job }: ClaimedJobItem): Promise<void> {
     const { jobs, starts, unitOfWork, logger } = this.options;
-    const tried: JobItemTry = { id: item.id, attempts: item.attempts, jobId: job.id, name: item.name, type: job.type };
+    const tried: JobItemTry = { id: item.id, attempts: item.attempts, startedAt: item.startedAt, jobId: job.id, name: item.name, type: job.type };
     try {
       if (this.tries.leasesKeptLapsing(tried)) {
         // Only a lease that lapsed again and again gets here: each task running the item stopped mid-run.

@@ -54,8 +54,8 @@ describe('PrismaJobItemRepository.markClaimed', () => {
     const { item: mineItem } = expectDefined(mine);
     const { item: otherItem } = expectDefined(other);
 
-    expect(await delivery().items.markSucceeded({ id: mineItem.id, attempts: 1 }, minutesFromNow(1), { changedCount: 3 })).toBe(true);
-    expect(await delivery().items.markSucceeded({ id: otherItem.id, attempts: 2 }, minutesFromNow(1), { changedCount: 3 })).toBe(false);
+    expect(await delivery().items.markSucceeded({ id: mineItem.id, attempts: 1, startedAt: mineItem.startedAt }, minutesFromNow(1), { changedCount: 3 })).toBe(true);
+    expect(await delivery().items.markSucceeded({ id: otherItem.id, attempts: 2, startedAt: otherItem.startedAt }, minutesFromNow(1), { changedCount: 3 })).toBe(false);
 
     const rows = await getPrisma().jobItem.findMany({ where: { jobId }, select: { id: true, status: true, completedAt: true, changedCount: true } });
     expect(rows.find((row) => row.id === mineItem.id)).toEqual({ id: mineItem.id, status: JobItemStatus.SUCCEEDED, completedAt: minutesFromNow(1), changedCount: 3 });
@@ -227,6 +227,44 @@ describe('claims send the same statements however many rows they take', () => {
     };
 
     expect(await counts(200)).toEqual(await counts(2));
+  });
+});
+
+describe('a root admin\'s retry of failed items and the reads of an opened job (#4495)', () => {
+  /** A finished job of `count` failed items and one done. */
+  async function partlyFailed(count: number) {
+    const jobId = await listed(items(count + 1));
+    await endItems(jobId);
+    const [done] = await getPrisma().jobItem.findMany({ where: { jobId }, orderBy: { name: 'asc' }, take: 1, select: { id: true } });
+    await getPrisma().jobItem.updateMany({ where: { jobId, id: { not: expectDefined(done).id } }, data: { status: JobItemStatus.FAILED, changedCount: null, attempts: 4, errorType: JobErrorType.BAD_DATA, lastError: 'no' } });
+    const close = expectDefined((await claimJobs(5)).find((job) => job.id === jobId));
+    expect(await delivery().markCompletedWithItemErrors(close, NOW, { changedCount: 1, itemErrorCount: count })).toBe(true);
+    return jobId;
+  }
+  const records = () => asWriteRouteCalls(integrationOwners().jobQueue.backgroundJobs);
+
+  it('retries 40 failed items, counts a job\'s items and lists them with the statements each sends for 2', async () => {
+    const counts = async (failed: number) => {
+      const jobId = await partlyFailed(failed);
+      const count = await recordStatements(() => records().countItemsByStatus(jobId));
+      const list = await recordStatements(() => records().findItems(jobId, [JobItemStatus.FAILED]));
+      const retry = await recordStatements(() => records().requeueFailedItems(jobId, minutesFromNow(1)));
+      expect([count.result.FAILED, list.result.length, retry.result]).toEqual([failed, failed, expect.objectContaining({ itemsToRun: failed })]);
+      return [count, list, retry].map((each) => statementCounts(each.statements));
+    };
+
+    expect(await counts(40)).toEqual(await counts(2));
+  });
+
+  it('queues each failed item once when two root admins retry the job at the same moment: one retry runs them, the other finds nothing to retry', async () => {
+    const jobId = await partlyFailed(3);
+
+    const both = await Promise.all([records().requeueFailedItems(jobId, minutesFromNow(1)), records().requeueFailedItems(jobId, minutesFromNow(2))]);
+
+    expect(both.map((each) => each.outcome).sort()).toEqual(['NO_FAILED_ITEMS', 'REQUEUED']);
+    const queued = await getPrisma().jobItem.findMany({ where: { jobId, status: JobItemStatus.QUEUED }, select: { attempts: true, runAt: true } });
+    expect(queued).toHaveLength(3);
+    expect(new Set(queued.map((item) => item.runAt.getTime())).size).toBe(1);
   });
 });
 

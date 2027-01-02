@@ -45,7 +45,7 @@ export interface BackgroundJob {
   startedAs: JobStartedAs;
   /** The person whose request queued it: set only for ADMIN and COMMISSIONER, while their account exists. */
   startedBy?: BackgroundJobStarter;
-  /** When its latest try started (#1861); unset until it is first claimed. */
+  /** When its latest try started (#1861), or a retry of its failed items (#4495); unset until it is first claimed. */
   startedAt?: Date;
   /**
    * How many rows a SUCCEEDED job created or changed (#1861): events, field participants,
@@ -166,10 +166,20 @@ export function backgroundJobTypesReplacedByNextRun(definitions: readonly Backgr
 }
 
 /**
- * How serious an open failed job is on Findings (#3309): an ERROR, as the work it was queued for is
- * not done until a root admin acts. It needs action while open, so it counts in Issues.
+ * The ends that leave work of a job undone (#3309, #4495): it FAILED, or it finished with some of
+ * its items not done. Of a type whose failure needs a root admin, such a job is on Findings until it
+ * is retried, closed, or a newer success of its subject does its work.
  */
-export const FAILED_JOB_FINDING_SEVERITY = ProviderSyncFindingSeverity.ERROR;
+export const JOB_ENDS_WITH_WORK_UNDONE = [BackgroundJobStatus.FAILED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS] as const satisfies readonly BackgroundJobStatus[];
+
+/**
+ * How serious an open job is on Findings (#3309, #4495): an ERROR when it FAILED, as none of its
+ * work is done until a root admin acts; a WARNING when it finished and some of its items were not
+ * done. Either needs action while open, so it counts in Issues.
+ */
+export function failedJobFindingSeverity(status: BackgroundJobStatus): ProviderSyncFindingSeverity {
+  return status === BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS ? ProviderSyncFindingSeverity.WARNING : ProviderSyncFindingSeverity.ERROR;
+}
 
 /**
  * The job types that are provider syncs (#3383): those that record their tries as provider sync
@@ -200,16 +210,16 @@ export function whoRerunsFailedJob(definition: Pick<BackgroundJobTypeDefinition,
  * A job's declared status moves (#3160). A runner claims a QUEUED job, or a RUNNING one whose lease
  * ran out, into RUNNING; a try ends it SUCCEEDED, COMPLETED_WITH_ITEM_ERRORS (#4476: it finished,
  * some of its items were done and some were not) or FAILED, or puts it back QUEUED for a later try;
- * a root admin requeues a FAILED one, or closes it without running it again (#3309). SUCCEEDED and
- * CLOSED are final. Written only in the background job repository adapter.
+ * a root admin requeues a FAILED one, puts one with failed items back to RUNNING so it waits on
+ * them again (#4495), or closes either without running it again (#3309). SUCCEEDED and CLOSED are
+ * final. Written only in the background job repository adapter.
  */
 export const BACKGROUND_JOB_STATUS_MOVES = {
   [BackgroundJobStatus.QUEUED]: [BackgroundJobStatus.RUNNING],
   [BackgroundJobStatus.RUNNING]: [BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, BackgroundJobStatus.FAILED],
   [BackgroundJobStatus.SUCCEEDED]: [],
-  // Final until the Findings slice gives it Retry and close (#4495): nothing runs it again by itself.
-  [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]: [],
-  [BackgroundJobStatus.FAILED]: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.CLOSED],
+  [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]: [BackgroundJobStatus.RUNNING, BackgroundJobStatus.CLOSED],
+  [BackgroundJobStatus.FAILED]: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.CLOSED],
   [BackgroundJobStatus.CLOSED]: [],
 } as const satisfies StatusMoves<BackgroundJobStatus>;
 
@@ -232,11 +242,21 @@ export const REQUEUE_FAILED_JOB: BackgroundJobStatusMove<typeof BackgroundJobSta
 };
 
 /**
- * A root admin's close of a FAILED job without running it again (#3309): its failure is known and
- * needs nothing more, so it leaves Findings. Recorded with who closed it and when.
+ * A root admin's retry of a job's failed items (#4495), on the same job: it waits on them again and
+ * closes again by the same rule. From either end that can leave an item failed.
+ */
+export const RETRY_FAILED_ITEMS_OF_JOB: BackgroundJobStatusMove<typeof BackgroundJobStatus.RUNNING> = {
+  from: JOB_ENDS_WITH_WORK_UNDONE,
+  to: BackgroundJobStatus.RUNNING,
+};
+
+/**
+ * A root admin's close of a job that failed, or finished with item errors, without running it again
+ * (#3309, #4495): its failure is known and needs nothing more, so it leaves Findings. Its items stay
+ * as they ended. Recorded with who closed it and when.
  */
 export const CLOSE_FAILED_JOB: BackgroundJobStatusMove<typeof BackgroundJobStatus.CLOSED> = {
-  from: [BackgroundJobStatus.FAILED],
+  from: JOB_ENDS_WITH_WORK_UNDONE,
   to: BackgroundJobStatus.CLOSED,
 };
 
@@ -245,9 +265,14 @@ export function canCloseBackgroundJob(status: BackgroundJobStatus): boolean {
   return (CLOSE_FAILED_JOB.from as readonly BackgroundJobStatus[]).includes(status);
 }
 
-/** Whether a root admin may run a job of this status again from Activity: one `REQUEUE_FAILED_JOB` moves from. */
-export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {
-  return (REQUEUE_FAILED_JOB.from as readonly BackgroundJobStatus[]).includes(status);
+/**
+ * Whether a root admin may run this job again (#2432, #4495): one that FAILED, or one that finished
+ * with item errors and holds its items as rows (`itemCount` is set), whose failed items run again.
+ * A job in parts keeps no items to run, so one that finished with item errors is not retried.
+ */
+export function canRetryBackgroundJob(job: Pick<BackgroundJob, 'status' | 'itemCount'>): boolean {
+  return (REQUEUE_FAILED_JOB.from as readonly BackgroundJobStatus[]).includes(job.status)
+    || (job.itemCount !== undefined && (RETRY_FAILED_ITEMS_OF_JOB.from as readonly BackgroundJobStatus[]).includes(job.status));
 }
 
 /** The job types of one Activity kind. */
@@ -287,7 +312,7 @@ export interface BackgroundJobAttention {
 /** The one rule for what needs a root admin's eye on Activity (#3297), its syncs read off the job types' definitions. */
 export function activityAttention(definitions: readonly BackgroundJobTypeDefinition[]): BackgroundJobAttention {
   return {
-    statuses: [BackgroundJobStatus.FAILED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS],
+    statuses: JOB_ENDS_WITH_WORK_UNDONE,
     types: backgroundJobTypesOfKind(definitions, BackgroundJobKind.SYNC),
     // The triggers that name a person: a root admin's or a commissioner's.
     triggers: [JobTrigger.ADMIN, JobTrigger.COMMISSIONER] satisfies readonly PersonJobTrigger[],

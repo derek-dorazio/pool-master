@@ -26,7 +26,7 @@ import { settleSlotContestsJob } from '../../../packages/core-api/src/modules/co
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
-import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
+import { failedJob, partlyFailedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 
 beforeAll(() => setupIntegrationTests());
@@ -37,6 +37,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await cleanupTestData();
   await getPrisma().backgroundJob.deleteMany();
+  // The counts include the kinds of email that failed (#4595); another suite may have left some.
+  await getPrisma().emailMessage.deleteMany();
 });
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -61,6 +63,21 @@ function rating(sportLeagueId: string): Omit<BackgroundJobRequest, 'runAt'> {
 /** A field sync (NEXT_RUN_REPLACES): the sync tick queues it again. */
 function fieldSync(): Omit<BackgroundJobRequest, 'runAt'> {
   return requests().request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: randomUUID() }, { dedupeKey: null });
+}
+
+/** A slot's settle (NEEDS_ADMIN), whose contests are its items. */
+function slotSettle(seasonSlotId: string = randomUUID()): Omit<BackgroundJobRequest, 'runAt'> {
+  return requests().request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId, settleAt: new Date().toISOString() }, { dedupeKey: null });
+}
+
+/** The types whose failure needs a root admin: what Findings asks the job table for. */
+const needingAdmin = () => backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions());
+
+/** A sync of a league's events that finished with one of its Seasons failed (NEXT_RUN_REPLACES). */
+async function partlyFailedSync(sportLeagueId: string, completedAt: Date = new Date()): Promise<string> {
+  const jobId = await succeededJob(getAppPrisma(), { ...fieldSync(), type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId }, completedAt);
+  await getPrisma().backgroundJob.update({ where: { id: jobId }, data: { status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 } });
+  return jobId;
 }
 
 async function asRootAdmin(method: 'GET' | 'POST', url: string) {
@@ -119,6 +136,35 @@ describe('GET /api/v1/ingestion/findings', () => {
     expect(await failedJobIds()).toEqual([]);
   });
 
+  it('shows a job that finished with failed items as one WARNING row below the errors, whatever its item count, and never one whose next run replaces it (#4495)', async () => {
+    const partly = await partlyFailedJob(getAppPrisma(), slotSettle());
+    const failed = await failedJob(getAppPrisma(), rating(await golfLeague()), JobErrorType.BAD_DATA, daysAgo(1));
+    await partlyFailedSync(await golfLeague());
+
+    const { response } = await asRootAdmin('GET', '/api/v1/ingestion/findings');
+    const rows = zFindingsListResponse.parse(response.json()).rows.filter((row) => row.source === FindingsRowSource.FAILED_JOB);
+
+    expect(rows.map((row) => [row.failedJob?.id, row.severity, row.needsAction, row.failedJob?.itemErrorCount, row.failedJob?.canRetry, row.failedJob?.canClose])).toEqual([
+      [failed, 'ERROR', true, 0, true, true],
+      [partly, 'WARNING', true, 1, true, true],
+    ]);
+  });
+
+  it('drops a job that finished with failed items once a newer job of its type and subject succeeds, or once a root admin closes it, its items staying as they ended (#4495)', async () => {
+    const slot = randomUUID();
+    await partlyFailedJob(getAppPrisma(), slotSettle(slot), daysAgo(2));
+    await succeededJob(getAppPrisma(), slotSettle(slot), daysAgo(1));
+    const open = await partlyFailedJob(getAppPrisma(), slotSettle(), daysAgo(2));
+    expect(await failedJobIds()).toEqual([open]);
+
+    const { response } = await asRootAdmin('POST', `/api/v1/activity/jobs/${open}/close`);
+
+    expect(response.statusCode).toBe(200);
+    expect(zActivityJobResponse.parse(response.json()).job).toMatchObject({ id: open, status: BackgroundJobStatus.CLOSED, itemErrorCount: 1, canRetry: false, canClose: false });
+    expect(await failedJobIds()).toEqual([]);
+    expect((await getPrisma().jobItem.findMany({ where: { jobId: open }, orderBy: { code: 'asc' }, select: { code: true, status: true } }))).toEqual([{ code: 'DONE', status: 'SUCCEEDED' }, { code: 'FAILED', status: 'FAILED' }]);
+  });
+
   it('refuses a caller who is not a root admin with 403, on the list and on a close', async () => {
     const member = await createTestUser();
 
@@ -173,17 +219,19 @@ describe('a failed job\'s subject, from its typed payload (#3309)', () => {
 });
 
 describe('GET /api/v1/ingestion/sync-findings/counts with failed jobs', () => {
-  it('counts each open failed job that needs a root admin: in its league\'s share when about one, in withoutSportLeague when about none, and in the total', async () => {
+  it('counts each open job that failed or finished with failed items and needs a root admin: in its league\'s share when about one, in withoutSportLeague when about none, and in the total', async () => {
     const league = await golfLeague();
     await failedJob(getAppPrisma(), rating(league), JobErrorType.BAD_DATA);
     await failedJob(getAppPrisma(), requests().request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), settleAt: new Date().toISOString() }, { dedupeKey: null }), JobErrorType.BAD_DATA);
+    await partlyFailedJob(getAppPrisma(), slotSettle());
     await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA);
+    await partlyFailedSync(league);
 
     const { response } = await asRootAdmin('GET', '/api/v1/ingestion/sync-findings/counts');
     const counts = zProviderSyncFindingCountsResponse.parse(response.json());
 
     expect(counts.sportLeagues.find((entry) => entry.sportLeagueId === league)?.count).toBe(1);
-    expect(counts.withoutSportLeague).toBe(1);
+    expect(counts.withoutSportLeague).toBe(2);
     expect(counts.needsAction).toBe(counts.sportLeagues.reduce((sum, entry) => sum + entry.count, 0) + counts.withoutSportLeague);
   });
 });
@@ -213,6 +261,34 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     expect(await failuresOf([open, done, none])).toEqual(new Set([open]));
     expect(await failuresOf([open], BackgroundJobType.SETTLE_SLOT_CONTESTS)).toEqual(new Set());
     expect(await failuresOf([])).toEqual(new Set());
+  });
+
+  it('[item-errors] [leaves-others] findOpenFailedOfTypes, findSubjectsWithOpenFailure and countOpenFailedOfTypesByScope take a job that finished with failed items as they take a failed one, leaving other types and one a newer success of its subject did (#4495)', async () => {
+    const [openSlot, doneSlot] = [randomUUID(), randomUUID()];
+    const open = await partlyFailedJob(getAppPrisma(), slotSettle(openSlot), daysAgo(2));
+    await partlyFailedJob(getAppPrisma(), slotSettle(doneSlot), daysAgo(2));
+    await succeededJob(getAppPrisma(), slotSettle(doneSlot), daysAgo(1));
+    await partlyFailedSync(await golfLeague(), daysAgo(2));
+
+    expect((await repository().findOpenFailedOfTypes(needingAdmin())).map((job) => job.id)).toEqual([open]);
+    expect(await repository().findSubjectsWithOpenFailure(BackgroundJobType.SETTLE_SLOT_CONTESTS, { kind: BackgroundJobSubjectKind.SEASON_SLOT, ids: [openSlot, doneSlot] })).toEqual(new Set([openSlot]));
+    expect(await repository().countOpenFailedOfTypesByScope(needingAdmin())).toEqual([{ sportLeagueId: null, sportEventId: null, count: 1 }]);
+  });
+
+  it('[leaves-others] retention deletes an old job that finished with failed items by the rules of a failed one: kept while it is open, gone once a newer success did its work or, where the next run replaces it, by age (#4495)', async () => {
+    const doneSlot = randomUUID();
+    const open = await partlyFailedJob(getAppPrisma(), slotSettle(), daysAgo(90));
+    const done = await partlyFailedJob(getAppPrisma(), slotSettle(doneSlot), daysAgo(60));
+    const newer = await succeededJob(getAppPrisma(), slotSettle(doneSlot), daysAgo(59));
+    const replaced = await partlyFailedSync(await golfLeague(), daysAgo(60));
+    const recent = await partlyFailedSync(await golfLeague(), daysAgo(2));
+
+    expect(await asWriteRoute(() => repository().deletePageDoneFailedBefore(needingAdmin(), daysAgo(30), 10, null))).toMatchObject({ deleted: 1 });
+    expect(await asWriteRoute(() => repository().deleteBatchFailedOfTypesBefore([BackgroundJobType.SYNC_LEAGUE_EVENTS], daysAgo(30), 10))).toBe(1);
+
+    const kept = (await getPrisma().backgroundJob.findMany({ select: { id: true } })).map((row) => row.id);
+    expect(kept.sort()).toEqual([open, newer, recent].sort());
+    expect([kept.includes(done), kept.includes(replaced)]).toEqual([false, false]);
   });
 
   it('BackgroundJobRepository.findSubjectsWithOpenFailure sends the same statements for 2 subjects as for 20', async () => {
