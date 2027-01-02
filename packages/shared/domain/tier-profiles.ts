@@ -161,11 +161,13 @@ export interface TierLayoutProblem {
 }
 
 /**
- * Why a tier profile's layout and sources can't lay out a field, or null when they can: ranges
+ * Why a tier profile's layout and sources can't lay out a field, or null when they can: a source
+ * listed twice (the request's JSON schema can't say so, so it is said here); ranges
  * out of tier order, with a gap or an overlap, or open before the last; ranges ordered by odds,
- * which have no seed-like values. Equal groups always can: their cap is part of the layout's shape.
+ * which have no seed-like values. Equal groups with each source once always can: their cap is part of the layout's shape.
  */
 export function findTierLayoutProblem(values: TierProfileValues): TierLayoutProblem | null {
+  if (new Set(values.sources).size !== values.sources.length) return { field: 'sources', problem: 'List each source once.' };
   if (values.type === TierProfileType.EQUAL_GROUPS) return null;
   if (values.sources[0] !== FieldOrderBasis.SEED && values.sources[0] !== FieldOrderBasis.RANKING) {
     return { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' };

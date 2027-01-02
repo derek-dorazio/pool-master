@@ -185,6 +185,14 @@ describe('PrismaPlatformTierProfileRepository', () => {
     await expect(getPrisma().platformTierProfileSource.create({ data: { platformTierProfileId: profile.id, orderIndex: 5, basis: 'ODDS' } })).rejects.toThrow();
   });
 
+  it('throws, and does not answer that the name or code is taken, when a create is refused by another unique index, writing nothing', async () => {
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
+    const name = uniqueName('Repeated');
+
+    await expect(repo.create({ code: uniqueCode(), name, description: 'A profile for this test.', ...EQUAL_GROUPS, sources: [FieldOrderBasis.ODDS, FieldOrderBasis.ODDS], tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING })).rejects.toThrow('Unique constraint');
+    await expect(getPrisma().platformTierProfile.count({ where: { name } })).resolves.toBe(0);
+  });
+
   it('refuses a capped last tier with no maximum in the database too', async () => {
     const prisma = getPrisma();
 

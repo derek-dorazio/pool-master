@@ -197,6 +197,21 @@ describe('Contract verification (tier profiles)', () => {
     await expect(getPrisma().platformTierProfile.count({ where: { name: { in: [byOdds, gapped] } } })).resolves.toBe(0);
   });
 
+  it('refuses a tier profile that lists a source twice with 422 PLATFORM_TIER_PROFILE_INVALID naming sources, never as a name already taken, and saves nothing', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Repeated Source Admin', isRootAdmin: true });
+    const equalGroups = `Twice ${randomUUID().slice(0, 8)}`;
+    const ranges = `Twice ranges ${randomUUID().slice(0, 8)}`;
+
+    const responses = [
+      await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(equalGroups, { sources: ['ODDS', 'SEED', 'ODDS'] })),
+      await send('POST', '/api/v1/tier-profiles/', rootAdmin, rangesWrite(ranges, { sources: ['SEED', 'SEED'] })),
+    ];
+
+    expect(responses.map((response) => [response.statusCode, errorCode(response)])).toEqual([[422, 'PLATFORM_TIER_PROFILE_INVALID'], [422, 'PLATFORM_TIER_PROFILE_INVALID']]);
+    expect(responses.map((response) => refusedFieldOf(response.json<ErrorEnvelope>().error))).toEqual(['sources', 'sources']);
+    await expect(getPrisma().platformTierProfile.count({ where: { name: { in: [equalGroups, ranges] } } })).resolves.toBe(0);
+  });
+
   it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) a league settings change to a seed-first tier profile while its pricing profile starts with odds, and takes the pair together', async () => {
     const rootAdmin = await createTestUser({ displayName: 'League Profiles Admin', isRootAdmin: true });
     const tiers = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, rangesWrite(`League seeds ${randomUUID().slice(0, 8)}`))).json()).platformTierProfile;

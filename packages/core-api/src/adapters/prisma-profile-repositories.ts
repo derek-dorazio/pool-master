@@ -85,7 +85,7 @@ export async function deleteUnlessUsed(remove: () => Promise<unknown>): Promise<
 /**
  * Runs a create, answering which unique index (P2002) refused it: `'codeTaken'` for the
  * code's, `'nameTaken'` for the name's. Two writes racing for one code or name both pass a
- * read-first check, so the index decides.
+ * read-first check, so the index decides. A refusal by any other index is thrown as it is.
  */
 async function unlessTaken<T>(write: () => Promise<T>): Promise<T | ProfileTaken> {
   try {
@@ -93,7 +93,9 @@ async function unlessTaken<T>(write: () => Promise<T>): Promise<T | ProfileTaken
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       // Prisma names the refused unique index's columns as the error's target.
-      return String(error.meta?.['target']).includes('code') ? 'codeTaken' : 'nameTaken';
+      const target = String(error.meta?.['target']);
+      if (target.includes('code')) return 'codeTaken';
+      if (target.includes('name')) return 'nameTaken';
     }
     throw error;
   }

@@ -257,7 +257,7 @@ export const API_ERROR_DEFINITIONS = {
   PLATFORM_RATING_PROFILE_NOT_FOUND: { code: 'PLATFORM_RATING_PROFILE_NOT_FOUND', description: 'No platform rating profile has the id.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
   PLATFORM_SCORING_PROFILE_NOT_FOUND: { code: 'PLATFORM_SCORING_PROFILE_NOT_FOUND', description: 'No platform scoring profile has the id.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
   PLATFORM_TIER_PROFILE_CODE_TAKEN: { code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN', description: 'Another platform tier profile already uses the code.', kind: ApiErrorKind.CONFLICT, retryable: false },
-  PLATFORM_TIER_PROFILE_INVALID: { code: 'PLATFORM_TIER_PROFILE_INVALID', description: 'The platform tier profile\'s layout does not fit together.', kind: ApiErrorKind.VALIDATION, retryable: false },
+  PLATFORM_TIER_PROFILE_INVALID: { code: 'PLATFORM_TIER_PROFILE_INVALID', description: 'The platform tier profile\'s sources or layout do not fit together: a source listed twice, or a layout its tiers cannot use.', kind: ApiErrorKind.VALIDATION, retryable: false },
   PLATFORM_TIER_PROFILE_IN_USE: { code: 'PLATFORM_TIER_PROFILE_IN_USE', description: 'A sport league or an event slot uses the platform tier profile, so it cannot be deleted.', kind: ApiErrorKind.CONFLICT, retryable: false },
   PLATFORM_TIER_PROFILE_NAME_TAKEN: { code: 'PLATFORM_TIER_PROFILE_NAME_TAKEN', description: 'Another platform tier profile already uses the name.', kind: ApiErrorKind.CONFLICT, retryable: false },
   PLATFORM_TIER_PROFILE_NOT_FOUND: { code: 'PLATFORM_TIER_PROFILE_NOT_FOUND', description: 'No platform tier profile has the id.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
