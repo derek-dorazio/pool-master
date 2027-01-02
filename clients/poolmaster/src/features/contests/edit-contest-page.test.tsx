@@ -1,5 +1,5 @@
 import { ContestType } from '@poolmaster/contract';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SCORING_BOUNDS } from '@/test/rules-bounds';
 import { apiSuccess } from '@/features/leagues/test/fixtures';
@@ -92,6 +92,15 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     expect(await screen.findByTestId('manage-contest-page')).toBeInTheDocument();
   });
 
+  it('reads the event from the contest\'s setup while its first slot still waits for its games', async () => {
+    primeMocks({ contest: buildContest({ coveredSlots: [], sportEvents: [] }) });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    expect(await screen.findByTestId('edit-contest-page-header-meta')).toHaveTextContent('The Masters');
+    expect(screen.getByTestId('edit-contest-picksPerTier')).toHaveValue('1');
+  });
+
   it('previews the picks page from the rules as edited, unsaved, beside the form\'s buttons, and saves nothing', async () => {
     primeMocks({
       managedContest: buildManagedContest({
@@ -115,6 +124,10 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
       body: expect.objectContaining({ rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 }, sportEventParticipantIds: [] }) as unknown,
     })));
     expect(updateContestConfigurationMock).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByTestId('pick-preview-dialog')).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('pick-preview-dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('edit-contest-countedScores')).toHaveValue('3');
   });
 
   it('edits a budget contest\'s golfers per entry under the event\'s cap, which it shows but does not send', async () => {

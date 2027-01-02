@@ -52,6 +52,7 @@ const {
   listContestConfigTemplatesMock,
   listContestOfferingParticipantsMock,
   getCreateContestSetUpMock,
+  previewRosterPicksMock,
   listEventFieldTeamsMock,
   listEventRoundsMock,
   listEventSquaresGamesMock,
@@ -76,6 +77,7 @@ const {
     listContestConfigTemplatesMock: vi.fn(),
     listContestOfferingParticipantsMock: vi.fn(),
     getCreateContestSetUpMock: vi.fn(),
+    previewRosterPicksMock: vi.fn(),
     listEventFieldTeamsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
     listEventSquaresGamesMock: vi.fn(),
@@ -87,6 +89,7 @@ const {
 bindApiMocks({
   createContest: createContestMock,
   getCreateContestSetUp: getCreateContestSetUpMock,
+  previewRosterPicks: previewRosterPicksMock,
   getEvent: getEventMock,
   getLeagueByCode: getLeagueByCodeMock,
   listContestConfigTemplateChoices: listContestConfigTemplatesMock,
@@ -508,6 +511,25 @@ describe('Commissioner tools › Contests › Create contest', () => {
       'Members will see: Pick 1 golfer from each of 6 tiers. The best 4 scores count. 1 entry per member.',
     );
     expect(screen.getByTestId('create-contest-save')).toHaveTextContent('Create contest');
+  });
+
+  it('previews the picks page from the rules as typed, unsaved, and goes back to the form as it was', async () => {
+    primeCommonMocks();
+    previewRosterPicksMock.mockResolvedValue({ data: { sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], pickCount: 0, isComplete: false, lineupSummary: null } });
+    renderCreateContestPage();
+    await waitForStartingChoices();
+    fireEvent.change(screen.getByTestId('create-contest-countedScores'), { target: { value: '3' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview contest entry' }));
+
+    const dialog = await screen.findByTestId('pick-preview-dialog');
+    await waitFor(() => expect(previewRosterPicksMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 } }) as unknown,
+    })));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('pick-preview-dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('3');
+    expect(createContestMock).not.toHaveBeenCalled();
   });
 
   it('keeps Preview contest entry off with the reason the API gives for the chosen format, though the rest of the setup is ready', async () => {

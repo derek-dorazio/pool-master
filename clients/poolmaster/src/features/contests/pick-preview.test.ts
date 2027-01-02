@@ -121,7 +121,8 @@ describe('previewRulesFor', () => {
     });
   });
 
-  it('has no preview for a random draw or squares, which have no picks page', () => {
+  it('has no preview for a random draw, squares or a Clutch Card, which have no picks page to draw', () => {
+    expect(previewRulesFor({ maxEntriesPerSquad: 1, contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 4 }, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} })).toBeNull();
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, GOLF)).toBeNull();
     expect(previewRulesFor({ maxEntriesPerSquad: 1, contestType: 'SQUARES', maxSquaresPerEntry: 10 }, GOLF)).toBeNull();
   });

@@ -89,6 +89,7 @@ function RosterPickPreview({
           onExpandGroup={setChosenGroupId}
           // A preview's budget rows and tier rows both try a pick the same way; nothing is saved.
           onPick={({ participantId }) => { tryPick(participantId); return Promise.resolve(); }}
+          // A tap whose own answer fails has no screen to draw, so it reads as the first answer's failure does.
           pickError={null}
           selectionGroups={selectionGroups}
           sport={sport}

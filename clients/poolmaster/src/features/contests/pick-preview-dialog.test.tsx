@@ -249,7 +249,6 @@ describe('Preview contest entry', () => {
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode, rankedTopN: null },
       event: nflEvent,
-      participant: team,
     });
     openPreview();
 
@@ -282,6 +281,35 @@ describe('Preview contest entry', () => {
 
     await waitFor(() => expect(previewRosterPicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
       body: expect.objectContaining({ sportEventParticipantIds: ['sep-mcilroy'] }) as unknown,
+    })));
+  });
+
+  it('says why, with Try again, when a tap\'s own answer fails, and draws the screen again once it succeeds', async () => {
+    previewRosterPicksMock.mockResolvedValueOnce({ data: rosterPreview() });
+    previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+    renderAction({ contestName: ' ' });
+    openPreview();
+    expect(await screen.findByRole('heading', { name: 'Untitled contest · The Masters' })).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+
+    const failed = await screen.findByTestId('pick-preview-error');
+    previewRosterPicksMock.mockResolvedValue({ data: rosterPreview(['sep-scheffler']) });
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('contest-entry-picked-count')).toHaveTextContent('1 of 2');
+  });
+
+  it('tries a confidence value on a picked team', async () => {
+    const confidence = { mode: 'CONFIDENCE', confidenceCount: 2, confidenceValues: [1, 2] } satisfies Partial<GamePickPreviewResponse>;
+    const picked = gamesPreview(confidence, bills);
+    previewGamePicksMock.mockResolvedValue({ data: picked });
+    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null }, event: nflEvent });
+    openPreview();
+
+    fireEvent.change(await screen.findByRole('combobox', { name: /Bills/ }), { target: { value: '2' } });
+
+    await waitFor(() => expect(previewGamePicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ change: { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills', confidence: 2 } }) as unknown,
     })));
   });
 
