@@ -41,7 +41,7 @@ export function CupStatTiles({ cup, mySquadId }: { cup: CupDto; mySquadId: strin
           helperText={!leaders.length
             ? undefined
             : isLeading(mine)
-              ? displayString('page.championships.pointsRaceInTheLead')
+              ? (cup.isOver ? undefined : displayString('page.championships.pointsRaceInTheLead'))
               : displayString('page.championships.raceBehind', { points: formatCupPoints(leaderPoints - mine.points, preferences.locale) })}
           label={displayString('page.championships.pointsRaceYou')}
           value={formatPlace(mine)}

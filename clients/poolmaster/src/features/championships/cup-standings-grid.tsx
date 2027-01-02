@@ -83,7 +83,8 @@ export function CupStandingsGrid({
       },
       ...(projection ? [{
         id: 'projected',
-        meta: { type: {
+        // The last column is off a phone's screen, and the switch that adds it would seem to do nothing.
+        meta: { screen: 'foldsUnderName' as const, type: {
           kind: 'figure' as const,
           text: (row: CupStandingRowDto) => {
             const projected = projection.get(row.squadId);

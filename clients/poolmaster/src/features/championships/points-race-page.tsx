@@ -97,8 +97,6 @@ function ChosenCup({ cupId, cups, onOutdated, ...view }: ChampionshipYearView & 
       <CupStandingsSection
         choices={shown.includes(cup) ? shown : [...shown, cup]}
         cup={cup}
-        // A projection belongs to one cup, so another cup starts without one.
-        key={cup.id}
         leagueCode={leagueCode}
         mySquadId={viewer.mySquadId}
         onOutdated={onOutdated}

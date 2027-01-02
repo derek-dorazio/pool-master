@@ -624,7 +624,8 @@ administration area (root admin included), reusing the same shared components.
    alone, under a picker that changes cup; while the API offers a projection
    (`isProjectionOffered`), the card's switch, "Standings / If it ended now", works
    it out each time the second is chosen and adds that column with the time it was
-   worked out. It is never read on load or on a timer. **A team's
+   worked out. It is read only while the second is chosen, which the address keeps,
+   so a reload reads it again; never on a timer. **A team's
    history has one home, under Championships** (#4122): one year of it at
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
