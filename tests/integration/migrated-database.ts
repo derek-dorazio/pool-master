@@ -7,14 +7,15 @@
  * anything could read them. This one is built by `prisma migrate deploy` alone, the same as a fresh
  * environment's first deploy.
  *
- * READ-ONLY. Three things may connect here, and nothing else:
+ * READ-ONLY. Four things may connect here, and nothing else:
  * - `index-plan-database.ts`, as the template its plan database is copied from
  *   (`CREATE DATABASE ... TEMPLATE`), so the migrations run once per build, not once per database;
  * - `prepareWorkerDatabases` below, as the template of each Jest worker's test database, copied
  *   in global setup before any test connects;
- * - `migration-queued-jobs.integration.ts`, which reads the queued jobs and writes nothing.
+ * - `migration-queued-jobs.integration.ts`, which reads the queued jobs and writes nothing;
+ * - `sport-league-switch-off.integration.ts`, which reads the reference sport leagues and writes nothing.
  * A template copy fails while any connection to its source is open, which keeps the first honest;
- * the test disconnects before it ends.
+ * each test disconnects before it ends.
  *
  * Built once per Jest run by `global-setup.cjs`, and kept between local runs while the migrations
  * and this file are unchanged.
