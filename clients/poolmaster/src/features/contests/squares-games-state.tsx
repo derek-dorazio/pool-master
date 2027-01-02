@@ -21,7 +21,12 @@ export type SquaresGames = {
  */
 export function SquaresGamesState({ children, sportEventId }: { children: (games: SquaresGames) => ReactNode; sportEventId: string }) {
   const displayPreferences = useDisplayPreferences();
-  const gamesQuery = useQuery({ ...listEventSquaresGamesOptions({ path: { eventId: sportEventId } }), retry: false });
+  const gamesQuery = useQuery({
+    ...listEventSquaresGamesOptions({ path: { eventId: sportEventId } }),
+    retry: false,
+    // With no game to start on there is none to choose: every game has kicked off.
+    select: ({ defaultSportEventRoundMatchGameId: defaultGameId, games }) => (defaultGameId === null ? null : { defaultGameId, games }),
+  });
   const teamsQuery = useQuery(eventFieldTeamsQueryOptions(sportEventId));
   const roundsQuery = useQuery(sportEventRoundsQueryOptions(sportEventId));
   const words = { error: displayString('page.contests.squaresGamesFailed'), loading: displayString('page.contests.squaresGamesLoading'), size: 'tile', testId: 'contest-squares-games' } as const;
@@ -30,13 +35,14 @@ export function SquaresGamesState({ children, sportEventId }: { children: (games
       {(rounds) => (
         <QueryState {...words} query={teamsQuery}>
           {(teams) => (
-            <QueryState {...words} empty={displayString('page.contests.squaresNoGames')} isEmpty={({ defaultSportEventRoundMatchGameId }) => defaultSportEventRoundMatchGameId === null} query={gamesQuery}>
-              {({ defaultSportEventRoundMatchGameId, games }) => {
+            <QueryState {...words} empty={displayString('page.contests.squaresNoGames')} isEmpty={(choices) => choices === null} query={gamesQuery}>
+              {(choices) => {
+                if (choices === null) return null;
                 const nameOfRound = roundLabels(rounds);
                 const names = teamNamesByFieldRow(teams, (team) => team.name);
                 return children({
-                  defaultGameId: defaultSportEventRoundMatchGameId ?? '',
-                  options: games.map((game) => ({
+                  defaultGameId: choices.defaultGameId,
+                  options: choices.games.map((game) => ({
                     value: game.sportEventRoundMatchGameId,
                     label: [
                       nameOfRound(game.roundNumber),

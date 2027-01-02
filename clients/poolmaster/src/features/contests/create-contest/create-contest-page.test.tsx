@@ -641,6 +641,19 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(createContestMock).not.toHaveBeenCalled();
   });
 
+  it('says the rules could not load, and draws no form, when the chosen preset is no longer among the event\'s own', async () => {
+    primeCommonMocks();
+    renderCreateContestPage();
+    await screen.findByTestId('contest-format-TIERED');
+
+    // Retired after the page listed it.
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [] } });
+    await chooseFormat(ContestType.TIERED);
+
+    expect(await screen.findByText("We couldn't load this contest's setup.")).toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
+  });
+
   it('suggests the name and offers the tiers of the event its address names', async () => {
     primeCommonMocks();
 

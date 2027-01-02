@@ -1,5 +1,6 @@
 import { describeSurvivorRules, formatContestRules, formatEntriesPerTeam, formatEntriesPerTeamSentence, formatContestTypeName, GamePickBasis, PickEmMode, ScoringDefinition, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
+import { bestOf } from './contest-rules/rules-module';
 
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
 const HORSE = sportVocabulary(Sport.HORSE_RACING).participant;
@@ -129,5 +130,12 @@ describe('Create contest wording', () => {
     expect(formatEntriesPerTeamSentence(1)).toBe('1 entry per member');
     expect(formatEntriesPerTeamSentence(3)).toBe('3 entries per member');
     expect(formatEntriesPerTeamSentence(null)).toBe('No limit on entries per member');
+  });
+});
+
+describe('the line under scores that count', () => {
+  it('reads both numbers once typed, and a question mark for one still blank', () => {
+    expect(bestOf(4, 6)).toBe('Best 4 of 6');
+    expect(bestOf('', '')).toBe('Best ? of ?');
   });
 });
