@@ -1,43 +1,30 @@
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import type { Sport } from '@poolmaster/contract';
+import type { CreateContestMenuLeagueDto, CreateContestMenuSportDto } from '@/lib/api';
 
 /**
- * A mark on a sport or league: its full name, which the side column's tick gives on hover, and the
- * same in a word or two, which a phone's closed picker has room for after the longest league name.
+ * A sport league as the switch offers it: its name, and its URL segment, its name in the page's
+ * link. `isUsed` is the API's own mark that the office league's contests use it under its plan
+ * (Create contest), which the chooser ticks; left out where the page marks none.
  */
-export interface SportLeagueMark {
-  name: string;
-  short: string;
-}
-
-/** A sport league as the switch offers it: its name, and its URL segment, its name in the page's link. */
-export interface FilterableLeague {
-  urlSegment: string;
-  name: string;
-  /** A small mark, where the page's API answer says it (Create contest's leagues in use); none left out. */
-  mark?: SportLeagueMark;
-}
+export type FilterableLeague = Pick<CreateContestMenuLeagueDto, 'name' | 'urlSegment'> & Partial<Pick<CreateContestMenuLeagueDto, 'isUsed'>>;
 
 /**
- * A sport as the switch offers it: its name, its leagues, and the number beside it, which is how many contest types the page lists with the sport chosen (#1716):
- * How to Play's ways to play, Contest types' tiles under all its leagues.
+ * A sport as the switch offers it: its name, its URL segment (`?sport=horse-racing`), its leagues
+ * and its own used mark.
  */
-export interface FilterableSport {
-  sport: Sport;
-  /** Its URL segment, as the API gives it: its name in the page's link, `?sport=horse-racing`. */
-  urlSegment: string;
-  name: string;
+export type FilterableSport = Pick<CreateContestMenuSportDto, 'name' | 'sport' | 'urlSegment'> & Partial<Pick<CreateContestMenuSportDto, 'isUsed'>> & {
   leagues: readonly FilterableLeague[];
-  /** Left out where the page has no count to give before a league is chosen (Create contest's event list). */
+  /**
+   * The number beside it: how many contest types the page lists with the sport chosen (#1716),
+   * How to Play's ways to play or Contest types' tiles under all its leagues. Left out where the
+   * page has no count to give before a league is chosen (Create contest's event list).
+   */
   count?: number;
-  /** A small mark, as for a league. */
-  mark?: SportLeagueMark;
-}
+};
 
 /** A league of a short group above the column's sports (Create contest's "Your leagues"), with its sport's link segment. */
-export interface PinnedLeague extends FilterableLeague {
-  sportUrlSegment: string;
-}
+export type PinnedLeague = FilterableLeague & Pick<CreateContestMenuLeagueDto, 'sportUrlSegment'>;
 
 /** A short group of leagues the column lists first, under its own heading. */
 export interface PinnedLeagueGroup {
@@ -77,6 +64,63 @@ export function useSportLeagueChoice<S extends FilterableSport>(sports: readonly
     setSearchParams(new URLSearchParams(sportLeagueChoiceSearch(chosen, chosenLeague)), { replace: true });
   };
   return { choose, league, sport };
+}
+
+/** A menu that opens on one league: its sports, each naming its own opening league, and the league it opens on with no link (`getCreateContestMenu`). */
+interface OneLeagueMenu {
+  openingSportLeagueId: string | null;
+  sports: readonly (Omit<FilterableSport, 'leagues'> & Pick<CreateContestMenuSportDto, 'openingSportLeagueId'> & {
+    leagues: readonly (FilterableLeague & Pick<CreateContestMenuLeagueDto, 'sportLeagueId'>)[];
+  })[];
+}
+
+/** The link's parameter that names a sport league by its id, as the contest types page links to Create contest. */
+const SPORT_LEAGUE_ID_PARAM = 'sportLeague';
+
+/**
+ * The one league a page shows when it always shows one (`SportLeagueChooser` with
+ * `withAllSports={false}`), and its sport: the league the link names, by its segments or by its id
+ * (`?sportLeague=`); for a link that names a sport alone, the league the API opens that sport on;
+ * else the league it opens the menu on. Both are null only when the menu is empty.
+ *
+ * A link that names a sport or league the menu does not hold, such as one switched off since, is
+ * corrected in place to the league shown, so the address, the chooser and the page agree and Back
+ * does not return to it. The link's other parameters stay.
+ *
+ * Use it for: Create contest's event list. Do not use it for: a page that can show every sport, or
+ * a whole sport (`useSportLeagueChoice`).
+ */
+export function useOneSportLeague<M extends OneLeagueMenu>({ openingSportLeagueId, sports }: M): { sport: M['sports'][number] | null; league: M['sports'][number]['leagues'][number] | null } {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const chosen = useSportLeagueChoice<M['sports'][number]>(sports);
+  const byId = (id: string | null) => {
+    const sport = sports.find(({ leagues }) => leagues.some(({ sportLeagueId }) => sportLeagueId === id));
+    return sport === undefined ? null : { sport, league: sport.leagues.find(({ sportLeagueId }) => sportLeagueId === id) ?? null };
+  };
+
+  const linkedId = searchParams.get(SPORT_LEAGUE_ID_PARAM);
+  const linked = chosen.sport === null
+    ? byId(linkedId)
+    : chosen.league === null ? byId(chosen.sport.openingSportLeagueId) : { sport: chosen.sport, league: chosen.league };
+  const shown = linked ?? byId(openingSportLeagueId) ?? { sport: null, league: null };
+
+  const isDead = (searchParams.has('sport') && chosen.sport === null)
+    || (searchParams.has('league') && chosen.league === null)
+    || (chosen.sport === null && linkedId !== null && linked === null);
+  const shownSport = shown.sport?.urlSegment;
+  const shownLeague = shown.league?.urlSegment;
+  useEffect(() => {
+    if (!isDead || shownSport === undefined || shownLeague === undefined) return;
+    setSearchParams((current) => {
+      const corrected = new URLSearchParams(current);
+      corrected.delete(SPORT_LEAGUE_ID_PARAM);
+      corrected.set('sport', shownSport);
+      corrected.set('league', shownLeague);
+      return corrected;
+    }, { replace: true });
+  }, [isDead, setSearchParams, shownLeague, shownSport]);
+
+  return shown;
 }
 
 /** What a heading plays: "hockey", "NHL". Null with every sport shown. */
