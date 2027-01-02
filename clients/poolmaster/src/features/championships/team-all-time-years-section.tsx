@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquadAllTimeHistoryDto } from '@/lib/api';
-import { buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { SectionCard, SectionEmpty, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describeSquadYearLine } from './squad-year-view';
 
@@ -18,7 +18,7 @@ export function TeamAllTimeYearsSection({ leagueCode, squadId, years }: { league
                 key={row.year}
                 name={line.title}
                 testId={`team-history-year-${row.year}`}
-                to={buildLeagueTeamYearPath(leagueCode, row.year, squadId)}
+                to={pathTo('teamYear', { leagueCode, year: row.year, teamId: squadId })}
               />
             );
           })}

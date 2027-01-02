@@ -42,14 +42,14 @@ export const ACTIVITY_PATH = pathTo('manageActivity');
 export const CUSTOMER_LEAGUES_PATH = pathTo('manageCustomerLeagues');
 const CUSTOMER_USERS_PATH = pathTo('manageCustomerUsers');
 
-/** The search parameter that opens one league's row, as its `ListPage` names it (`<urlKey>-row`), and one user's dialog. */
+/** The search parameters that open one league's and one user's row, as their `ListPage` names them (`<urlKey>-row`). */
 export const CUSTOMER_LEAGUE_PARAM = 'leagues-row';
-export const CUSTOMER_USER_PARAM = 'user';
+const CUSTOMER_USER_PARAM = 'users-row';
 
 /** Where `/manage` itself lands (#3308): Findings, what needs the root admin now. */
 export const MANAGE_LANDING_PATH = FINDINGS_PATH;
 
-/** One user, opened in their dialog on Customers › Users (#1883). */
+/** One user, opened in their form on Customers › Users (#1883). */
 export function buildManageUserPath(userId: string) {
   return `${CUSTOMER_USERS_PATH}?${new URLSearchParams({ [CUSTOMER_USER_PARAM]: userId }).toString()}`;
 }

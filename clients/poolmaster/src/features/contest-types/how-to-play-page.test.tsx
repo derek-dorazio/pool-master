@@ -100,7 +100,7 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+  return <p data-state={JSON.stringify(location.state)} data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
 function renderPage(entry = '/how-to-play') {
@@ -223,6 +223,26 @@ describe('How to Play', () => {
     expect(within(closing).getByTestId('how-to-play-register')).toHaveTextContent('Create your account');
   });
 
+  it('opens the register form, not sign-in, from Create your account', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
+    renderPage();
+
+    fireEvent.click(within(await screen.findByTestId('how-to-play-cta')).getByTestId('how-to-play-register'));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+    expect(screen.getByTestId('location')).toHaveAttribute('data-state', JSON.stringify({ authMode: 'register' }));
+  });
+
+  it('closes an open way to play on a second press', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
+    renderPage();
+
+    const toggle = await screen.findByTestId('how-to-play-format-TIERED-toggle');
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('how-to-play-format-TIERED-details')).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('how-to-play-format-TIERED-details')).not.toBeInTheDocument();
+  });
+
   it('opens a way to play to its three steps and the sports that offer it, and choosing one of those sports narrows the page to it', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
     renderPage();
@@ -252,6 +272,14 @@ describe('How to Play', () => {
 
     fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
     expect(screen.getByTestId('how-to-play-format-TIERED-sport-GOLF')).toHaveTextContent('GolfPGA TOUR · LPGA Tour · DP World Tour + 1 more');
+  });
+
+  it('names on a Play it on row only the leagues that offer the way to play', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('how-to-play-format-SQUARES-toggle'));
+    expect(screen.getByTestId('how-to-play-format-SQUARES-sport-FOOTBALL')).toHaveTextContent(/^FootballNFL$/);
   });
 
   it('narrows the page to the sport its link names: its count and name in the heading, its line behind the (?), only its ways to play, and its default template inside each', async () => {
@@ -389,6 +417,8 @@ describe('How to Play', () => {
 
     await screen.findByTestId('how-to-play-format-TIERED');
     expect(screen.getByTestId('how-to-play-leagues')).toHaveAttribute('href', '/welcome');
+    // The ways to play are the page's main action, so this one is outlined.
+    expect(screen.getByTestId('how-to-play-leagues')).toHaveAttribute('data-variant', 'secondary');
     expect(screen.queryByTestId('how-to-play-register')).not.toBeInTheDocument();
     expect(screen.queryByTestId('how-to-play-cta')).not.toBeInTheDocument();
   });
@@ -400,7 +430,7 @@ describe('How to Play', () => {
       renderPage('/how-to-play?sport=football&league=ncaamf');
 
       fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
-      expect(await screen.findByTestId('how-to-play-format-TIERED-create'))
+      expect(await screen.findByTestId('how-to-play-format-TIERED-create-OFFICE'))
         .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-cfp-tiered&sportLeague=cfp');
     });
 
@@ -410,7 +440,7 @@ describe('How to Play', () => {
       renderPage();
 
       fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
-      expect(await screen.findByTestId('how-to-play-format-TIERED-create'))
+      expect(await screen.findByTestId('how-to-play-format-TIERED-create-OFFICE'))
         .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
     });
 
@@ -564,7 +594,7 @@ describe('How to Play', () => {
       expect(screen.queryByRole('link', { name: 'Create a Squares contest' })).not.toBeInTheDocument();
     });
 
-    it('asks which league from a menu when a commissioner runs several', async () => {
+    it('opens the tile on its choice of league when a commissioner runs several, saying so, with the keyboard on the first', async () => {
       signInTo([
         buildLeague({ id: 'office', leagueCode: 'OFFICE', name: 'Office pool' }),
         buildLeague({ id: 'family', leagueCode: 'FAMILY', name: 'Family pool' }),
@@ -572,12 +602,12 @@ describe('How to Play', () => {
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
       renderPage('/how-to-play?sport=football&league=nfl');
 
-      const create = await screen.findByRole('button', { name: 'Create a Tiered contest' });
-      fireEvent.pointerDown(create, { button: 0, ctrlKey: false, pointerType: 'mouse' });
-      const menu = await screen.findByTestId('how-to-play-format-TIERED-quick-create-menu');
-      expect(menu).toHaveTextContent('Create contest in');
-      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
-      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-FAMILY')).toHaveAttribute('href', '/league/FAMILY/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
+      const create = await screen.findByRole('button', { name: 'Choose a league to create a Tiered contest' });
+      expect(create).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(create);
+
+      expect(screen.getByTestId('how-to-play-format-TIERED-toggle')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('link', { name: 'Office pool' })).toHaveFocus();
     });
 
     it('shows a member who runs no league no "+ Create"', async () => {

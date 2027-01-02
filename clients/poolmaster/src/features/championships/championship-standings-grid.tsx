@@ -1,81 +1,60 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ColumnDef } from '@tanstack/react-table';
-import { useMemo } from 'react';
 import type { ChampionshipPlaceDto } from '@/lib/api';
-import { Button, formatOrdinal, Text, useDisplayPreferences } from '@/features/shared/ui';
-import type { ContestResultFilter } from './championship-view';
-import { squadStandingColumns } from './squad-standing-columns';
+import { formatOrdinal, useDisplayPreferences } from '@/features/shared/ui';
+import { squadStandingColumns, type SquadStandingColumn } from './squad-standing-columns';
 import { SquadStandingsGrid } from './squad-standings-grid';
 
 /**
  * The finish matrix: each squad's place and points, then how many counted contests it finished
- * 1st, 2nd ... 10th in, with search and paging (rules/ux-rules.md §12 rule 7). `focusSquadId`
+ * 1st, 2nd ... 10th in, with search (rules/ux-rules.md §12 rule 7). `focusSquadId`
  * marks one squad: the viewer's, or the squad whose page shows it, with a jump to its row. A count opens the contests
  * behind it (#837): a cell those the squad finished in that place, Played all it placed in. A
  * squad page shows its one row without the search (#872).
  */
 export function ChampionshipStandingsGrid({
-  filter,
+  contestsPath,
   focusSquadId,
-  onFilter,
   places,
   rows,
   searchable = true,
 }: {
-  filter: ContestResultFilter | null;
+  /** Where the contests behind a count are: a squad's in one place, or with no place all it played. */
+  contestsPath: (squadId: string, place: number | null) => string;
   /** The finish matrix's places, as the API sends them (`matrixPlaces`). */
   places: number;
   focusSquadId: string | null;
-  onFilter: (filter: ContestResultFilter) => void;
   rows: ChampionshipPlaceDto[];
   searchable?: boolean;
 }) {
   const { locale } = useDisplayPreferences();
-  const columns = useMemo<ColumnDef<ChampionshipPlaceDto, string | number>[]>(
-    () => [
-      ...squadStandingColumns<ChampionshipPlaceDto>({ focusSquadId, locale, testIdPrefix: 'championship' }),
-      ...Array.from({ length: places }, (_, index): ColumnDef<ChampionshipPlaceDto, string | number> => ({
-        id: `finish-${index + 1}`,
-        meta: { type: { kind: 'number' } },
-        header: formatOrdinal(index + 1),
-        accessorFn: (row) => row.finishes[index] ?? 0,
+  const columns: SquadStandingColumn<ChampionshipPlaceDto>[] = [
+    ...squadStandingColumns<ChampionshipPlaceDto>({ focusSquadId, locale }),
+    ...Array.from({ length: places }, (_, index): SquadStandingColumn<ChampionshipPlaceDto> => {
+      const place = index + 1;
+      return {
+        id: `finish-${place}`,
+        header: formatOrdinal(place),
+        accessorFn: (row) => row.finishes[index],
         enableGlobalFilter: false,
-        cell: ({ row }) => {
-          const count = row.original.finishes[index] ?? 0;
-          return count
-            ? (
-                <CountButton
-                  count={count}
-                  isActive={filter?.squadId === row.original.squadId && filter.place === index + 1}
-                  label={displayString('page.championships.gridShowFinished', { team: row.original.squadName, place: formatOrdinal(index + 1) })}
-                  onClick={() => onFilter({ squadId: row.original.squadId, place: index + 1 })}
-                  testId={`championship-cell-${row.original.squadId}-${index + 1}`}
-                />
-              )
-            : <Text aria-label={displayString('page.championships.standingsGridNone')} variant="meta">·</Text>;
-        },
-      })),
-      {
-        id: 'played',
-        meta: { type: { kind: 'number' } },
-        header: displayString('page.championships.standingsGridPlayed'),
-        accessorFn: (row) => row.played,
-        enableGlobalFilter: false,
-        cell: ({ row }) => (row.original.played
-          ? (
-              <CountButton
-                count={row.original.played}
-                isActive={filter?.squadId === row.original.squadId && filter.place === null}
-                label={displayString('page.championships.gridShowPlayed', { team: row.original.squadName })}
-                onClick={() => onFilter({ squadId: row.original.squadId, place: null })}
-                testId={`championship-played-${row.original.squadId}`}
-              />
-            )
-          : <Text variant="value" weight="normal">0</Text>),
-      },
-    ],
-    [filter, focusSquadId, locale, onFilter, places],
-  );
+        meta: { type: {
+          kind: 'count',
+          label: (row) => displayString('page.championships.gridShowFinished', { team: row.squadName, place: formatOrdinal(place) }),
+          to: (row) => contestsPath(row.squadId, place),
+        } },
+      };
+    }),
+    {
+      id: 'played',
+      header: displayString('page.championships.standingsGridPlayed'),
+      accessorFn: (row) => row.played,
+      enableGlobalFilter: false,
+      meta: { type: {
+        kind: 'count',
+        label: (row) => displayString('page.championships.gridShowPlayed', { team: row.squadName }),
+        to: (row) => contestsPath(row.squadId, null),
+      } },
+    },
+  ];
 
   return (
     <SquadStandingsGrid
@@ -85,33 +64,5 @@ export function ChampionshipStandingsGrid({
       searchable={searchable}
       testIdPrefix="championship"
     />
-  );
-}
-
-/** A matrix count that opens the contests behind it; pressed while the list shows them. */
-function CountButton({
-  count,
-  isActive,
-  label,
-  onClick,
-  testId,
-}: {
-  count: number;
-  isActive: boolean;
-  label: string;
-  onClick: () => void;
-  testId: string;
-}) {
-  return (
-    <Button
-      aria-label={label}
-      aria-pressed={isActive}
-      data-testid={testId}
-      onClick={onClick}
-      size="xs"
-      variant={isActive ? 'primary' : 'count'}
-    >
-      {count}
-    </Button>
   );
 }

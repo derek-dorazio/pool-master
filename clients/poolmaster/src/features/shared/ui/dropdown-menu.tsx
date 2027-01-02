@@ -23,7 +23,7 @@ type DropdownMenuProps = {
  * stays usable, and opening a second menu closes the first.
  *
  * - Props that matter: built from its parts: `DropdownMenuTrigger`, `DropdownMenuContent`,
- *   `DropdownMenuItem` rows, `DropdownMenuLabel` and `DropdownMenuSeparator`. The trigger's `shape` is `pill`.
+ *   `DropdownMenuItem` rows and `DropdownMenuSeparator`. The trigger's `shape` is `pill`.
  */
 export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   const { pathname } = useLocation();
@@ -119,15 +119,6 @@ export function DropdownMenuContent({ align = "start", children, testId, width }
         {children}
       </RadixMenu.Content>
     </RadixMenu.Portal>
-  );
-}
-
-/** A small heading over a group of items. */
-export function DropdownMenuLabel({ children }: { children: ReactNode }) {
-  return (
-    <RadixMenu.Label className="px-2.5 pb-1.5 pt-2 font-display text-xs font-bold uppercase tracking-label text-label">
-      {children}
-    </RadixMenu.Label>
   );
 }
 
