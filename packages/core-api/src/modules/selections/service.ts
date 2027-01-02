@@ -116,7 +116,7 @@ import {
 } from './selection-rules';
 import { getSelectionEngine } from './selection-engines/registry';
 import { dealRandomDraw } from './selection-engines/random-draw';
-import type { EngineRules, SelectionEngine } from './selection-engines/selection-engine';
+import { placeSelection, SelectionOutcomeKind, type EngineRules, type SelectionEngine } from './selection-engines/selection-engine';
 import type {
   LineupPreview,
   SelectionContext,
@@ -124,6 +124,7 @@ import type {
   SelectionView,
   SelectionGroup,
   SelectionParticipant,
+  SelectionTierConfig,
 } from './types';
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -189,14 +190,45 @@ export interface GetSelectionStateInput {
   actorIsRootAdmin?: boolean;
 }
 
+/**
+ * A setup's trial picks after a tap, by the rule a pick change on an entry follows: a held row is
+ * dropped; another is placed by the engine, which may swap one out. A row that cannot be picked,
+ * or that the engine refuses, changes nothing: a preview has no save to refuse.
+ */
+function trialPicksAfter(
+  engine: SelectionEngine,
+  { tiers, rosterSize, standing, tapped, needsPrice }: {
+    tiers: readonly SelectionTierConfig[];
+    rosterSize: number;
+    standing: readonly SelectionParticipant[];
+    tapped: SelectionParticipant;
+    needsPrice: boolean;
+  },
+): readonly SelectionParticipant[] {
+  const others = (rowId: string) => standing.filter((row) => row.sportEventParticipantId !== rowId);
+  if (standing.includes(tapped)) return engine.refuseUnselect() === null ? others(tapped.sportEventParticipantId) : standing;
+  const outcome = placeSelection(engine, {
+    participant: tapped,
+    existingPicks: standing.map((row) => ({ id: row.sportEventParticipantId, participantId: row.participantId })),
+    tiers,
+    rosterSize,
+  }, { needsPrice });
+  if ('participantRefusal' in outcome) return standing;
+  if (outcome.kind === SelectionOutcomeKind.REJECT) return standing;
+  const kept = outcome.kind === SelectionOutcomeKind.REPLACE ? others(outcome.replacedPickId) : standing;
+  return [...kept, tapped];
+}
+
 /** A roster setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
 export interface PreviewLineupInput {
   sportEventId: string;
   /** Who asks: a draft event is there only for a root admin (#431). */
   viewer: { isRootAdmin: boolean };
   rules: TieredContestRules | BudgetContestRules;
-  /** The field rows tapped so far, as an entry's picks. */
+  /** The trial picks that stand, by field row, in the order made. */
   sportEventParticipantIds: readonly string[];
+  /** The field row just tapped, taken on them as a pick change is on an entry's; absent for none. */
+  change?: string;
 }
 
 /**
@@ -273,15 +305,19 @@ export class SelectionService {
     if (rules.contestType === ContestType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
     const configuration: EngineRules = { rules };
     const participantByRowId = new Map(selectionParticipants.map((row) => [row.sportEventParticipantId, row]));
-    const picked = input.sportEventParticipantIds.map((rowId) => {
+    const rowOf = (rowId: string) => {
       const row = participantByRowId.get(rowId);
       if (!row) throw selectionErrors.previewPickNotInEvent(rowId, sportEvent.id);
       return row;
-    });
+    };
 
     const engine = getSelectionEngine(rules.contestType);
     const tiers = selectionTiersOf(configuration, tierGroups);
     const rosterSize = engine.rosterSize({ configuration, tiers });
+    const standing = input.sportEventParticipantIds.map(rowOf);
+    const picked = input.change === undefined
+      ? standing
+      : trialPicksAfter(engine, { tiers, rosterSize, standing, tapped: rowOf(input.change), needsPrice: showsPrice(this.deps.contestTypeDefinitions.definitionOf(rules.contestType)) });
     const pickedIds = new Set(picked.map((row) => row.sportEventParticipantId));
     const lineup = {
       configuration,
@@ -297,6 +333,7 @@ export class SelectionService {
       contestType: rules.contestType,
       rosterSize,
       selectionGroups: buildSelectionGroups(this.deps.contestTypeDefinitions.definitionOf(rules.contestType), { tiers, selectionParticipants }, engine, rosterSize, pickedIds),
+      sportEventParticipantIds: picked.map((row) => row.sportEventParticipantId),
       pickCount: picked.length,
       isComplete: rosterSize > 0 && engine.findLineupIssues(lineup).length === 0,
       lineupSummary: engine.summarizeLineup({
