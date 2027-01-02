@@ -6,7 +6,7 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { type BracketSeat, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { type BracketSeat, BackgroundJobType, BracketBlockerKind, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import {
   SportEventBracketService,
@@ -17,7 +17,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
-import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventDerivationsRefreshJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -480,7 +480,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
   it('blocks release until the bracket is loaded', async () => {
     const context = setup();
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual(['its bracket is not loaded']);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{ kind: BracketBlockerKind.NOT_LOADED }]);
   });
 
   it('lets a whole bracket release: every side named or filled by an earlier winner, and every active team in it', async () => {
@@ -498,8 +498,8 @@ describe('SportEventBracketService.releaseBlockers', () => {
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([first, { ...second, awaySportEventParticipantId: null }, final])));
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
-      '1 bracket place(s) have no team and no earlier match to fill them',
-      '1 active teams are not in the bracket',
+      { kind: BracketBlockerKind.EMPTY_PLACES, count: 1 },
+      { kind: BracketBlockerKind.TEAMS_NOT_PLACED, count: 1 },
     ]);
   });
 
@@ -532,7 +532,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expectDefined(context.store.field.find((entry) => entry.id === context.texas.id)).status = SportEventParticipantStatus.WITHDRAWN;
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual(['1 withdrawn teams are still in the bracket']);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{ kind: BracketBlockerKind.WITHDRAWN_TEAMS_PLACED, count: 1 }]);
   });
 });
 
@@ -612,17 +612,27 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const context = await conferenceSetup((seed) => [[null, null], [seed(2), null]]);
     context.store.field = context.store.field.filter((entry) => entry.id !== context.seed(1));
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
-      'Divisional in AFC has 3 open place(s) for 2 Wild Card winner(s) still to come',
-    ]);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{
+      kind: BracketBlockerKind.RESEED_OPEN_PLACES,
+      round: { roundNumber: 2, slot: expect.objectContaining({ name: 'Divisional' }) },
+      previousRound: { roundNumber: 1, slot: expect.objectContaining({ name: 'Wild Card' }) },
+      seedGroupName: 'AFC',
+      openPlaces: 3,
+      winnersToCome: 2,
+    }]);
   });
 
   it('blocks release, naming the round and conference, when a reseeded round names a team too many and leaves too few places for the winners to come', async () => {
     const context = await conferenceSetup((seed) => [[seed(1), seed(7)], [seed(2), null]], 7);
 
-    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
-      'Divisional in AFC has 1 open place(s) for 2 Wild Card winner(s) still to come',
-    ]);
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([{
+      kind: BracketBlockerKind.RESEED_OPEN_PLACES,
+      round: { roundNumber: 2, slot: expect.objectContaining({ name: 'Divisional' }) },
+      previousRound: { roundNumber: 1, slot: expect.objectContaining({ name: 'Wild Card' }) },
+      seedGroupName: 'AFC',
+      openPlaces: 1,
+      winnersToCome: 2,
+    }]);
   });
 });
 
@@ -744,11 +754,11 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
   }
   const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length });
   /**
-   * A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its
-   * slots from their Games (#2689); the results step then gives the event a new results version
+   * A write of the event's games also works out its slots' dates, locks and tiebreaker games again
+   * by one job (#4550); the results step then gives the event a new results version
    * with its board rebuild (#3113). The event pages are cleared too, as their offers count the games (#3896).
    */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), eventPagesClearJob(adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
+  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), eventPagesClearJob(adminStart()), eventDerivationsRefreshJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();

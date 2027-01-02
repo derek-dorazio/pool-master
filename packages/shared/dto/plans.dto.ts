@@ -104,7 +104,7 @@ export type UpdateLeaguePlanRequest = z.infer<typeof UpdateLeaguePlanRequestSche
 
 const UpdateCustomerLeaguePlanRequestSchema = z.object({
   plan: UpdateLeaguePlanRequestSchema.shape.plan.optional().describe('The plan to move the league to, any plan a root admin may pick. Left out, the plan is unchanged.'),
-  extendRenewalMonths: ExtendPlanRenewalRequestSchema.shape.months.optional().describe('How many months from now the league\'s gifted plan runs to, as extendLeaguePlanRenewal. Left out, the renewal date is unchanged.'),
+  extendRenewalMonths: ExtendPlanRenewalRequestSchema.shape.months.optional().describe('How many months from now the league\'s gifted plan runs to, never earlier than it does now. Left out, the renewal date is unchanged.'),
 }).describe('A root admin\'s save of one league on Customers › Leagues (#3132): its plan and its gifted plan\'s end, written together or not at all.');
 export type UpdateCustomerLeaguePlanRequest = z.infer<typeof UpdateCustomerLeaguePlanRequestSchema>;
 

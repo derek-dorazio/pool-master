@@ -1,3 +1,4 @@
+import { allRead, allReadSlate } from '../../support/feed-rows';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventOnSlots } from '../../support/slotted-events';
@@ -42,6 +43,7 @@ import { clearEventPagesJobHandler } from '../../../packages/core-api/src/module
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { JOB_UNIT_OF_WORK, TEST_TUNING, TEST_CDN_TUNING } from '../../support/system-config';
 import { scheduleDoorOf } from '../../support/job-schedule-doors';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -97,7 +99,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
     const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.venue !== undefined && { venue: feed.venue }), ...(feed.location !== undefined && { location: feed.location }), ...(feed.format !== undefined && { format: feed.format }) };
     // A feed that dropped the tournament lists another in its place, which no slot places.
-    return feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed];
+    return allReadSlate(feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed]);
   });
   const backgroundJobs = integrationBackgroundJobs(prisma);
   const notice = recordingSportEventChangedNotice();
@@ -117,12 +119,12 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
   );
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
   const leagueEventsSync = new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
+    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => allRead([]), listRegularSeasonGames: async () => allRead([]), listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
@@ -683,6 +685,26 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect(removed.statusCode).toBe(200);
     expect((await stored()).location).toBe('Pebble Beach, California, United States');
     expect(await overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+  });
+
+  it('refuses a synced event\'s location change with a note of only spaces with 400, opening no override (#4637)', async () => {
+    const { patch, overrides } = await releasedSyncedEvent({ shiftDays: 0 });
+
+    const blank = await patch({ location: 'Carmel, California', note: '   ' });
+
+    expect(blank.statusCode).toBe(400);
+    expect(await overrides()).toEqual([]);
+  });
+
+  it('refuses a synced event\'s settings save whose note comes with no new name, venue or location with 422 ADMIN_OVERRIDE_NOTE_UNUSED, opening no override (#4653)', async () => {
+    const { patch, overrides, stored } = await releasedSyncedEvent({ shiftDays: 0 });
+    const held = await stored();
+
+    const noted = await patch({ note: NOTE });
+
+    expect([noted.statusCode, zErrorEnvelope.parse(noted.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_UNUSED']);
+    expect(await overrides()).toEqual([]);
+    expect(await stored()).toEqual(held);
   });
 
   it('refuses a synced event\'s location change without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED and a cleared location with 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR, opening no override (#3710)', async () => {

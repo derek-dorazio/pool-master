@@ -6,7 +6,7 @@
  * Points are carried in tenths of a point: two squads tied for 2nd on the STANDARD table each
  * earn (80 + 65) / 2 = 72.5, stored as 725, summed exactly and shown to one decimal.
  */
-import { assertNever, CupTrophy, PodiumPlace, PointsProfileKind } from '@poolmaster/contract';
+import { assertNever, CupTrophy, PodiumPlace, PointsProfileKind, PointsSource } from '@poolmaster/contract';
 import { scoreRankOf } from './contest-scoring';
 import { podiumPlaceFor } from './podium';
 
@@ -72,31 +72,46 @@ export function pointsProfilePreview(profile: PointsProfile): PointsProfilePlace
 }
 
 /**
- * Why a league's custom points can't be a profile, or null when they can: places 1, 2, 3 ... with
- * no gap, at most `CUSTOM_POINTS_MAX_PLACES` of them, each whole from 0 to `CUSTOM_POINTS_MAX`,
- * and never more for a place than for the one above it.
+ * What a league's points are (#4267): a platform profile it picked, or its own points, 1st place
+ * first. The championship settings answer and save this; a league's own profile id is never sent.
  */
-export function customPointsProblem(places: readonly PointsProfilePlace[]): string | null {
-  if (places.length === 0) return 'Custom points need at least 1st place.';
-  if (places.length > CUSTOM_POINTS_MAX_PLACES) return `Custom points list at most ${String(CUSTOM_POINTS_MAX_PLACES)} places.`;
-  const sorted = [...places].sort((left, right) => left.place - right.place);
-  for (const [index, row] of sorted.entries()) {
-    if (row.place !== index + 1) return 'Custom points run 1st, 2nd, 3rd ... with no place missing.';
-    if (!Number.isInteger(row.points) || row.points < 0 || row.points > CUSTOM_POINTS_MAX) {
-      return `Each place earns a whole number of points from 0 to ${String(CUSTOM_POINTS_MAX)}.`;
-    }
-    const above = index === 0 ? undefined : sorted.at(index - 1);
-    if (above !== undefined && row.points > above.points) return 'A place never earns more than the place above it.';
-  }
-  return null;
+export type LeaguePointsChoice =
+  | { pointsSource: typeof PointsSource.PROFILE; platformPointsProfileId: string }
+  | { pointsSource: typeof PointsSource.CUSTOM; customPoints: number[] };
+
+/** The choice a league on `profile` has made. */
+export function pointsChoiceOf(profile: PointsProfile): LeaguePointsChoice {
+  return isPlatformPointsProfile(profile)
+    ? { pointsSource: PointsSource.PROFILE, platformPointsProfileId: profile.id }
+    : { pointsSource: PointsSource.CUSTOM, customPoints: [...profile.places].sort((left, right) => left.place - right.place).map((row) => row.points) };
 }
 
-/** One squad's finish in one contest: its best entry's place, how many entries share it, and the ranked field. */
+/** Whether two choices are the same one: the same platform profile, or the same points place for place. */
+export function isSamePointsChoice(left: LeaguePointsChoice, right: LeaguePointsChoice): boolean {
+  if (left.pointsSource === PointsSource.PROFILE) {
+    return right.pointsSource === PointsSource.PROFILE && left.platformPointsProfileId === right.platformPointsProfileId;
+  }
+  return right.pointsSource === PointsSource.CUSTOM
+    && left.customPoints.length === right.customPoints.length
+    && left.customPoints.every((points, index) => points === right.customPoints[index]);
+}
+
+/** Custom points as a profile's places: the first is 1st place. */
+export function customPointsPlaces(customPoints: readonly number[]): PointsProfilePlace[] {
+  return customPoints.map((points, index) => ({ place: index + 1, points }));
+}
+
+/** Whether no place earns more than the one above it, the one rule of custom points the request's schema cannot hold. */
+export function areCustomPointsInOrder(customPoints: readonly number[]): boolean {
+  return customPoints.every((points, index) => index === 0 || points <= (customPoints[index - 1] ?? points));
+}
+
+/** One squad's finish in one contest: its best entry's place, how many squads are tied there, and the ranked field. */
 export interface SquadContestFinish {
   squadId: string;
   /** 1 is best; tied entries share the place. */
   place: number;
-  /** Entries sharing the place, the squad's own included. */
+  /** Squads tied at the place, this one included; a squad's own entries never count twice (#4624). */
   tiedCount: number;
   /** Entries ranked in the contest. */
   rankedEntryCount: number;
@@ -104,8 +119,8 @@ export interface SquadContestFinish {
 
 /**
  * The points a finish earns on a profile, in tenths (#2035: the one computation of a finish's
- * points): tied entries split the points of the places they cover (two tied for 2nd share 2nd and
- * 3rd). Every contest counts x1 (#2023). Rounded to the tenth.
+ * points): squads tied at a place split the points of the places they cover (two tied for 2nd share 2nd
+ * and 3rd), one place a squad (#4624). Every contest counts x1 (#2023). Rounded to the tenth.
  */
 export function pointsOf(
   profile: PointsProfile,
@@ -127,12 +142,13 @@ export interface RankedContestEntry {
 /**
  * Each squad's finish in a contest, from its best entry (#841, #863): a squad with two entries
  * scores once, from the better place. Every entry still holds its place, so a squad's second
- * entry pushes the others down as it would on the leaderboard.
+ * entry pushes the others down as it would on the leaderboard. The tie it splits points over is
+ * between squads: its own entries at one place count once (#4624).
  */
 export function squadContestFinishes(entries: readonly RankedContestEntry[]): SquadContestFinish[] {
-  const sharing = new Map<number, number>();
+  const squadsAt = new Map<number, Set<string>>();
   for (const entry of entries) {
-    sharing.set(entry.position, (sharing.get(entry.position) ?? 0) + 1);
+    squadsAt.set(entry.position, (squadsAt.get(entry.position) ?? new Set<string>()).add(entry.squadId));
   }
   const best = new Map<string, number>();
   for (const entry of entries) {
@@ -144,7 +160,7 @@ export function squadContestFinishes(entries: readonly RankedContestEntry[]): Sq
   return [...best].map(([squadId, place]) => ({
     squadId,
     place,
-    tiedCount: sharing.get(place) ?? 1,
+    tiedCount: squadsAt.get(place)?.size ?? 1,
     rankedEntryCount: entries.length,
   }));
 }

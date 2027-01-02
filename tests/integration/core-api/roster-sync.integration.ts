@@ -22,6 +22,8 @@ import { fetchThenWrite } from '../../support/fetch-then-write';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit, integrationIdentityMappings } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { allRead, writtenRowsOf } from '../../support/feed-rows';
 
 /** A roster write that met no standing override of a player's name (#3285). */
 const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
@@ -69,7 +71,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     checkRunOutcome: jest.fn(async () => undefined),
   };
   const syncRuns = inMemorySyncRuns();
-  const runLedger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined });
+  const runLedger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined });
   const jobUnit = integrationJobUnitOfWork(getAppPrisma());
   const sync = new LeagueRosterSync({
     errorDefinitions: apiErrorDefinitions,
@@ -77,7 +79,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     now: () => new Date(),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
-    rosterSource: { listSeasonRoster: async () => roster() },
+    rosterSource: { listSeasonRoster: async () => allRead(roster()) },
     rosters: integrationOwners().participants.sportLeagueRosters,
     ...integrationRosterParticipants(getAppPrisma()),
     findings,
@@ -224,6 +226,18 @@ describe('the roster sync', () => {
       return { run: () => run(league.id), listing, nameOf, overrideOf, flagged, remove };
     }
 
+    it('refuses a note sent with only a short name, which no override records, with 422 ADMIN_OVERRIDE_NOTE_UNUSED, saving neither (#4653)', async () => {
+      const { league } = await rosteredLeague();
+      const prisma = getPrisma();
+      const team = await prisma.sportLeagueParticipant.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { id: true, shortName: true } });
+      const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+      const noted = await getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${team.id}`, headers: rootAdmin.headers, payload: { shortName: 'KC2', note: 'The name the club uses.' } });
+
+      expect([noted.statusCode, zErrorEnvelope.parse(noted.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_UNUSED']);
+      await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: team.id }, select: { shortName: true } })).resolves.toEqual({ shortName: team.shortName });
+    });
+
     it('[by-admin] removes the correction holding the roster\'s name by writing that name now, as the feed\'s, closing it as released with its finding', async () => {
       const { run, nameOf, overrideOf, flagged, remove } = await correctedPlayer();
       await run();
@@ -295,7 +309,7 @@ describe('the roster sync', () => {
     const { run, syncRuns } = rosterSync(() => roster);
     const changeRowsOfLastRun = () => {
       const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: SyncWriteDiagnostics };
-      return details.writeDiagnostics.rows.map(({ entityType, disposition, externalId, before, after }) => ({ entityType, disposition, externalId, before, after }));
+      return writtenRowsOf(details.writeDiagnostics).map(({ entityType, disposition, externalId, before, after }) => ({ entityType, disposition, externalId, before, after }));
     };
 
     await run(league.id);

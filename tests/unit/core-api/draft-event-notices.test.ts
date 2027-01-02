@@ -4,7 +4,7 @@
  * The events, users and job table are in memory; the email service is the real one over an
  * in-memory outbox, so the tests assert on the emails recorded.
  */
-import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type User } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, ReleaseCheckHold, ReleaseCheckKey, Sport, SportEventStatus, type ReleaseCheck, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { DraftEventNotices, DraftEventNoticesSweep, type DraftEventNoticeDeps, type DraftEventNoticesSweepDeps } from '../../../packages/core-api/src/modules/notifications';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
@@ -31,7 +31,7 @@ const inDays = (days: number) => new Date(NOW.getTime() + days * DAY);
 describe('DraftEventNotices', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
-  let blockers: Map<string, string[]>;
+  let blockers: Map<string, ReleaseCheck[]>;
   let logger: ReturnType<typeof fakeLogger>;
   /** The job table the sweep queues each draft's warning on (#2917). */
   let jobRows: InMemoryBackgroundJobs;
@@ -63,7 +63,7 @@ describe('DraftEventNotices', () => {
       releaseReadiness: {
         releaseBlockersOf: async (sportEventId) => {
           if (sportEventId === 'unreadable') throw new Error('readiness read failed');
-          return blockers.get(sportEventId) ?? [];
+          return { sport: Sport.GOLF, failed: blockers.get(sportEventId) ?? [] };
         },
       },
       users: {
@@ -113,7 +113,10 @@ describe('DraftEventNotices', () => {
     world.addUser({ firstName: 'Former', isRootAdmin: true, status: 'INACTIVE' });
     world.addUser({ firstName: 'Member' });
     const masters = draft({ name: 'The Masters', startDate: inDays(6.5) });
-    blockers.set(masters.id, ['its field is not loaded', 'its prices have not been assigned']);
+    blockers.set(masters.id, [
+      { key: ReleaseCheckKey.FIELD_LOADED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: 0 },
+      { key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: null },
+    ]);
 
     await sweep(notices(), NOW);
     await sweep(notices(), new Date(NOW.getTime() + HOUR));

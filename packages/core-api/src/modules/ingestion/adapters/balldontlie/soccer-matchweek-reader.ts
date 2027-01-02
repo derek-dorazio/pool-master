@@ -14,10 +14,12 @@
  */
 
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { Sport } from '@poolmaster/shared/domain';
-import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import type { BalldontlieClient } from './balldontlie-client';
-import type { GamesEndpoint } from './provider-slot-places';
+import { SyncWriteSubject, type Sport } from '@poolmaster/shared/domain';
+import type { ProviderParticipant, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import type { BalldontlieClient, VendorRows } from './balldontlie-client';
+import { everyRow, failedPlayerRow, partlyRead, participantRows, unreadGame, usableRows } from './vendor-row';
+import { unreadSlateGames, type GamesEndpoint } from './provider-slot-places';
 import { readTeamRosters } from './roster-read';
 import {
   toMatchweekFieldParticipants,
@@ -27,7 +29,7 @@ import {
   toMatchweekScheduledGames,
   toMatchweekTeamParticipant,
 } from './soccer-matchweek-mapping';
-import { soccerMatchListSchema, soccerMatchweekEndpoint, soccerRosterListSchema, soccerTeamListSchema, type SoccerMatch, type SoccerMatchweekPaths } from './soccer-contract';
+import { soccerMatchweekEndpoint, soccerRosterListSchema, soccerTeamListSchema, type SoccerMatch, type SoccerMatchweekPaths } from './soccer-contract';
 
 export class SoccerMatchweekReader {
   /** The league's games endpoint, built from its row of the endpoint table. */
@@ -39,20 +41,30 @@ export class SoccerMatchweekReader {
   }
 
   /** One Season's slate, the season the events sync asks for by its Season's id (#2003). */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    return toMatchweekSeasonEvents(this.matches, this.sport, season, await this.matchesOf(season));
+  async seasonEvents(season: number): Promise<ProviderSeasonEvents> {
+    const mapped = (matches: readonly SoccerMatch[]) => toMatchweekSeasonEvents(this.matches, this.sport, season, matches);
+    const { rows, unread } = partlyRead(usableRows(await this.matchesOf(season), (match) => mapped([match])), this.matches.path);
+    return { rows: mapped(rows), failedRows: [], unreadGames: unreadSlateGames(this.matches, unread) };
   }
 
   /**
    * A matchweek event's teams from its matches (#2182): the teams playing them, named from the
-   * season's teams list. The event keeps the id it was asked by.
+   * season's teams list. The event keeps the id it was asked by. A team that could not be read is
+   * answered beside them, and so is each match that could not be, a match of such a team among them.
    */
-  async slotDetails(eventId: string, season: number, matches: readonly SoccerMatch[]): Promise<SportEventDetail> {
-    const teams = await this.client.get(this.paths.teams, { season }, soccerTeamListSchema);
-    return {
+  async slotDetails(eventId: string, season: number, listed: VendorRows<SoccerMatch>): Promise<SportEventDetail> {
+    const teams = usableRows(await this.client.getRows(this.paths.teams, { season }, soccerTeamListSchema.shape.data.element), (team) => toMatchweekTeamParticipant(this.sport, team, this.paths.teams));
+    const mapped = (matches: readonly SoccerMatch[]) => ({
       ...toMatchweekGamesEvent(this.matches, this.sport, eventId, matches),
-      participants: toMatchweekFieldParticipants(this.matches, this.sport, matches, teams.data, this.paths.teams),
+      participants: toMatchweekFieldParticipants(this.matches, this.sport, matches, teams.rows, this.paths.teams),
       games: toMatchweekScheduledGames(this.matches, matches),
+    });
+    const { rows, unread } = usableRows(listed, (match) => mapped([match]));
+    if (rows.length === 0) everyRow({ rows, unread }, this.matches.path);
+    return {
+      ...mapped(rows),
+      failedRows: teams.unread.map((team) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT, team, (raw) => raw)),
+      unreadGames: unread.map((row) => unreadGame(row)),
     };
   }
 
@@ -65,9 +77,8 @@ export class SoccerMatchweekReader {
    * The teams of the vendor's current season: the endpoint's own default when no season is named,
    * so nothing here works out a season from today's date (#2025).
    */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.paths.teams, {}, soccerTeamListSchema);
-    return page.data.map((team) => toMatchweekTeamParticipant(this.sport, team, this.paths.teams));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.paths.teams, {}, soccerTeamListSchema.shape.data.element), this.paths.teams, (team) => toMatchweekTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**
@@ -76,7 +87,7 @@ export class SoccerMatchweekReader {
    * a time, so the season's teams list is read first; a player the team lists as no longer active
    * is left out, as an active players endpoint leaves him out.
    */
-  async roster(season: number | undefined): Promise<ProviderRosterPlayer[]> {
+  async roster(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>> {
     const teams = await this.client.get(this.paths.teams, season === undefined ? {} : { season }, soccerTeamListSchema);
     const names = new Map(teams.data.flatMap((team) => (team.id === undefined ? [] : [[team.id, team.name] as const])));
     return readTeamRosters(this.client, this.paths.rosters, [...names.keys()], season, soccerRosterListSchema, (entry) => (entry.is_active === false ? null : {
@@ -88,7 +99,7 @@ export class SoccerMatchweekReader {
     }));
   }
 
-  private matchesOf(season: number): Promise<SoccerMatch[]> {
-    return this.client.getAllPages(this.matches.path, { season }, soccerMatchListSchema);
+  private matchesOf(season: number): Promise<VendorRows<SoccerMatch>> {
+    return this.client.getAllRows(this.matches.path, { season }, this.matches.schema);
   }
 }

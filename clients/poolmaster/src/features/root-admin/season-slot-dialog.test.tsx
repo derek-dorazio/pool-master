@@ -1,138 +1,78 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SportLeagueSeasonDto } from '@/lib/api';
-import { dateTimeLocalValueToIso } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
-import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
+import { chooseSlotAction, competition, phase, renderSeasonSlots, season, slot, type Slot } from './test/season-slot-fixtures';
 
-// A Season slot opened from the Season tab's Season slots: read in full, and its date window
-// set by a root admin where the league's provider places it by window.
+// A Season slot's date window, set from its row's menu where the league's provider places it by window.
 
-const { setWindowMock } = vi.hoisted(() => ({ setWindowMock: vi.fn() }));
-bindApiMocks({ setSeasonSlotWindow: setWindowMock });
+const { listSeasonsMock, setWindowMock } = vi.hoisted(() => ({ listSeasonsMock: vi.fn(), setWindowMock: vi.fn() }));
+bindApiMocks({ listSportLeagueSeasons: listSeasonsMock, setSeasonSlotWindow: setWindowMock });
 
-const DIALOG = 'root-admin-season-slot-dialog';
-// The league's zone, not the viewer's: its published schedule is in it.
-const ZONE = 'America/Chicago';
+const FORM = 'root-admin-season-slot';
 
-type Slot = SportLeagueSeasonDto['phases'][number]['competitions'][number]['slots'][number];
-
-function slot(id: string, overrides: Partial<Slot> = {}): Slot {
-  return {
-    id, slotDefinitionId: `def-${id}`, key: 'FIRST_ROUND', slotKind: 'ROUND_OF_16', weekNumber: null, name: 'First Round',
-    startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
-  };
+async function openWindow(window: Slot['window']) {
+  listSeasonsMock.mockImplementation(() => ({ data: { seasons: [season('s2028', 2028, {
+    isCurrent: true,
+    phases: [phase('POSTSEASON', [competition('CFP', [slot('first', { slotKind: 'ROUND_OF_16', weekNumber: null, name: 'First Round', placedByWindow: true, windowRefusal: null, window })])])],
+  })] } }));
+  renderSeasonSlots();
+  await chooseSlotAction('first', 'window');
+  return screen.findByTestId(`${FORM}-dialog`);
 }
 
-function seasonWith(slots: Slot[]): SportLeagueSeasonDto {
-  return {
-    id: 's2028', name: '2028', championshipYear: 2028, startsAt: '2027-08-01T00:00:00.000Z', endsAt: '2028-01-31T23:59:59.999Z',
-    isCurrent: true, providerMappings: [], slotsNeedingDates: 0, scheduleState: null,
-    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [{
-      id: 'sc-cfp', sportLeagueCompetitionId: 'c-cfp', code: 'CFP', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null, slots, slotsNeedingDates: 0,
-    }] }],
-  };
-}
+const type = (field: string, value: string) => fireEvent.change(screen.getByTestId(`${FORM}-${field}`), { target: { value } });
+const save = () => screen.getByTestId(`${FORM}-save`);
 
-function renderSection(slots: Slot[]) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter><LeagueStructureSeasonSlotsSection seasons={[seasonWith(slots)]} sportLeagueId="league-1" timeZone={ZONE} /></MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
+beforeEach(() => [listSeasonsMock, setWindowMock].forEach((mock) => mock.mockReset()));
 
-async function openSlot(id: string) {
-  await userEvent.click(within(screen.getByTestId(`root-admin-league-structure-season-slot-${id}`)).getByRole('button', { name: /open/i }));
-  return screen.findByTestId(DIALOG);
-}
+describe('A Season slot\'s date window', () => {
+  it('shows the window as the league\'s wall clock with its status, and nothing to save until it changes', async () => {
+    const dialog = await openWindow({ startsAt: '2028-01-19T00:00:00.000Z', endsAt: '2028-01-21T00:00:00.000Z', status: 'TENTATIVE' });
 
-beforeEach(() => {
-  setWindowMock.mockReset();
-});
-
-describe('A Season slot opened from the Season slots', () => {
-  it('reads in full, says a date-window slot\'s window is not set yet, and offers Change window', async () => {
-    renderSection([slot('first')]);
-
-    const dialog = await openSlot('first');
-
-    expect(within(dialog).getByTestId(`${DIALOG}-slot`)).toHaveTextContent('First Round');
-    expect(within(dialog).getByTestId(`${DIALOG}-season`)).toHaveTextContent('2028');
-    expect(within(dialog).getByTestId(`${DIALOG}-competition`)).toHaveTextContent('CFP');
-    expect(within(dialog).getByTestId(`${DIALOG}-window`)).toHaveTextContent('Not set yet');
-    expect(within(dialog).getByRole('button', { name: 'Change window' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'First Round: window' })).toBeInTheDocument();
+    expect(screen.getByTestId(`${FORM}-startsAt`)).toHaveValue('2028-01-18T18:00');
+    expect(screen.getByTestId(`${FORM}-endsAt`)).toHaveValue('2028-01-20T18:00');
+    expect(screen.getByTestId(`${FORM}-status`)).toHaveValue('TENTATIVE');
+    expect(within(dialog).getAllByText('CT')).toHaveLength(2);
+    expect(save()).toBeDisabled();
   });
 
-  it('shows a slot not placed by date window with no window and no Change window', async () => {
-    renderSection([slot('bowl', { name: 'Rose Bowl', placedByWindow: false, placedByConfirmedGames: true, needsDates: false })]);
+  it('saves a first window typed on the league\'s wall clock as confirmed, then closes and reads the Seasons again', async () => {
+    setWindowMock.mockImplementation(() => ({ data: { seasonSlotId: 'first', window: { startsAt: '2027-12-18T16:00:00.000Z', endsAt: '2027-12-21T16:00:00.000Z', status: 'CONFIRMED' } } }));
+    await openWindow(null);
 
-    const dialog = await openSlot('bowl');
+    type('startsAt', '2027-12-18T10:00');
+    type('endsAt', '2027-12-21T10:00');
+    await userEvent.click(save());
 
-    expect(within(dialog).getByTestId(`${DIALOG}-window`)).toHaveTextContent('None: not placed by date window');
-    expect(within(dialog).queryByRole('button', { name: 'Change window' })).not.toBeInTheDocument();
-  });
-
-  it('shows a set window with its status and starts Change window from it', async () => {
-    renderSection([slot('final', { name: 'Final', window: { startsAt: '2028-01-19T00:00:00.000Z', endsAt: '2028-01-21T00:00:00.000Z', status: 'TENTATIVE' } })]);
-
-    const dialog = await openSlot('final');
-    expect(within(dialog).getByTestId(`${DIALOG}-window`)).toHaveTextContent('Tentative');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
-
-    expect(within(dialog).getByTestId(`${DIALOG}-window-status`)).toHaveValue('TENTATIVE');
-    expect(dateTimeLocalValueToIso(within(dialog).getByTestId<HTMLInputElement>(`${DIALOG}-window-starts`).value, ZONE)).toBe('2028-01-19T00:00:00.000Z');
-    expect(within(dialog).getByTestId<HTMLInputElement>(`${DIALOG}-window-starts`).value).toBe('2028-01-18T18:00');
-    expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeDisabled();
-  });
-
-  it('saves the typed window and status as the league\'s wall clock, then shows the slot again', async () => {
-    setWindowMock.mockImplementation(() => ({ data: { seasonSlotId: 'first', window: { startsAt: '2027-12-18T15:00:00.000Z', endsAt: '2027-12-21T15:00:00.000Z', status: 'CONFIRMED' } } }));
-    renderSection([slot('first')]);
-
-    const dialog = await openSlot('first');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
-    fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-starts`), { target: { value: '2027-12-18T10:00' } });
-    fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-ends`), { target: { value: '2027-12-21T10:00' } });
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeEnabled());
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save window' }));
-
-    await waitFor(() => expect(setWindowMock).toHaveBeenCalledTimes(1));
-    expect(setWindowMock.mock.calls[0]?.[0]).toMatchObject({
+    await waitFor(() => expect(setWindowMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { seasonSlotId: 'first' },
       body: { startsAt: '2027-12-18T16:00:00.000Z', endsAt: '2027-12-21T16:00:00.000Z', status: 'CONFIRMED' },
-    });
-    await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Save window' })).not.toBeInTheDocument());
+    })));
+    await waitFor(() => expect(screen.queryByTestId(`${FORM}-dialog`)).not.toBeInTheDocument());
+    expect(listSeasonsMock).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the API\'s refusal of a window that does not end after it starts, and stays in the form', async () => {
-    setWindowMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_WINDOW_INVALID', kind: 'VALIDATION', message: 'A slot\'s window must end after it starts.' } }, response: { status: 422 } }));
-    renderSection([slot('first')]);
+  it('asks for both ends of the window', async () => {
+    await openWindow(null);
 
-    const dialog = await openSlot('first');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
-    fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-starts`), { target: { value: '2027-12-21T10:00' } });
-    fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-ends`), { target: { value: '2027-12-18T10:00' } });
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeEnabled());
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save window' }));
+    type('startsAt', '2027-12-18T10:00');
+    await userEvent.click(save());
+
+    expect(await screen.findByText('To is required.')).toBeInTheDocument();
+    expect(setWindowMock).not.toHaveBeenCalled();
+  });
+
+  it('stays open with the API\'s words for a window that ends before it starts', async () => {
+    setWindowMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_WINDOW_INVALID', kind: 'VALIDATION', message: 'A slot\'s window must end after it starts.' } }, response: { status: 422 } }));
+    const dialog = await openWindow(null);
+
+    type('startsAt', '2027-12-21T10:00');
+    type('endsAt', '2027-12-18T10:00');
+    await userEvent.click(save());
 
     expect(await within(dialog).findByText('The window must end after it starts.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeInTheDocument();
-  });
-
-  it('asks for both ends of the window before it can be saved', async () => {
-    renderSection([slot('first')]);
-
-    const dialog = await openSlot('first');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
-    fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-starts`), { target: { value: '2027-12-18T10:00' } });
-
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeDisabled());
-    expect(setWindowMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId(`${FORM}-startsAt`)).toHaveValue('2027-12-21T10:00');
   });
 });

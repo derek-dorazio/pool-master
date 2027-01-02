@@ -65,7 +65,8 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       summary: 'Update a participant',
       description:
         'Updates a participant. Its short name and ranking are written as sent. Its name (with first and last names), nationality and status are a root admin\'s corrections of what the feed writes (#3285): each sent value that differs is recorded as an AdminOverride on the participant with the note, and the feed\'s differing value is held out until it agrees or the override is removed (removeAdminOverride). '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).',
+        + '422 ADMIN_OVERRIDE_NOTE_UNUSED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, for a note that no override would keep (sent alone or only beside a short name or rank, or on a participant added by hand): nothing is saved. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).',
       operationId: 'updateParticipant',
       response: {
         200: schemaRef('SportLeagueParticipantResponse'),

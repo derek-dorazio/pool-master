@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { z } from 'zod';
-import { EmailTemplateStatus, type EmailTemplateKey } from '@poolmaster/contract';
+import type { EmailTemplateKey } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { FormDialog } from '@/features/shared/ui';
 import type { EmailConfig, SystemEmailDto } from '@/lib/api';
@@ -20,7 +20,7 @@ const statusSchema = z.object({ on: z.boolean() });
 
 /**
  * What a row of the system emails opens (#1872): the form that turns the email on or off. An email
- * that is always on has nothing to change, so its row opens its latest send instead. A link naming
+ * with no switch is always on and has nothing to change, so its row opens its latest send instead. A link naming
  * no email opens nothing.
  */
 export function SystemEmailDialog({ templateKey, onClose }: { templateKey: string; onClose: () => void }) {
@@ -29,7 +29,7 @@ export function SystemEmailDialog({ templateKey, onClose }: { templateKey: strin
   const group = useSettingsGroupQuery('EMAIL_CONFIG').data;
   if (!email || !group) return null;
   const key = email.templateKey;
-  return isSwitchable(key, group.value.templates) && email.status !== EmailTemplateStatus.ALWAYS_ON
+  return isSwitchable(key, group.value.templates)
     ? <StatusDialog email={email} group={group} onClose={onClose} switchKey={key} />
     : <SystemEmailPreviewDialog email={email} onClose={onClose} />;
 }

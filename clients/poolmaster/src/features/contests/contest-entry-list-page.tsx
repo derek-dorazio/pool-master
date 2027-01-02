@@ -1,510 +1,151 @@
-import { displayString, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import { ContestBoard, ContestEntryMethod, ContestEntryRefusal, ContestEntryStatus, ContestStatus, formatDollars, formatContestTypeName } from '@poolmaster/contract';
-import { Pencil } from 'lucide-react';
-import { useEffect } from 'react';
-import { Link, useParams } from 'react-router';
-import type { ContestDetailDto, ContestEntryDetailDto, ContestEntrySpendDto, ContestEntrySummaryDto } from '@/lib/api';
-import {
-  buildLeagueAdminContestPath,
-  buildLeagueContestEntryPath,
-} from '@/features/leagues/league-routing';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { ContestBoard, ContestEntryRefusal, assertNever, formatContestTypeName } from '@poolmaster/contract';
+import type { ContestDetailDto, ContestEntryListResponse } from '@/lib/api';
+import type { AsOf } from '@/lib/timed-read';
+import { buildLeagueAdminContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { formatPlanLimit } from '@/features/plans/plan-labels';
-import { getLogger } from '@/lib/logger';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  ExpandableRow,
-  LinkButton,
-  LoadingState,
-  MineMarker,
-  Notice,
-  SectionCard,
-  Text,
-  Tile,
-  TimeUntil,
-  formatNumber,
-  useDisplayPreferences,
-} from '@/features/shared/ui';
-import type { AsOf } from '@/lib/timed-read';
-import { currentSlot, entrySlotStatus, eventOfCurrentSlot, type ContestCoveredSlot } from './contest-events';
+import { PlanNote } from '@/features/plans/components';
+import { Notice, actionOf, formatNumber, useDisplayPreferences, type ActionData, type PageFacts } from '@/features/shared/ui';
 import { ContestPageFrame } from './contest-header';
 import { ContestEntryListSquaresPendingSection } from './contest-entry-list-squares-pending-section';
-import { ContestPagePending } from './contest-page-pending';
-import { EntryDetailsPeek } from './entry-details-peek';
-import { EntryLineupPicks } from './entry-lineup-picks';
-import { contestRosterParticipantNoun } from './contest-sport';
-import { EntryDetailsToggle } from './entry-details-toggle';
-import { useOpenEntryRows } from './use-open-entry-rows';
-import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
-import { contestTypeRow } from './contest-type-table';
+import { EntryList, useStartEntry, withdrawEntryAction } from './components';
+import { sendEntryReminderAction } from './send-entry-reminder';
 import { SquaresBoardView } from './squares-board-view';
-import { SendReminderAction } from './send-reminder-action';
-import { firstEntryAction, StartEntryButton } from './components';
-import { WithdrawEntryButton } from './withdraw-entry-button';
+import { useLinkedEntry } from './use-linked-entry';
 import { contestSchedule } from './use-contest-schedule';
-import { contestEntryReads, useContestEntriesQuery, useContestEntryQuery } from './use-contest-entries';
-import { useContestLeague } from './use-contest-league';
-import { useLiveContestQuery } from './use-contest-query';
-import { PickEmEntryPicks } from './pick-em-entry-picks';
+import { contestEntriesQueryOptions, contestEntryReads } from './use-contest-entries';
+import { useContestLeagueCode } from './use-contest-league';
+import { useLiveContest } from './use-contest-query';
 
-/**
- * Whether an entry row of this contest opens to its picks on the entry list. A lineup's does, and
- * a pick'em entry's opens to the week's games (#1751). A survivor entry's one pick fits on its
- * status line (#1757), and bracket and squares rows are still in design (#1739), so the viewer's
- * own open their pick screen through ✎ instead.
- */
-function opensToPicks({ board }: Pick<ContestDetailDto, 'board'>) {
-  return board === ContestBoard.ROSTER || board === ContestBoard.PICK_EM;
-}
-
-/**
- * The one pick an entry holds on the slot the page opens on, by that slot's name: "Week 1: PHI".
- * The API sends it only on the viewer's own entry, in a contest with one pick a slot (#1757); null
- * for any other.
- */
-function describeCurrentPick({ currentPick }: Pick<ContestEntrySummaryDto, 'currentPick'>, { coveredSlots }: Pick<ContestDetailDto, 'coveredSlots'>) {
-  if (currentPick === null) return null;
-  const team = currentPick.teamShortName ?? currentPick.team;
-  const slot = coveredSlots.find((covered) => covered.contestSeasonSlotId === currentPick.contestSeasonSlotId);
-  return slot === undefined ? team : `${slotLabel(slot)}: ${team}`;
-}
-
-/**
- * An entry's own line under its name: submitted, or a draft and how many picks it holds, and in a
- * budget contest what its picks cost of the cap.
- */
-function describeOwnEntry(entry: ContestEntryDetailDto, currentSlot: ContestCoveredSlot | null, spend: ContestEntrySpendDto | undefined) {
-  const status = entrySlotStatus(entry, currentSlot) === ContestEntryStatus.SUBMITTED
-    ? displayString('page.contests.listSubmitted')
-    : displayString('page.contests.listDraftPicks', { picks: formatPickCount(entry.picksCount) });
-  if (!spend) {
-    return status;
-  }
-  return spend.salaryCap === null
-    ? displayString('page.contests.listStatusSpent', { status, spent: formatDollars(spend.spent) })
-    : displayString('page.contests.listStatusSpentOfCap', { status, spent: formatDollars(spend.spent), cap: formatDollars(spend.salaryCap) });
-}
-
-function formatPickCount(count: number) {
-  return displayString('page.contests.listPicks', { count });
-}
-
-/** The entry's spend in the event the page shows, as the API gives it (#3140); none outside a budget contest. */
-function spendInEvent(entry: ContestEntryDetailDto, sportEventId: string | undefined) {
-  return entry.spends.find((spend) => spend.sportEventId === sportEventId);
-}
-
-/** The entry's picks in the event the page shows: a multi-event contest's entry holds each event's. */
-function picksInEvent(entry: ContestEntryDetailDto, sportEventId: string | undefined) {
-  return entry.participants.filter((pick) => pick.sportEventId === sportEventId);
-}
-
-/**
- * One entry on the list: its name, the team that made it and the (i) peek to that team, and for
- * the viewer's own, the Yours mark, its status and ✎ to its pick screen, where both its picks and
- * its name change. The list answers names alone; the viewer's own entry is read whole by its id
- * for its status line and its picks, and nobody else's is.
- */
-function EntryRow({
-  canWithdraw,
-  contest,
-  currentEventId,
-  currentSlot,
-  entry,
-  isMine,
-  isOpen,
-  leagueCode,
-  onToggle,
-}: {
-  /** Whether the API says the viewer can withdraw or rename their entries now (#2673, #2873): Withdraw and ✎ on their own rows. */
-  canWithdraw: boolean;
-  contest: ContestDetailDto;
-  currentEventId: string | undefined;
-  /** The covered slot the page shows: a pick'em or survivor week is its own (18.A0). */
-  currentSlot: ContestCoveredSlot | null;
-  entry: ContestEntrySummaryDto;
-  isMine: boolean;
-  isOpen: boolean;
-  leagueCode: string;
-  onToggle: () => void;
-}) {
-  // The viewer's own entry, read whole: its row says so while it loads, and offers Try again if the read fails.
-  const ownQuery = useContestEntryQuery(contest.id, entry.id, isMine);
-  const own = ownQuery.data?.entry;
-  const currentPick = describeCurrentPick(entry, contest);
-  const entryPath = buildLeagueContestEntryPath(leagueCode, contest.id, entry.id);
-  // A bracket's own entries open their bracket from the icon before the name (#1753); the other
-  // formats keep ✎ at the row's end.
-  const editsFromIcon = isMine && canWithdraw && contest.entryMethod === ContestEntryMethod.BRACKET;
-  // The icon is the contest's own type's, from the contest type table.
-  const EditIcon = contestTypeRow(contest.contestType).icon;
-  const summary = (
-    <div className="flex items-center justify-between gap-3">
-      <span className="block min-w-0">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="flex items-center">
-            {editsFromIcon ? (
-              <Button
-                aria-label={displayString('page.contests.listEditBracketOf', { name: entry.name })}
-                asChild
-                placement={{ inLine: "md", spaceAfter: true }}
-                data-action="edit-picks"
-                data-testid={`contest-board-edit-entry-${entry.id}`}
-                size="xs"
-                variant="icon"
-              >
-                <Link title={displayString('page.contests.listEditBracket')} to={entryPath}>
-                  <EditIcon aria-hidden size={16} />
-                </Link>
-              </Button>
-            ) : null}
-            <Text variant="strong">{entry.name}</Text>
-            <div className="ml-2"><Text as="div" data-testid={`contest-board-entry-team-${entry.id}`} variant="caption">{entry.squad.name}</Text></div>
-            <EntryDetailsPeek
-              entryName={entry.name}
-              leagueCode={leagueCode}
-              leagueId={contest.leagueId}
-              squadId={entry.squad.id}
-              testId={`contest-board-entry-peek-${entry.id}`}
-            />
-          </span>
-          {isMine ? <MineMarker /> : null}
-        </span>
-        {own ? (
-          <div className="mt-1">
-            <Text as="p" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
-              {describeOwnEntry(own, currentSlot, spendInEvent(own, currentEventId))}
-              {currentPick === null ? null : ` · ${currentPick}`}
-            </Text>
-          </div>
-        ) : isMine && ownQuery.isLoading ? (
-          <div className="mt-1">
-            <Text as="p" data-testid={`contest-board-entry-loading-${entry.id}`} tone="muted" variant="caption">
-              {displayString('page.contests.listLoadingOwnEntry')}
-            </Text>
-          </div>
-        ) : null}
-      </span>
-      <span className="flex shrink-0 items-center gap-1">
-        {isMine && canWithdraw ? <WithdrawEntryButton contest={contest} entryId={entry.id} entryName={entry.name} /> : null}
-        {isMine && canWithdraw && !editsFromIcon ? (
-          <Button
-            aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
-            asChild
-            data-action="edit-picks"
-            data-testid={`contest-board-edit-entry-${entry.id}`}
-            size="icon"
-            variant="icon"
-          >
-            <Link title={displayString('page.contests.listEditPicksAndName')} to={entryPath}>
-              <Pencil aria-hidden size={16} />
-            </Link>
-          </Button>
-        ) : null}
-      </span>
-    </div>
-  );
-
-  return (
-    <Tile
-      data-entry-id={entry.id}
-      data-mine={isMine || undefined}
-      data-testid={`contest-board-entry-${entry.id}`}
-      emphasis={isMine ? 'mine' : 'none'}
-      padding="none"
-      variant="subtle"
-    >
-      {isMine && ownQuery.isError ? (
-        <ErrorState
-          body={displayString('page.contests.listLoadOwnEntryFailed')}
-          onRetry={() => void ownQuery.refetch()}
-          size="inline"
-          testId={`contest-board-entry-failed-${entry.id}`}
-        />
-      ) : null}
-      {isMine && opensToPicks(contest) ? (
-        <ExpandableRow
-          isOpen={isOpen}
-          label={displayString('page.contests.listPicksFor', { name: entry.name })}
-          look="bar"
-          onToggle={onToggle}
-          rowTestId={`contest-board-entry-bar-${entry.id}`}
-          summary={summary}
-          toggleTestId={`contest-board-toggle-${entry.id}`}
-        >
-          {contest.board === ContestBoard.PICK_EM ? (
-            currentSlot?.sportEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} slot={{ ...currentSlot, sportEventId: currentSlot.sportEventId }} /> : null
-          ) : (
-            own ? <EntryLineupPicks entryId={entry.id} lineupValue={own.lineupValue} noun={contestRosterParticipantNoun(contest)} picks={picksInEvent(own, currentEventId)} /> : null
-          )}
-        </ExpandableRow>
-      ) : (
-        <div className="bg-muted px-4 py-3" data-testid={`contest-board-entry-bar-${entry.id}`}>{summary}</div>
-      )}
-    </Tile>
-  );
-}
-
-/**
- * The Entries list before anyone has entered (#1768): "No entries yet", and while entries are
- * open the Home hero's countdown to their close with its own Make your picks (Join the draw where
- * the draw deals the picks, #2698), so the first to arrive has a next step in the middle of the page.
- */
-function NoEntriesYet({
-  asOf,
-  canCreateEntry,
-  closesAt,
-  contest,
-  leagueCode,
-  membersPick,
-}: {
-  /** When the contest was last checked, which the countdown counts from. */
-  asOf: AsOf | null;
-  canCreateEntry: boolean;
-  /** Whether the contest's members choose their picks, as the API says; false for a draw. */
-  membersPick: boolean;
-  /** When entries close, the contest's lock (#3079); null once they have, or for a contest with no lock yet. */
-  closesAt: string | null;
-  contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
-  leagueCode: string;
-}) {
-  return (
-    <EmptyState
-      action={closesAt ? (
-        <div className="flex flex-col items-start gap-3">
-          <TimeUntil asOf={asOf} caption={displayString('page.contests.listUntilEntriesClose')} form="boxes" label={displayString('page.contests.listEntriesCloseIn')} testId="contest-board-countdown" until={closesAt} />
-          {canCreateEntry ? (
-            <StartEntryButton action={firstEntryAction(membersPick)} contest={contest} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
-          ) : null}
-        </div>
-      ) : undefined}
-      testId="contest-board-no-entries"
-      title={displayString('page.contests.listNoEntriesYet')}
-    />
-  );
-}
-
-/**
- * A contest's page while entries are open (#1739): the entries laid out like the leaderboard,
- * names only. Other teams' entries are listed once submitted (the server leaves their drafts
- * out); the viewer's own come first, highlighted, open to their picks, with ✎ to the pick screen.
- * The header's button starts another entry straight on its pick screen while more are allowed;
- * once the contest is full a notice stands there instead. A link naming one of the viewer's own
- * entries (`?entry=`, #1762) opens it and scrolls to it; another team's id does nothing, since
- * their picks are hidden until the contest locks.
- */
-export function ContestEntryListPage() {
-  const logger = getLogger().child({ feature: 'contest-page' });
-  const { contestId = '' } = useParams<{ contestId: string }>();
-  const { locale } = useDisplayPreferences();
-
-  const { contestQuery, asOf } = useLiveContestQuery(contestId, () => contestEntryReads(contestId));
-  const contestEntriesQuery = useContestEntriesQuery(contestId);
-  const { leagueCode, viewer } = useContestLeague(contestQuery.data?.leagueId || undefined);
-  // Which entries are the viewer's is the contest answer's to say (`myEntryIds`): the list holds names alone.
-  const myEntryIds = contestQuery.data?.myEntryIds ?? [];
-  const openRows = useOpenEntryRows(myEntryIds);
-  const linkedEntry = useLinkedEntry();
-  const landOn = useLandOnEntry();
-  // Each covered slot's status is kept on its entry slot (#713, 18.A0): an entry's status is the current slot's.
-  const currentCoveredSlot = contestQuery.data ? currentSlot(contestQuery.data) : null;
-  const currentEvent = contestQuery.data ? eventOfCurrentSlot(contestQuery.data) : null;
-  const currentEventId = currentEvent?.sportEventId;
-
-  useEffect(() => {
-    if (contestQuery.isError) {
-      logger.warn(
-        { action: 'contestPage.contest.failed', data: { contestId, leagueCode }, err: contestQuery.error },
-        'Contest page failed to load contest data',
-      );
-    }
-  }, [contestId, contestQuery.error, contestQuery.isError, leagueCode, logger]);
-
-  if (!contestQuery.data) {
-    return <ContestPagePending error={contestQuery.error} onRetry={() => void contestQuery.refetch()} />;
-  }
-
-  const contest = contestQuery.data;
+/** How the contest is played, when it runs and closes, and who is in: the header's line, in that order. */
+function headerFacts(contest: ContestDetailDto, { enteredTeamCount, entries, leagueTeamCount }: ContestEntryListResponse, { asOf, locale }: { asOf: AsOf | null; locale: string }): NonNullable<PageFacts['facts']> {
+  const format = formatContestTypeName(contest.contestType);
   const schedule = contestSchedule(contest);
-  const entries = contestEntriesQuery.data?.entries ?? [];
-  // Whether the contest takes entries now is the API's answer (#2881).
-  const entriesOpen = contest.entriesOpen;
-  const entryList = contestEntriesQuery.data;
-  const entryCap = contest.entriesPerContest;
-  // Whether the contest is full is the API's answer (#3133), by the cap rule the entry create applies.
-  const isFull = contest.isFull;
-  // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
-  const canCreateEntry = contest.entryRefusal === null;
-  // And who can withdraw one, or change it on its pick screen (#2673, #2873): until the entry cutoff, for every contest type.
-  const canWithdraw = contest.canWithdraw;
-  const hasMine = myEntryIds.length > 0;
-  const expandableIds = opensToPicks(contest) ? myEntryIds : [];
-  const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
-  // A squares board lands on its own linked entry once its boxes load.
-  landOn(contest.board === ContestBoard.SQUARES ? null : linkedMineId, () => {
-    if (linkedMineId !== null && expandableIds.includes(linkedMineId)) {
-      openRows.open(linkedMineId);
-    }
-  });
-  const isSetUp = contest.status === ContestStatus.DRAFT;
-  // Whether the viewer manages the contest is the API's answer (#2873): its commissioners and root admins.
-  const canManage = contest.canManage;
-  const listedCount = formatNumber(entries.length, locale);
-  const countFigure = entryCap === null
-    ? listedCount
-    : displayString('page.contests.listCountOfCap', { entered: listedCount, cap: formatPlanLimit(entryCap, locale) });
+  const listed = formatNumber(entries.length, locale);
+  const entered = contest.entriesPerContest === null ? listed : displayString('page.contests.listCountOfCap', { entered: listed, cap: formatPlanLimit(contest.entriesPerContest, locale) });
+  return [
+    {
+      kind: 'text',
+      text: format,
+      help: {
+        label: displayString('page.contests.listHowFormatWorks', { format }),
+        learnMore: { label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
+        testId: 'contest-how-to-play',
+        text: displayString('page.contests.listHowFormatPlayed', { format }),
+      },
+    },
+    ...(schedule ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listStarts'), value: schedule.startsAt }] : []),
+    ...(schedule?.endsAt ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listEnds'), value: schedule.endsAt }] : []),
+    // The lock (#3079), while the API says entries are open; once it passes the fact goes, and the API's next answer says what is next.
+    ...(contest.entriesOpen && contest.locksAt ? [{ kind: 'timeUntil' as const, label: displayString('page.contests.listEntriesCloseIn'), until: contest.locksAt, asOf }] : []),
+    ...(contest.isBeingSetUp ? [] : [{ kind: 'text' as const, text: displayString('page.contests.listEnteredCount', { entered }) }]),
+    // Both numbers are the entry list's (#4108): how many teams have entered, and how many the league has.
+    ...(contest.entriesOpen ? [{ kind: 'text' as const, text: displayString('page.contests.listMembersEntered', { entered: formatNumber(enteredTeamCount, locale), total: formatNumber(leagueTeamCount, locale) }) }] : []),
+  ];
+}
 
-  const contestTypeName = formatContestTypeName(contest.contestType);
+/** Why this viewer cannot start another entry, where the page says it (#3980). A full contest has its own notice, for everyone. */
+function EntriesUsedNotice({ refusal }: { refusal: ContestEntryRefusal | null }) {
+  switch (refusal) {
+    case ContestEntryRefusal.TEAM_ENTRIES_USED:
+      return <Notice data-testid="contest-board-entries-used">{enumLabel('ContestEntryRefusal', refusal)}</Notice>;
+    case ContestEntryRefusal.CONTEST_FULL:
+    case ContestEntryRefusal.ENTRIES_CLOSED:
+    case ContestEntryRefusal.NO_TEAM:
+    case null:
+      return null;
+    default:
+      return assertNever(refusal);
+  }
+}
+
+/** What the page is a list of: the entries, or a squares contest's board, where an entry is its boxes. A contest being set up has nobody to list (#1768). */
+function Entrants({ contest, leagueCode }: { contest: ContestDetailDto; leagueCode: string }) {
+  const { entryId: linkedEntryId } = useLinkedEntry();
+  switch (contest.board) {
+    case ContestBoard.SQUARES:
+      return contest.isBeingSetUp ? <ContestEntryListSquaresPendingSection /> : (
+        <SquaresBoardView
+          canManage={contest.canManage}
+          contest={contest}
+          // Before lock a member's link opens only their own entry; a commissioner's opens any
+          // entry, which they then claim boxes for.
+          linkedEntryId={contest.canManage ? linkedEntryId : contest.myEntryIds.find((entryId) => entryId === linkedEntryId) ?? null}
+          myEntryIds={contest.myEntryIds}
+        />
+      );
+    case ContestBoard.BRACKET:
+    case ContestBoard.PICK_EM:
+    case ContestBoard.ROSTER:
+    case ContestBoard.SURVIVOR:
+      return contest.isBeingSetUp ? null : <EntryList contest={contest} leagueCode={leagueCode} />;
+    default:
+      return assertNever(contest.board);
+  }
+}
+
+/** Withdraw for a squares contest's own entries, which have no row of their own (#2673): the entry list's rows hold it in every other. */
+function squaresWithdrawals(contest: ContestDetailDto, { entries }: ContestEntryListResponse): ActionData[] {
+  switch (contest.board) {
+    case ContestBoard.SQUARES:
+      return entries.filter(({ id }) => contest.myEntryIds.includes(id)).flatMap((entry) => withdrawEntryAction(contest, entry, { naming: true }) ?? []);
+    case ContestBoard.BRACKET:
+    case ContestBoard.PICK_EM:
+    case ContestBoard.ROSTER:
+    case ContestBoard.SURVIVOR:
+      return [];
+    default:
+      return assertNever(contest.board);
+  }
+}
+
+/**
+ * A contest's page while entries are open (#1739): the header says how it is played, when it
+ * closes and who is in, and starts an entry; under it, who has entered (`EntryList`) or a squares
+ * contest's board. Other teams' entries are listed once submitted: the API leaves their drafts out.
+ */
+export function ContestEntryListPage({ contest }: { contest: ContestDetailDto }) {
+  const displayPreferences = useDisplayPreferences();
+  const leagueCode = useContestLeagueCode();
+  const asOf = useLiveContest(contest.id, contest, () => contestEntryReads(contest.id));
+  const startEntry = useStartEntry(contest, { leagueCode, testId: 'contest-board-create-entry' });
+  const { entriesPerContest, entryReminder } = contest;
+  const managePath = buildLeagueAdminContestPath(leagueCode, contest.id);
+  // In Set up the header leads to where the contest is set up, for a viewer who manages it; nobody can enter it yet.
+  const setUpActions = contest.canManage ? [actionOf.goes({ apiAction: 'manage', label: displayString('page.contests.listManageContest'), testId: 'contest-board-manage', to: managePath })] : [];
 
   return (
     <ContestPageFrame
       contest={contest}
-      header={{
-        actions: isSetUp && canManage ? (
-          <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
-            {displayString('page.contests.listManageContest')}
-          </LinkButton>
-        ) : canCreateEntry ? (
-          <StartEntryButton
-            action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
-            contest={contest}
-            label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
-            leagueCode={leagueCode}
-            testId="contest-board-create-entry"
-          />
-        ) : null,
-        facts: [
-          {
-            kind: 'text',
-            text: contestTypeName,
-            help: {
-              label: displayString('page.contests.listHowFormatWorks', { format: contestTypeName }),
-              learnMore: { label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
-              testId: 'contest-how-to-play',
-              text: displayString('page.contests.listHowFormatPlayed', { format: contestTypeName }),
-            },
-          },
-          ...(schedule ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listStarts'), value: schedule.startsAt }] : []),
-          ...(schedule?.endsAt ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listEnds'), value: schedule.endsAt }] : []),
-          // The list's own rows, counted once it is here. Nobody can enter a contest being set up, so it has no count to give.
-          ...(isSetUp || !entryList ? [] : [{ kind: 'text' as const, text: displayString('page.contests.listEnteredCount', { entered: countFigure }) }]),
+      failed={displayString('page.contests.listLoadEntriesFailed')}
+      header={(list) => ({
+        actions: [
+          ...(contest.isBeingSetUp ? setUpActions : []),
+          ...(startEntry === null ? [] : [startEntry]),
+          ...(entryReminder === null ? [] : [sendEntryReminderAction(contest, entryReminder, displayPreferences)]),
+          ...squaresWithdrawals(contest, list),
         ],
-      }}
+        facts: headerFacts(contest, list, { asOf, locale: displayPreferences.locale }),
+      })}
+      loading={displayString('page.contests.listLoadingEntries')}
+      reads={contestEntriesQueryOptions(contest.id)}
       testId="contest-board"
+      wayBack={{ back: { label: displayString('page.contests.pendingBackToLeague'), to: buildLeaguePath(leagueCode) } }}
     >
-      {isSetUp ? (
-        <Notice data-testid="contest-draft-note">{displayString('page.contests.listCommissionersOnly')}</Notice>
-      ) : null}
-
-      {/* Why this viewer cannot start another entry is the API's answer (#3980), shown before any pick screen. */}
-      {contest.entryRefusal === ContestEntryRefusal.TEAM_ENTRIES_USED ? (
-        <Notice data-testid="contest-board-entries-used">{enumLabel('ContestEntryRefusal', contest.entryRefusal)}</Notice>
-      ) : null}
-
-      {entriesOpen && isFull ? (
-        <Notice data-testid="contest-board-full">
-          {displayString('page.contests.listFull', { cap: formatPlanLimit(entryCap, locale) })}
-          {/* Members never see expansions or prices; its commissioners can expand it. */}
-          {viewer.managesLeague ? (
-            <>
-              {' '}
-              <LinkButton
-                data-testid="contest-board-full-expand-link"
-                to={buildLeagueAdminContestPath(leagueCode, contest.id)}
-                variant="link"
-              >
-                {displayString('page.contests.listExpandContest')}
-              </LinkButton>
-            </>
-          ) : null}
-        </Notice>
-      ) : null}
-
-      {/* Both numbers are the entry list's (#4108): how many teams have entered, and how many the league has. Its commissioner can remind the rest (#4109). */}
-      {entriesOpen && entryList ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Text as="p" data-testid="contest-board-members-entered">
-            {displayString('page.contests.listMembersEntered', { entered: formatNumber(entryList.enteredTeamCount, locale), total: formatNumber(entryList.leagueTeamCount, locale) })}
-          </Text>
-          {contest.entryReminder ? <SendReminderAction contest={contest} leagueCode={leagueCode} offer={contest.entryReminder} /> : null}
-        </div>
-      ) : null}
-
-      {/* A contest being set up has nobody to list (#1768); a squares board waits for it to open. */}
-      {isSetUp ? (
-        contest.board === ContestBoard.SQUARES ? (
-          <ContestEntryListSquaresPendingSection />
-        ) : null
-      ) : contest.board === ContestBoard.SQUARES ? (
+      {() => (
         <>
-          {/* A squares entry has no row of its own, so its Withdraw sits above the board (#2673, #2819). */}
-          {canWithdraw && hasMine ? (
-            <div className="flex flex-wrap justify-end gap-2" data-testid="squares-own-entries">
-              {entries.filter((entry) => myEntryIds.includes(entry.id)).map((entry) => (
-                <WithdrawEntryButton contest={contest} entryId={entry.id} entryName={entry.name} key={entry.id} />
-              ))}
-            </div>
+          {entryReminder?.unlockedBy ? <PlanNote leagueCode={leagueCode} plan={entryReminder.unlockedBy} testId="contest-board-send-reminder-plan" /> : null}
+          {contest.isBeingSetUp ? <Notice data-testid="contest-draft-note">{displayString('page.contests.listCommissionersOnly')}</Notice> : null}
+          <EntriesUsedNotice refusal={contest.entryRefusal} />
+          {contest.isFull ? (
+            // Members never see expansions or prices; those who manage the contest can expand it.
+            <Notice action={contest.canManage ? actionOf.goes({ label: displayString('page.contests.listExpandContest'), testId: 'contest-board-full-expand-link', to: managePath }) : undefined} data-testid="contest-board-full">
+              {displayString('page.contests.listFull', { cap: formatPlanLimit(entriesPerContest, displayPreferences.locale) })}
+            </Notice>
           ) : null}
-          <SquaresBoardView
-            canManage={canManage}
-            contest={contest}
-            // Before lock a member's link opens only their own entry; a commissioner's opens any
-            // entry, which they then claim boxes for.
-            linkedEntryId={canManage ? linkedEntry.entryId : linkedMineId}
-            myEntryIds={contest.myEntryIds}
-          />
+          <Entrants contest={contest} leagueCode={leagueCode} />
         </>
-      ) : (
-      <SectionCard bare testId="contest-board-entries-section" title={displayString('page.contests.listEntries')}>
-        {expandableIds.length > 0 ? (
-          <div className="flex justify-end">
-            <EntryDetailsToggle
-              allOpen={openRows.allOpen(expandableIds)}
-              onToggle={(open) => openRows.setAll(expandableIds, open)}
-              testId="contest-board-toggle-all"
-            />
-          </div>
-        ) : null}
-        <div className="space-y-3" data-testid="contest-board-entries">
-          {contestEntriesQuery.isLoading ? (
-            <LoadingState rows={3} body={displayString('page.contests.listLoadingEntries')} />
-          ) : contestEntriesQuery.isError ? (
-            <ErrorState body={displayString('page.contests.listLoadEntriesFailed')} onRetry={() => void contestEntriesQuery.refetch()} />
-          ) : entries.length === 0 ? (
-            <NoEntriesYet
-              asOf={asOf}
-              canCreateEntry={canCreateEntry}
-              closesAt={entriesOpen ? contest.locksAt ?? null : null}
-              contest={contest}
-              leagueCode={leagueCode}
-              membersPick={contest.membersPick}
-            />
-          ) : (
-            entries.map((entry) => (
-              <EntryRow
-                canWithdraw={canWithdraw}
-                contest={contest}
-                currentEventId={currentEventId}
-                currentSlot={currentCoveredSlot}
-                entry={entry}
-                isMine={myEntryIds.includes(entry.id)}
-                isOpen={openRows.isOpen(entry.id)}
-                key={entry.id}
-                leagueCode={leagueCode}
-                onToggle={() => {
-                  // Closing the linked entry drops it from the address, so a reload doesn't open it again.
-                  if (entry.id === linkedMineId && openRows.isOpen(entry.id)) {
-                    linkedEntry.clear();
-                  }
-                  openRows.toggle(entry.id);
-                }}
-              />
-            ))
-          )}
-        </div>
-      </SectionCard>
       )}
     </ContestPageFrame>
   );

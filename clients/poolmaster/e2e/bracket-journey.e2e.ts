@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { SportEventScheduleResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { submitAndRead } from './helpers/browser-writes';
+import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, type LoadedEventName } from './helpers/loaded-world';
@@ -158,7 +158,6 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, run.commissioner);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
@@ -172,20 +171,20 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
     // Bracket starts from the league's default bracket setup (#2014).
-    const startFrom = page.getByRole('radiogroup', { name: 'Start from' });
+    const startFrom = page.getByRole('group', { name: 'Start from' });
     await page.getByTestId('contest-format-BRACKET').click();
-    await expect(page.getByTestId('contest-format-BRACKET')).toBeChecked();
-    await expect(page.getByTestId('contest-bracket-rules')).toBeVisible();
-    await expect(startFrom.locator('[aria-checked="true"]')).toHaveCount(1);
-    await page.getByTestId('contest-scoring-points-per-win').fill(SCORING.pointsPerWin);
-    await page.getByTestId('contest-scoring-round-multiplier').fill(SCORING.roundMultiplier);
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('contest-format-BRACKET')).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('create-contest-pointsPerWin')).toBeVisible();
+    await expect(startFrom.locator('[aria-current="true"]')).toHaveCount(1);
+    await page.getByTestId('create-contest-pointsPerWin').fill(SCORING.pointsPerWin);
+    await page.getByTestId('create-contest-roundMultiplier').fill(SCORING.roundMultiplier);
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the contest as a prediction contest with the bracket contest type', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
@@ -215,9 +214,7 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
       'POST',
       `/api/v1/leagues/${state.leagueId}/invite-link`,
     );
-    const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
-    state.joinUrl = await joinUrl.inputValue();
+    state.joinUrl = await shownJoinUrl(page, created.invitation.inviteCode);
   });
 
   await test.step('the commissioner logs out', async () => {
@@ -310,11 +307,10 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the bracket with the tiebreaker, in one request`, async () => {
-    await expect(page.getByTestId('bracket-submit')).toBeDisabled();
-    await page.getByTestId('bracket-tiebreaker-input').fill(String(TIEBREAKER));
-    await expect(page.getByTestId('bracket-submit')).toBeEnabled();
+    await page.getByTestId('bracket-finish-tiebreakerValue').fill(String(TIEBREAKER));
+    await expect(page.getByTestId('bracket-finish-save')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'bracket-submit', 'POST', `${picksPath}/submit`);
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'bracket-finish-save', 'POST', `${picksPath}/submit`);
     expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
     // Submitting returns to the contest's page, which lists the entry as the member's, submitted.
     await expect(page.getByTestId(`contest-board-entry-${state.entryId}`)).toHaveAttribute('data-mine', 'true');

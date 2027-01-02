@@ -60,7 +60,7 @@ import {
   AdminOverrideFact,
   FieldOrderBasis,
   ReleaseCheckKey, ScoringFamily,
-  PricingProfile,
+  PricingProfile, SlotWindowRefusal,
 } from '@poolmaster/contract';
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
@@ -294,7 +294,7 @@ export const SportLeagueFindingsIssueDtoSchema = z.object({
   items: z.array(z.object({
     severity: z.enum(ProviderSyncFindingSeverity).describe('ERROR, WARNING or INFO.'),
     count: z.number().int().min(1).describe('How many OPEN findings of that severity.'),
-  }).describe('The league\'s OPEN findings of one severity; the Findings list (listProviderSyncFindings) has each.')).describe('Most serious first; only severities it has.'),
+  }).describe('The league\'s OPEN findings of one severity; the Findings list (listFindings) has each.')).describe('Most serious first; only severities it has.'),
 }).describe('The league\'s OPEN sync findings, counted by severity (#1999).');
 
 const SportLeagueSyncIssueDtoSchema = z.object({
@@ -411,7 +411,7 @@ export type SportLeagueSyncListResponse = z.infer<typeof SportLeagueSyncListResp
 
 const SportLeagueSetupCheckDtoSchema = z.object({
   key: z.enum(SportLeagueSetupCheckKey).describe('The check. The web words it.'),
-  state: z.enum(SportLeagueSetupCheckState).describe('Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check\'s home that needs action (OPEN, ERROR or WARNING, as listProviderSyncFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.'),
+  state: z.enum(SportLeagueSetupCheckState).describe('Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check\'s home that needs action (OPEN, ERROR or WARNING, as listFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.'),
   action: z.enum(SportLeagueSetupAction).nullable().describe('The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Once switched on, the action is the one the kind of the check\'s finding (findingId) names: ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates, OPEN_FINDING for every other kind. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.'),
   actionTargetId: z.uuid().nullable().describe('What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.'),
   findingId: z.uuid().nullable().describe('The finding the check is, the earliest seen of its open findings needing action across its kinds (`getProviderSyncFinding`); null before switch-on and while none is open.'),
@@ -475,6 +475,7 @@ export const SportLeagueParticipantOverviewDtoSchema = z.object({
   feedId: z.string().nullable().describe('Its provider\'s id for it in the sport league; null when it has no provider mapping.'),
   lastInFeedAt: DateTimeSchema.nullable().describe('When a sync last saw it in its provider\'s feed; null when none has.'),
   addedBy: z.enum(ParticipantAddedBy).describe('FEED when it has a provider mapping, so a sync found it; ADMIN otherwise.'),
+  correctionTakesNote: z.boolean().describe('Whether a root admin\'s correction of its name, nationality or status keeps a note. False for one no feed writes, where a note is refused (ADMIN_OVERRIDE_NOTE_UNUSED).'),
   createdAt: DateTimeSchema,
   roster: SportLeagueRosterRowDtoSchema.nullable().describe('A player\'s team and position in the league\'s current Season, from their roster row; null for a team and for a player on no roster.'),
 }).describe('One participant on the League page\'s Participants grid.');
@@ -685,7 +686,7 @@ export const SportLeagueSeasonSlotDtoSchema = z.object({
   endsAt: DateTimeSchema.nullable().describe('The latest end of its Games; null until the sync has matched one.'),
   status: z.enum(SeasonSlotStatus),
   statusSetAt: DateTimeSchema.nullable().describe('When a root admin last set the status by hand (#2013); null while its Matches set it.'),
-  allowedStatusMoves: z.array(z.enum(ADMIN_SLOT_STATUS_TARGETS)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED, and on a root admin\'s read of the slot\'s event (getEvent) once its championship year is closing or settled. Root admin only.'),
+  allowedStatusMoves: z.array(z.enum(ADMIN_SLOT_STATUS_TARGETS)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED, on a slot no event plays (listSeasonSlotStatusMoves answers its own), and once its championship year is closing or settled. Root admin only.'),
   seriesFormat: z.enum(SeriesFormat).describe('Copied from the definition when the Season was added, so a later format change never rewrites a past Season.'),
   seriesGames: z.number().int().min(1),
   pairing: z.enum(SlotPairing),
@@ -770,6 +771,7 @@ const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema
   sportEventId: z.uuid().nullable().describe('The event covering it; null while it is free, as a test slot is before its test event is made on it.'),
   placedByWindow: z.boolean().describe('Whether the league\'s selected provider places its games by date window (DATE_WINDOW).'),
   placedByConfirmedGames: z.boolean().describe('Whether the league\'s selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).'),
+  windowRefusal: z.enum(SlotWindowRefusal).nullable().describe('Why its date window cannot be set now, the code setSeasonSlotWindow refuses with (#4053): CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled; SEASON_SLOT_TAKES_NO_WINDOW when it is not placed by date window (placedByWindow); SEASON_SLOT_WINDOW_LOCKED once it has completed. Null when it can be set to a window that is right in itself: one that ends before it starts, or overlaps another of its competition, is refused whatever the slot. (Admin-only: operational detail no member surface reads.)'),
   needsDates: z.boolean().describe('Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).'),
   bracketSeatCount: z.number().int().min(0).describe('How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.'),
   event: SeasonSlotEventDtoSchema.nullable().describe('The event covering it (#3409), the same event as sportEventId; null while it is free.'),
@@ -794,6 +796,7 @@ export const SportLeagueSeasonPhaseDtoSchema = z.object({
   phase: z.enum(LeaguePhase),
   isSynced: z.boolean().describe('Whether the league\'s sync reads the phase. An unsynced phase has no slots.'),
   status: z.enum(SeasonCompetitionStatus).describe('How far the phase has got this Season.'),
+  isOver: z.boolean().describe('Whether nothing of the phase is left to play: each of its slots is completed or cancelled.'),
   competitions: z.array(SportLeagueSeasonCompetitionDtoSchema).describe('By their order in the phase.'),
 }).describe('One phase of one Season.');
 export type SportLeagueSeasonPhaseDto = z.infer<typeof SportLeagueSeasonPhaseDtoSchema>;

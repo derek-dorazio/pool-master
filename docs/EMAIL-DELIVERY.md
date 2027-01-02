@@ -89,6 +89,15 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   `DELIVERED`, `BOUNCED` or `COMPLAINED`, or to `FAILED` when SES rejected it (*Bounces and
   Complaints* below).
 
+**A failure on our side, on Findings (#4595).** A kind of email with a `FAILED` row, and no later
+email of that kind sent since, is one Findings row (`listFindings`, source `FAILED_EMAIL`): an
+ERROR with how many failed since the last send and the newest error, counted once by
+`countProviderSyncFindings`. Later means queued later, so a batch that was only partly sent still
+shows. The row is read from the outbox (`findKindsWithOpenFailure`); nothing is stored for it and
+nothing closes it. It leaves when a later email of the kind is sent, or with its rows at retention.
+A bounce or a complaint is the address, not us: it counts as a send and never shows. A root admin's
+copy is neither.
+
 The logs (`email.send.queued`, `email.send.skip`, `email.sender.sent`, `email.sender.retry`,
 `email.sender.failed`, `email.sender.expired`, `email.deliveryEvent.*`) carry the template key and
 ids, never the body or an address.
@@ -736,7 +745,7 @@ Its subject names the slot and its new game, so a later replacement is told agai
 
 The same email tells a contest that its entries close at a new time (kind `LOCK_MOVED`, #3440).
 Entries close at the contest's lock (#3078), and a lock follows its start until it passes. When the
-lock-time job moves a lock that already had a value (`CONTEST_LOCKS_MOVED`, which names each lock
+lock-time writer moves a lock that already had a value (`CONTEST_LOCKS_MOVED`, which names each lock
 written beside the one it replaced), each open or live contest on the event gets one job per pick
 window whose closing time moved and is still ahead: the contest's one window, or for a contest
 picked week by week, that week's ("New Week 5 deadline: Office Pick'em"). A lock set for the first

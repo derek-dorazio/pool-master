@@ -8,10 +8,13 @@
  * endpoint names no paid tier.
  */
 
-import type { ProviderDateSpan, Sport } from '@poolmaster/shared/domain';
-import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import type { BalldontlieClient } from './balldontlie-client';
-import { fifaMatchListSchema, fifaRosterListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
+import { SyncWriteSubject, type ProviderDateSpan, type Sport } from '@poolmaster/shared/domain';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import { BalldontlieContractError, type BalldontlieClient, type VendorRows } from './balldontlie-client';
+import { participantFeedId } from './participant-feed-id';
+import { everyRow, failedPlayerRow, partlyRead, participantRows, fieldsOf, unreadGame, usableRows } from './vendor-row';
+import { fifaRosterListSchema, fifaStandingListSchema, fifaTeamListSchema, WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch } from './fifa-world-cup-contract';
 import { readRoster } from './roster-read';
 import {
   toWorldCupGamesEvent,
@@ -20,6 +23,7 @@ import {
   toWorldCupSeasonEvents,
   toWorldCupTeamParticipant,
 } from './fifa-world-cup-mapping';
+import { unreadSlateGames } from './provider-slot-places';
 
 /** The endpoints a group-and-knockout tournament is read from: its league's row of the vendor's paths, handed in by the adapter (#2442). */
 export interface TournamentLeaguePaths {
@@ -39,22 +43,39 @@ export class WorldCupReader {
    * windows' span (`span`, #2241, the owner's `readSeasonDateWindow`). A match the vendor files
    * under another edition is left out.
    */
-  async seasonEvents(season: number, span: ProviderDateSpan | null): Promise<SportEvent[]> {
-    const matches = await this.client.getAllPages(this.paths.games, { 'seasons[]': [season] }, fifaMatchListSchema);
-    return toWorldCupSeasonEvents(this.sport, season, matches.filter((match) => match.season?.year === season), span);
+  async seasonEvents(season: number, span: ProviderDateSpan | null): Promise<ProviderSeasonEvents> {
+    const mapped = (matches: readonly FifaMatch[]) => toWorldCupSeasonEvents(this.sport, season, matches, span);
+    const listed = await this.client.getAllRows(this.paths.games, { 'seasons[]': [season] }, WORLD_CUP_MATCHES_ENDPOINT.schema);
+    const yearOf = (raw: unknown) => fieldsOf(fieldsOf(raw)['season'])['year'];
+    const { rows, unread } = partlyRead(usableRows({
+      rows: listed.rows.filter((match) => match.season?.year === season),
+      // One that could not be read is the edition's unless it names another.
+      unread: listed.unread.filter(({ raw }) => typeof yearOf(raw) !== 'number' || yearOf(raw) === season),
+    }, (match) => mapped([match])), this.paths.games);
+    return { rows: mapped(rows), failedRows: [], unreadGames: unreadSlateGames(WORLD_CUP_MATCHES_ENDPOINT, unread) };
   }
 
   /**
    * A slot event's matches read by its slots' codes (#2182) and its windows (#2241): its field the
    * edition's teams (the competition's field is the feed's, 10h.3a), its games the matches read with
-   * both teams decided. The event keeps the id it was asked by.
+   * both teams decided. The event keeps the id it was asked by. A team that could not be read is
+   * answered beside them, and so is each match that could not be, a match of such a team among them.
    */
-  async slotDetails(eventId: string, season: number, matches: readonly FifaMatch[]): Promise<SportEventDetail> {
-    const teams = await this.client.get(this.paths.teams, { 'seasons[]': [season] }, fifaTeamListSchema);
+  async slotDetails(eventId: string, season: number, listed: VendorRows<FifaMatch>): Promise<SportEventDetail> {
+    const teams = usableRows(await this.client.getRows(this.paths.teams, { 'seasons[]': [season] }, fifaTeamListSchema.shape.data.element), (team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams));
+    const participants = teams.rows.map((team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams));
+    const readTeams = new Set(participants.map((team) => team.externalId));
+    const mapped = (matches: readonly FifaMatch[]) => ({ ...toWorldCupGamesEvent(this.sport, eventId, matches), participants, games: toWorldCupScheduledGames(matches) });
+    const { rows, unread } = usableRows(listed, (match) => {
+      const unlisted = [match.home_team?.id, match.away_team?.id].filter((id) => id !== undefined && !readTeams.has(participantFeedId(id)));
+      if (teams.unread.length > 0 && unlisted.length > 0) throw new BalldontlieContractError(this.paths.teams, [`the edition's teams that could be read do not list team ${unlisted.join(', ')}`]);
+      return mapped([match]);
+    });
+    if (rows.length === 0) everyRow({ rows, unread }, this.paths.games);
     return {
-      ...toWorldCupGamesEvent(this.sport, eventId, matches),
-      participants: teams.data.map((team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams)),
-      games: toWorldCupScheduledGames(matches),
+      ...mapped(rows),
+      failedRows: teams.unread.map((team) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT, team, (raw) => raw)),
+      unreadGames: unread.map((row) => unreadGame(row)),
     };
   }
 
@@ -64,7 +85,7 @@ export class WorldCupReader {
    * edition the roster sync asks for; with none, the endpoint's own current edition. A player's
    * nation is named from the edition's teams list.
    */
-  async roster(season: number | undefined): Promise<ProviderRosterPlayer[]> {
+  async roster(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>> {
     const editions = season === undefined ? {} : { 'seasons[]': [season] };
     const teams = await this.client.get(this.paths.teams, editions, fifaTeamListSchema);
     const names = new Map(teams.data.flatMap((team) => (team.id === undefined ? [] : [[team.id, team.name] as const])));
@@ -78,9 +99,8 @@ export class WorldCupReader {
   }
 
   /** The current edition's teams. */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.paths.teams, {}, fifaTeamListSchema);
-    return page.data.map((team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.paths.teams, {}, fifaTeamListSchema.shape.data.element), this.paths.teams, (team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**

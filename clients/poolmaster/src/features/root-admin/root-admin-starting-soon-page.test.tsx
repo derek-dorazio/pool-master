@@ -69,14 +69,14 @@ const BOWL_SEASON: SportLeagueSeasonDto = {
   id: 's2027', name: '2026-27', championshipYear: 2027, startsAt: '2026-08-01T00:00:00.000Z', endsAt: '2027-01-31T00:00:00.000Z',
   isCurrent: true, providerMappings: [], slotsNeedingDates: 1, scheduleState: null,
   phases: [{
-    id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'IN_PROGRESS', competitions: [{
+    id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'IN_PROGRESS', isOver: false, competitions: [{
       id: 'sc-bowls', sportLeagueCompetitionId: 'c-bowls', code: 'BOWLS', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 1,
       slots: [{
         id: 'slot-bowl', slotDefinitionId: 'def-gator', key: 'GATOR', slotKind: 'FINAL', weekNumber: null, name: 'Gator Bowl',
         startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [],
         seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData: false, label: null,
         window: { startsAt: '2026-12-26T00:00:00.000Z', endsAt: '2026-12-28T00:00:00.000Z', status: 'TENTATIVE' },
-        sportEventId: 'event-1', placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0,
+        sportEventId: 'event-1', placedByWindow: true, placedByConfirmedGames: false, windowRefusal: null, needsDates: true, bracketSeatCount: 0,
         event: { id: 'event-1', name: 'Gator Bowl', weekName: null, status: 'SCHEDULED', autoReleaseOutcome: null, contestCount: 0, openFindingCount: 0 }, openFindingCount: 0,
       }],
     }],
@@ -351,8 +351,9 @@ describe('RootAdminStartingSoonPage', () => {
     await chooseAction('slot-bowl', 'Set window');
 
     const dialog = await screen.findByTestId('root-admin-season-slot-dialog');
-    expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('Tentative');
-    expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('4:00');
+    expect(within(dialog).getByTestId('root-admin-season-slot-status')).toHaveValue('TENTATIVE');
+    expect(within(dialog).getByTestId<HTMLInputElement>('root-admin-season-slot-startsAt').value).toMatch(/T16:00$/);
+    expect(within(dialog).getAllByText('PT')).toHaveLength(2);
     expect(mocks.listSportLeagueSeasons).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nfl' } }));
   });
 

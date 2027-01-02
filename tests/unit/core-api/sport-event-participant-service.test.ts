@@ -468,7 +468,7 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
     const { store, service, sport, event } = setup();
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4 });
 
-    await service.updateParticipants(event.id, [{ sportEventParticipantId: same.id, ranking: 4 }], ADMIN);
+    await service.updateParticipants(event.id, [{ sportEventParticipantId: same.id, ranking: 4 }], { ...ADMIN, note: null });
 
     expect(store.backgroundJobs).toEqual([]);
   });
@@ -528,7 +528,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const { store, service, sport, event, domainEvents } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
 
-    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE, ADMIN)).resolves.toBeNull();
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE, { ...ADMIN, note: null })).resolves.toBeNull();
     expect(domainEvents.collected).toEqual([]);
   });
 

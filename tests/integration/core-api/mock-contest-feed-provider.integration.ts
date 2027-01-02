@@ -25,7 +25,6 @@ import { heldHere } from '../../support/job-locks';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { finishEventSlots } from '../finish-slots';
-import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import {
   cleanupTestData,
   createTestUser,
@@ -66,6 +65,7 @@ import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma
 import { scoreOfText } from '../../support/score-text';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 import { scheduleDoorOf } from '../../support/job-schedule-doors';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -87,6 +87,7 @@ const syncVerificationConfig: IngestionScheduleConfig = {
 
 function emptyLiveScorePersistenceResult() {
   return {
+    usedRows: 0,
     updatesReturned: 0,
     updatesPersisted: 0,
     changed: [],
@@ -171,7 +172,7 @@ async function cleanupMockProviderImportData(): Promise<void> {
  */
 async function linkProviderGolfEvents(from: Date, to: Date): Promise<number> {
   const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-  const events = (await adapter.getUpcomingEvents(Sport.GOLF, { from, to }))
+  const events = (await adapter.getUpcomingEvents(Sport.GOLF, { from, to })).rows
     .filter((event) => adapter.scenarioIdOf(event.externalId) === 'golf-major-2026');
   for (const event of events) {
     await linkedProviderEvent(getPrisma(), {
@@ -599,10 +600,10 @@ describe('mock contest feed provider event-first verification', () => {
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
 
-    const events = await adapter.getUpcomingEvents(Sport.GOLF, {
+    const events = (await adapter.getUpcomingEvents(Sport.GOLF, {
       from: new Date('2026-04-01T00:00:00.000Z'),
       to: new Date('2026-04-30T23:59:59.999Z'),
-    });
+    })).rows;
     const mastersEvent = events.find((event) => event.externalId === eventExternalId);
 
     expect(mastersEvent).toBeDefined();
@@ -723,7 +724,7 @@ describe('mock contest feed provider event-first verification', () => {
     registry.register(provider);
     // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
     const fieldWrite = integrationEventDetailWrite();
-    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date());
+    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date());
     const configReader = {
       getConfig: async () => syncVerificationConfig,
     };
@@ -868,7 +869,7 @@ describe('mock contest feed provider event-first verification', () => {
     });
     // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
     const fieldWrite = integrationEventDetailWrite();
-    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date());
+    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date());
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async (result, scope) =>
@@ -897,8 +898,10 @@ describe('mock contest feed provider event-first verification', () => {
     const settleRunner = backgroundJobs.runWith({
       SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
       SYNC_EVENT_SCORES: { fetch: (payload, context) => eventSyncJobs.fetchScores(payload, context) },
-      SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
-      SETTLE_CONTEST: settleContestJobHandler(settlement),
+      SETTLE_SLOT_CONTESTS: {
+        list: (payload) => eventLifecycleService.listSlotContestsToSettle(payload),
+        item: (payload, item, context) => eventLifecycleService.settleSlotContest(payload, item, context),
+      },
     });
 
     await linkProviderGolfEvents(new Date('2026-04-01T00:00:00.000Z'), new Date('2026-06-30T23:59:59.999Z'));
@@ -1078,7 +1081,7 @@ describe('mock contest feed provider event-first verification', () => {
 
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
     const feeds = new EventFeedSync(registry, {
-      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
+      onEventDetail: async (detail, scope) => ({ ...await persistence.persistEventDetailWithDiagnostics(detail, scope), usedRows: detail.participants.length }),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
     }, () => new Date());
 

@@ -5,6 +5,8 @@
  * written with its override in the route's one unit of work; a newer entry supersedes the standing
  * one; removing a fill returns the value to missing.
  */
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { StartPrecision, LeagueRole, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
@@ -43,7 +45,7 @@ async function syncedField() {
   return { admin, eventId: event.id, entryId, saveOdds, overrides, row };
 }
 
-function saveRows(admin: TestUserResult, eventId: string, note: string, participants: unknown[]) {
+function saveRows(admin: TestUserResult, eventId: string, note: string | null, participants: unknown[]) {
   return getApp().inject({ method: 'PATCH', url: `/api/v1/events/${eventId}/participants`, headers: admin.headers, payload: { note, participants } });
 }
 
@@ -104,6 +106,36 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     expect(removed.statusCode).toBe(200);
     await expect(row()).resolves.toMatchObject({ oddsToWin: null });
     await expect(overrides()).resolves.toMatchObject([{ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN }]);
+  });
+
+  it('refuses a status move with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, naming the request\'s note, writing nothing (#4637)', async () => {
+    const { admin, eventId, entryId, overrides, row } = await syncedField();
+
+    const unnoted = await getApp().inject({
+      method: 'POST', url: `/api/v1/events/${eventId}/participants/${entryId}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: null },
+    });
+
+    expect(unnoted.statusCode).toBe(422);
+    expect(unnoted.json<ErrorEnvelope>().error.code).toBe('ADMIN_OVERRIDE_NOTE_REQUIRED');
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
+    await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.ACTIVE });
+    await expect(overrides()).resolves.toEqual([]);
+  });
+
+  it('answers a move to the status the row holds 200 with no note, and refuses it with one with 422 ADMIN_OVERRIDE_NOTE_UNUSED, naming the note (#4653)', async () => {
+    const { admin, eventId, entryId, overrides } = await syncedField();
+    const move = (note: string | null) => getApp().inject({
+      method: 'POST', url: `/api/v1/events/${eventId}/participants/${entryId}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.ACTIVE, note },
+    });
+
+    const unnoted = await move(null);
+    const noted = await move('He is playing.');
+
+    expect(unnoted.statusCode).toBe(200);
+    expect(noted.statusCode).toBe(422);
+    expect(noted.json<ErrorEnvelope>().error.code).toBe('ADMIN_OVERRIDE_NOTE_UNUSED');
+    expect(refusedFieldOf(noted.json<ErrorEnvelope>().error)).toBe('note');
+    await expect(overrides()).resolves.toEqual([]);
   });
 
   it('offers a synced event\'s status moves as needing a note, then moves a row\'s status with a CORRECTION override, both in the one move, holding no feed value until the feed states one', async () => {
@@ -214,12 +246,12 @@ describe('a root admin\'s field row writes give the event a new results version 
   });
 
   it('moves the version once with a saved number value, and not when the same value is saved again', async () => {
-    const { eventId, saveOdds } = await syncedField();
+    const { admin, eventId, entryId, saveOdds } = await syncedField();
     const moved = await resultsVersionsSince([eventId]);
 
     expect((await saveOdds(25, 'The tour published his odds.')).statusCode).toBe(200);
     await expect(moved()).resolves.toEqual([1]);
-    expect((await saveOdds(25, 'The tour published his odds.')).statusCode).toBe(200);
+    expect((await saveRows(admin, eventId, null, [{ sportEventParticipantId: entryId, oddsToWin: 25 }])).statusCode).toBe(200);
     await expect(moved()).resolves.toEqual([1]);
   });
 

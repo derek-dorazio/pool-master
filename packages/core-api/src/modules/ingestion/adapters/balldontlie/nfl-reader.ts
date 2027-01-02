@@ -7,8 +7,11 @@
  */
 
 import type { ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
-import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import type { BalldontlieClient } from './balldontlie-client';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import type { BalldontlieClient, VendorRows } from './balldontlie-client';
+import { BalldontlieContractError } from './balldontlie-client';
+import { everyRow, fieldsOf, partlyRead, participantRows, unreadGame, usableRows } from './vendor-row';
 import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
   allPostseason,
@@ -20,7 +23,7 @@ import {
   toNflTeamParticipant,
 } from './nfl-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { readSeasonGames } from './provider-slot-places';
+import { readSeasonGames, unreadSlateGames } from './provider-slot-places';
 import { readRoster } from './roster-read';
 
 /** The endpoints a weekly league with standings and a roster is read from: its league's row of the vendor's paths, handed in by the adapter (#2442). */
@@ -38,29 +41,49 @@ export class NflReader {
    * One Season's slate, the season the events sync asks for by its Season's id (#2003), of the
    * season types the league's slot mappings name (#2442). Nothing here works out a season from a date.
    */
-  async seasonEvents(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]> {
-    return toNflSportEvents(this.sport, season, await readSeasonGames(this.client, NFL_GAMES_ENDPOINT, season, seasonTypes));
+  async seasonEvents(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<ProviderSeasonEvents> {
+    const mapped = (games: readonly NflGame[]) => toNflSportEvents(this.sport, season, games);
+    const { rows, unread } = partlyRead(usableRows(await readSeasonGames(this.client, NFL_GAMES_ENDPOINT, season, seasonTypes), (game) => mapped([game])), NFL_GAMES_ENDPOINT.path);
+    return { rows: mapped(rows), failedRows: [], unreadGames: unreadSlateGames(NFL_GAMES_ENDPOINT, unread) };
   }
 
   /**
    * An event read by its slots' codes (#2182), from its games: its field is its games' teams. A
    * postseason's field is the NFL teams its games have so far, so an all-star game's sides are no
    * team of it; a team on a bye joins it from its Season seat (#1926), and its bracket is the
-   * Season's seats, which a root admin sets.
+   * Season's seats, which a root admin sets. A game that could not be read is answered beside them.
    */
-  async slotDetails(eventId: string, games: readonly NflGame[]): Promise<SportEventDetail> {
-    if (!allPostseason(games)) return toNflSlotDetail(this.sport, eventId, games);
-    return toNflPostseasonDetail(this.sport, eventId, games, await this.nflTeamsPlaying(games));
+  async slotDetails(eventId: string, listed: VendorRows<NflGame>): Promise<SportEventDetail> {
+    const { rows: games, unread } = usableRows(listed, (game) => (allPostseason([game])
+      ? toNflPostseasonDetail(this.sport, eventId, [game], this.teamsPlaying([game], () => true), [])
+      : toNflSlotDetail(this.sport, eventId, [game], [])));
+    if (games.length === 0) everyRow({ rows: games, unread }, NFL_GAMES_ENDPOINT.path);
+    const unreadGames = unread.map((row) => unreadGame(row));
+    if (!allPostseason(games)) return toNflSlotDetail(this.sport, eventId, games, unreadGames);
+    return toNflPostseasonDetail(this.sport, eventId, games, await this.nflTeamsPlaying(games), unreadGames);
   }
 
   /**
    * The teams of the games between two of the vendor's NFL teams, so an all-star game's sides,
-   * which the vendor may list in the postseason, are no team of the field.
+   * which the vendor may list in the postseason, are no team of the field. Only the teams' ids are
+   * read: a team whose other fields do not read is still one of them, and a list with a row naming
+   * no id cannot say which sides are no team, so it is refused.
    */
   private async nflTeamsPlaying(games: readonly NflGame[]): Promise<ProviderParticipant[]> {
-    const nflTeams = new Set((await this.teams()).map((team) => team.externalId));
-    const isNflTeam = (teamId: number | undefined) => teamId !== undefined && nflTeams.has(participantFeedId(teamId));
-    return toNflFieldParticipants(this.sport, games.filter((game) => isNflTeam(game.home_team?.id) && isNflTeam(game.visitor_team?.id)));
+    const teams = await this.client.getRows(this.paths.teams, {}, nflTeamListSchema.shape.data.element);
+    const idOf = (team: unknown) => {
+      const { id } = fieldsOf(team);
+      if (typeof id !== 'number') throw new BalldontlieContractError(this.paths.teams, ['a team has no id']);
+      return participantFeedId(id);
+    };
+    const nflTeams = new Set([...teams.rows, ...teams.unread.map(({ raw }) => raw)].map(idOf));
+    return this.teamsPlaying(games, (teamId) => nflTeams.has(participantFeedId(teamId)));
+  }
+
+  /** The teams of the games both of whose teams are named and taken by `isNflTeam`. */
+  private teamsPlaying(games: readonly NflGame[], isNflTeam: (teamId: number) => boolean): ProviderParticipant[] {
+    const isOn = (teamId: number | undefined) => teamId !== undefined && isNflTeam(teamId);
+    return toNflFieldParticipants(this.sport, games.filter((game) => isOn(game.home_team?.id) && isOn(game.visitor_team?.id)));
   }
 
   /**
@@ -73,9 +96,8 @@ export class NflReader {
   }
 
   /** Every NFL team. */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.paths.teams, {}, nflTeamListSchema);
-    return page.data.map((team) => toNflTeamParticipant(this.sport, team, this.paths.teams));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.paths.teams, {}, nflTeamListSchema.shape.data.element), this.paths.teams, (team) => toNflTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**
@@ -83,7 +105,7 @@ export class NflReader {
    * endpoint lists the vendor's current players and takes no season, so it answers for the
    * league's current Season, the only one the roster sync reads.
    */
-  async roster(): Promise<ProviderRosterPlayer[]> {
+  async roster(): Promise<FeedRows<ProviderRosterPlayer>> {
     // The vendor states an NFL player's position code in `position_abbreviation`.
     return readRoster(this.client, this.paths.activePlayers, {}, nflPlayerListSchema, (player) => ({
       id: player.id,

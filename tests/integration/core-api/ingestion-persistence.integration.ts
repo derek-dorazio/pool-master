@@ -67,6 +67,7 @@ function feedIdOf(participant: { providerMappings: Array<{ externalId: string }>
 
 import { resultsVersionsSince } from '../results-version';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
+import { unreadGameOf, writtenRowsOf } from '../../support/feed-rows';
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   const prisma = getPrisma();
@@ -101,6 +102,7 @@ describe('IngestionPersistence', () => {
   /** A one-golfer field for a linked event, as a provider's sync sends it. */
   async function linkedField(externalId: string, golferId: string): Promise<SportEventDetail> {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       externalId,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -216,6 +218,7 @@ describe('IngestionPersistence', () => {
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
 
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       externalId: 'integration-ingestion-event',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -289,6 +292,7 @@ describe('IngestionPersistence', () => {
       ...(ranking === undefined ? {} : { ranking }),
     });
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       externalId: 'integration-ranked-field',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -330,6 +334,7 @@ describe('IngestionPersistence', () => {
 
   function rankedFieldDetail(externalId: string, participants: SportEventDetail['participants']): SportEventDetail {
     return {
+      failedRows: [], unreadGames: [],
       externalId,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -507,6 +512,22 @@ describe('IngestionPersistence', () => {
       expect(await statuses()).toEqual({
         [TEAMS[0]]: 'ACTIVE', [TEAMS[1]]: 'ACTIVE', [TEAMS[2]]: 'WITHDRAWN', [TEAMS[3]]: 'WITHDRAWN',
       });
+    });
+
+    it('withdraws no team from a draft, and reports none on a released event, while a listed game could not be read, and withdraws on the next whole list (#4602)', async () => {
+      const prisma = getPrisma();
+      const { event, detail, persistence, statuses, teamFindings } = await bowlsHoldingBoth('integration-stale-unread');
+      const short = { ...detail, unreadGames: [unreadGameOf()] };
+
+      await persistLinked(persistence, short);
+      expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+      await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
+      await persistLinked(persistence, short);
+      expect(await teamFindings()).toEqual([]);
+      await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
+
+      await persistLinked(persistence, detail);
+      expect(Object.values(await statuses()).sort()).toEqual(['ACTIVE', 'ACTIVE', 'WITHDRAWN', 'WITHDRAWN']);
     });
 
     it('makes a withdrawn team active again once its game is placed back in the draft\'s slots', async () => {
@@ -797,7 +818,7 @@ describe('IngestionPersistence', () => {
     const created = await persistLinked(persistence, field(2));
 
     expect(created.value).toEqual({ eventsPersisted: 1, participantsPersisted: 3, sportEventParticipantsPersisted: 3 });
-    expect(created.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => [row.disposition, Boolean(row.internalId)]))
+    expect(writtenRowsOf(created.writeDiagnostics).filter((row) => row.entityType === 'SportEventParticipant').map((row) => [row.disposition, Boolean(row.internalId)]))
       .toEqual([['CREATED', true], ['CREATED', true], ['CREATED', true]]);
     await expect(prisma.sportLeagueParticipantProviderMapping.count({ where: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: { startsWith: 'ingestion-batch-' } } })).resolves.toBe(3);
     const afterCreate = await stamps();
@@ -809,7 +830,7 @@ describe('IngestionPersistence', () => {
 
     const changed = await persistLinked(persistence, field(9));
 
-    expect(changed.writeDiagnostics.rows.filter((row) => row.disposition === 'UPDATED').map((row) => row.participantExternalId)).toEqual(['ingestion-batch-2']);
+    expect(writtenRowsOf(changed.writeDiagnostics).filter((row) => row.disposition === 'UPDATED').map((row) => row.participantExternalId)).toEqual(['ingestion-batch-2']);
     const afterChange = await stamps();
     expect(afterChange.get('ingestion-batch-1')).toEqual(afterCreate.get('ingestion-batch-1'));
     expect(afterChange.get('ingestion-batch-3')).toEqual(afterCreate.get('ingestion-batch-3'));
@@ -822,7 +843,7 @@ describe('IngestionPersistence', () => {
       'ingestion-batch-3': { status: SportEventParticipantStatus.WITHDRAWN },
     }));
 
-    expect(withdrawn.writeDiagnostics.rows.filter((diagnostic) => diagnostic.disposition === 'UPDATED').map((diagnostic) => diagnostic.participantExternalId)).toEqual(['ingestion-batch-3']);
+    expect(writtenRowsOf(withdrawn.writeDiagnostics).filter((diagnostic) => diagnostic.disposition === 'UPDATED').map((diagnostic) => diagnostic.participantExternalId)).toEqual(['ingestion-batch-3']);
     const afterWithdrawal = await stamps();
     expect(afterWithdrawal.get('ingestion-batch-1')).toEqual(afterChange.get('ingestion-batch-1'));
     expect(afterWithdrawal.get('ingestion-batch-2')).toEqual(afterChange.get('ingestion-batch-2'));

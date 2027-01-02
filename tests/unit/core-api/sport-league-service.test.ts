@@ -296,7 +296,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     });
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'ranges' }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { tierNumber: 1, teamCount: 2, minTeamCount: 4 } });
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { field: 'platformTierProfileId', tierNumber: 1, teamCount: 2, minTeamCount: 4 } });
     expect(deps.bracketSeats.findPublishedSeatsOfCompetitions).toHaveBeenCalledWith(['definition-final']);
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
@@ -469,8 +469,8 @@ describe('SportLeagueService — the lock profile a league locks by (#3080)', ()
     const [, details, options] = jest.mocked(deps.sportLeagues.edit).mock.calls[0];
     expect(details).toMatchObject({ platformLockProfileId: EARLY_START.id });
     expect((options?.jobs ?? []).map(({ type, payload }) => [type, payload])).toEqual([
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }],
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }],
+      [BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId: 'event-1' }],
+      [BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId: 'event-2' }],
     ]);
   });
 

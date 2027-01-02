@@ -9,21 +9,23 @@ import { DataMemoryRouter } from "@/test/data-memory-router";
 import { FormDialog } from "./form-dialog";
 
 /** Stands in for a generated request schema. */
-const zJoinRequest = z.object({ teamName: z.string().min(1).max(20), motto: z.string().max(30).optional() });
+const zJoinRequest = z.object({ teamName: z.string().min(1).max(20), motto: z.string().max(30).optional(), note: z.string().max(40).optional() });
 type Request = { path: { id: string }; body: z.output<typeof zJoinRequest> };
 const log = { feature: "form-refusal-details-test", action: "team.join" };
 
 /** A refusal as the API sends it: its code, and the details its code publishes. */
 const refusal = (code: string, details: unknown) => new ApiError({ error: { code, kind: 'CONFLICT', message: "Refused.", details } }, 409);
 
-function Join({ error, drawsName = true, withOffer = true }: { error: ApiError; drawsName?: boolean; withOffer?: boolean }) {
+function Join({ error, drawsName = true, drawsNote = false, withOffer = true }: { error: ApiError; drawsName?: boolean; drawsNote?: boolean; withOffer?: boolean }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: Request) => Promise.reject<{ id: string }>(error) }), { invalidates: () => [], refused: { fallback: "We could not add your team." }, log }));
   return (
     <FormDialog
       creates="Join league"
-      fields={(field) => (drawsName
-        ? [field.text("motto", { label: "Motto" }), field.text("teamName", { label: "Team name" })]
-        : [field.text("motto", { label: "Motto" })])}
+      fields={(field) => [
+        field.text("motto", { label: "Motto" }),
+        ...(drawsName ? [field.text("teamName", { label: "Team name" })] : []),
+        ...(drawsNote ? [field.text("note", { label: "Note" })] : []),
+      ]}
       offerTo={withOffer ? (offer) => `/league/abc/${offer}` : undefined}
       onClose={() => undefined}
       open
@@ -31,7 +33,7 @@ function Join({ error, drawsName = true, withOffer = true }: { error: ApiError; 
       schema={zJoinRequest}
       testId="join"
       title="Join league"
-      values={{ teamName: "Big Dawgs", motto: "" }}
+      values={{ teamName: "Big Dawgs", motto: "", note: "" }}
       write={write}
     />
   );
@@ -49,6 +51,22 @@ describe("a refusal's details on the form", () => {
     press();
     await waitFor(() => expect(screen.getByTestId("join-teamName")).toHaveAccessibleDescription("Someone in this league already uses that name."));
     await waitFor(() => expect(screen.getByTestId("join-teamName")).toHaveFocus());
+    expect(screen.getByTestId("join-message")).toBeEmptyDOMElement();
+  });
+
+  it("says a missing-note refusal under the note field, which takes the keyboard", async () => {
+    show({ error: refusal("ADMIN_OVERRIDE_NOTE_REQUIRED", { field: "note" }), drawsNote: true });
+    press();
+    await waitFor(() => expect(screen.getByTestId("join-note")).toHaveAccessibleDescription("Add a note saying why you are entering this over the feed."));
+    await waitFor(() => expect(screen.getByTestId("join-note")).toHaveFocus());
+    expect(screen.getByTestId("join-message")).toBeEmptyDOMElement();
+  });
+
+  it("says a refusal of a note nothing can keep under the note field, which takes the keyboard (#4653)", async () => {
+    show({ error: refusal("ADMIN_OVERRIDE_NOTE_UNUSED", { field: "note" }), drawsNote: true });
+    press();
+    await waitFor(() => expect(screen.getByTestId("join-note")).toHaveAccessibleDescription("A note is kept only with a value you are correcting. Change one, or clear the note."));
+    await waitFor(() => expect(screen.getByTestId("join-note")).toHaveFocus());
     expect(screen.getByTestId("join-message")).toBeEmptyDOMElement();
   });
 

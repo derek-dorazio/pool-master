@@ -96,6 +96,16 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
 }
 
 describe('ChampionshipService (#863)', () => {
+  it('pays a squad whose two entries tie for 1st the whole of 1st, and the next squad 3rd', async () => {
+    const { service, settle } = build();
+
+    await settle('masters', [['eagles', 1], ['eagles', 1], ['birdies', 3]], new Date('2026-04-13T22:00:00.000Z'));
+
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual(expect.arrayContaining([
+      ['Eagles', 1000], ['Birdies', 650],
+    ]));
+  });
+
   it('writes each squad once from its best entry, with its place, the tie and the field, and scores it on read at x1', async () => {
     const { finishes, service, settle } = build();
 
@@ -443,7 +453,7 @@ describe('ChampionshipService (#863)', () => {
     await expect(service.getYear('league-2', 2026)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
-  it('lists what the settings pick from: the platform points profiles and the league\'s own when on it, and each championship profile with the year\'s final contests it counts, squares never', async () => {
+  it('lists what the settings pick from: the platform points profiles, the points the league is on though they are its own, and each championship profile with the year\'s final contests it counts, squares never', async () => {
     const { cups, finishes, service } = build();
     const own = customProfile('own', LEAGUE, [50, 30]);
     cups.addLeague(LEAGUE, own, 'Derek\'s Pool Cup');
@@ -456,8 +466,17 @@ describe('ChampionshipService (#863)', () => {
 
     const profiles = await service.listProfiles(LEAGUE, 2026);
 
-    expect(profiles.pointsProfiles.map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id, 'own']);
+    expect(profiles.pointsProfiles.map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id]);
+    expect(profiles.currentPoints).toEqual({ pointsSource: 'CUSTOM', customPoints: [50, 30] });
     expect(profiles.championshipProfiles.map((row) => [row.profile.code, row.countedContestCount])).toEqual([['ALL_CONTESTS', 2], ['CUP_CONTESTS', 1]]);
     expect(profiles.finalContestCount).toBe(2);
+  });
+
+  it('fails what the settings pick from, naming the profile, when the league\'s points profile is not found, never answering without the points it is on', async () => {
+    const { cups, service } = build();
+    const { profiles } = cups.pointsProfiles;
+    profiles.splice(profiles.findIndex(({ id }) => id === STANDARD_PROFILE.id), 1);
+
+    await expect(service.listProfiles(LEAGUE, 2026)).rejects.toThrow(`Points profile ${STANDARD_PROFILE.id} of league ${LEAGUE} was not found.`);
   });
 });

@@ -11,7 +11,7 @@ import {
   nflTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { describeErrors, loadVendorSpec, readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 
 /**
  * The BALLDONTLIE NFL contract, held against the vendor's own published OpenAPI document
@@ -29,10 +29,10 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 describe('BALLDONTLIE NFL fixtures', () => {
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', '/nfl/v1/teams', nflTeamListSchema],
-    ['games-2026-week-12.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
-    ['games-2025-postseason.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
-    ['games-periods.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
-    ['games-2026-postseason-partial.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
+    ['games-2026-week-12.json', '/nfl/v1/games', vendorListOf(NFL_GAMES_ENDPOINT.schema)],
+    ['games-2025-postseason.json', '/nfl/v1/games', vendorListOf(NFL_GAMES_ENDPOINT.schema)],
+    ['games-periods.json', '/nfl/v1/games', vendorListOf(NFL_GAMES_ENDPOINT.schema)],
+    ['games-2026-postseason-partial.json', '/nfl/v1/games', vendorListOf(NFL_GAMES_ENDPOINT.schema)],
     ['standings.json', '/nfl/v1/standings', nflStandingListSchema],
     ['players-active.json', '/nfl/v1/players/active', nflPlayerListSchema],
   ];

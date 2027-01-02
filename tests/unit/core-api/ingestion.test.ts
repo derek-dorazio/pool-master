@@ -4,6 +4,7 @@
  * Tests the core ingestion classes with mocked providers.
  */
 
+import { allReadSlate } from '../../support/feed-rows';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { readThenWritten } from '../../support/fetch-then-write';
 import { EventFeedSync } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
@@ -15,9 +16,9 @@ import type {
 import { CodedError, ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedScope } from '../../support/balldontlie-feed-scope';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { thrownBy } from '../../support/narrow';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 // ---------------------------------------------------------------------------
 // Helpers — mock provider
@@ -27,9 +28,9 @@ function createMockProvider(overrides: Partial<SportDataProvider> = {}): SportDa
   return {
     providerCode: ProviderCode.BALLDONTLIE,
     hasReaderFor: jest.fn().mockReturnValue(true),
-    getUpcomingEvents: jest.fn().mockResolvedValue([]),
+    getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([])),
     getEventDetails: jest.fn().mockResolvedValue(null),
-    getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', externalEventId: 'evt-ext', rounds: [] } satisfies LiveScoreResult),
+    getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-ext', rounds: [] } satisfies ProviderLiveScores),
     ...overrides,
   };
 }
@@ -194,8 +195,10 @@ describe('EventFeedSync', () => {
 
   describe('pollLiveScores', () => {
     it('pool-master-rop.78.3 — polls live scores and forwards typed LiveScoreResult', async () => {
-      const mockResult: LiveScoreResult = {
+      const mockResult: ProviderLiveScores = {
         category: 'GOLF',
+        notStartedExternalIds: [],
+        failedRows: [],
         externalEventId: 'evt-1',
         rounds: [
           {

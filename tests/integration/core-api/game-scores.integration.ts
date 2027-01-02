@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fetchThenWrite } from '../../support/fetch-then-write';
@@ -13,7 +15,7 @@ import type { SportDataProvider } from '../../../packages/core-api/src/modules/i
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, FindingsListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
@@ -56,6 +58,8 @@ import { selectSyncProvider } from '../../support/league-sync';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { JOB_UNIT_OF_WORK, TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -217,7 +221,7 @@ async function gamesOf(sportEventId: string) {
  * An OPEN squares contest played on one of the event's games, in a league of its own. A squares
  * Game locks at its kickoff and goes live only once that lock passes, never on the feed's status
  * (#3078): the game these tests score kicked off an hour ago, and takes its lock, and the contest
- * its go-live job, from the lock-time job.
+ * its go-live job, from the lock-time writer.
  */
 async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: string): Promise<string> {
   const prisma = getPrisma();
@@ -238,10 +242,10 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   await prisma.contestConfiguration.create({
     data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 })},
   });
-  // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
+  // The feed moves the kickoff an hour back, and the lock-time step of its write moves the
   // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
   await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await integrationLockTimes().refreshEventLocks([sportEventId]);
+  await integrationLockTimes().refreshHeldEventLocks([sportEventId], []);
   return contest.id;
 }
 
@@ -250,7 +254,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
 async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
-  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerCode: PROVIDER, externalId }), derivations);
+  return publishResult({ category: 'GAME', unreadGames: [], games }, scope ?? await feedScopeOf(getPrisma(), { providerCode: PROVIDER, externalId }), derivations);
 }
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
@@ -259,7 +263,7 @@ function queuedScoresJob(sportEventId: string) {
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
-async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations(), from: { providerCode: ProviderCode; providerRowId: string } = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID }) {
+async function publishResult(result: ProviderLiveScores, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations(), from: { providerCode: ProviderCode; providerRowId: string } = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID }) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(
@@ -1228,7 +1232,7 @@ describe('game scores from a provider', () => {
     const before = await statuses();
 
     // The feed is silent on the Game: it answers, but without it.
-    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [] }));
+    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, unreadGames: [], games: [] }));
     expect(await statuses()).toEqual(before);
     for (const reason of ['still 429 after every retry', 'its circuit is open']) {
       await expect(scoresJob(() => Promise.reject(new ProviderRateLimitedError(PROVIDER, new Date(Date.now() + 60_000), reason)))).rejects.toBeInstanceOf(ProviderRateLimitedError);
@@ -1236,7 +1240,7 @@ describe('game scores from a provider', () => {
     }
     expect(before[0]).toBe(MatchStatus.SCHEDULED);
 
-    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [{ ...scheduledGame, state: ProviderGameState.POSTPONED }] }));
+    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, unreadGames: [], games: [{ ...scheduledGame, state: ProviderGameState.POSTPONED }] }));
     expect((await statuses())[0]).toBe(MatchStatus.POSTPONED);
   });
 
@@ -1252,7 +1256,7 @@ describe('game scores from a provider', () => {
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
     }]);
     const scoresJob = async (games: GameScoreUpdate[]) => {
-      const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+      const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, unreadGames: [], games })) });
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
@@ -1291,6 +1295,7 @@ describe('game scores from a provider', () => {
       getLiveScores: jest.fn(async () => ({
         category: 'GAME' as const,
         externalEventId: externalId,
+        unreadGames: [],
         games: [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: null, awayScore: null, state: ProviderGameState.POSTPONED }],
       })),
     });
@@ -1686,6 +1691,7 @@ describe('period scores from the feed (#2476)', () => {
       const [noNote, same] = [await enter(HOME_SIDE, [9], null), await enter(HOME_SIDE, [7])];
 
       expect([noNote, same].map((response) => [response.statusCode, response.json<{ error: { code: string } }>().error.code])).toEqual([[422, 'ADMIN_OVERRIDE_NOTE_REQUIRED'], [409, 'ADMIN_OVERRIDE_SAME_AS_FEED']]);
+      expect(refusedFieldOf(noNote.json<ErrorEnvelope>().error)).toBe('note');
       expect(await periodsOfGameOne(event.id)).toHaveLength(2);
       expect(await overrides()).toEqual([]);
     });
@@ -1803,7 +1809,7 @@ describe('period scores from the feed (#2476)', () => {
       const afterSwitch = await overrideFindings();
       const homeTeam = expectDefined(teams.find((team) => team.externalId.endsWith('-team-1')), 'Duke').externalId;
       const awayTeam = expectDefined(teams.find((team) => team.externalId.endsWith('-team-2')), 'Houston').externalId;
-      await publishResult({ category: 'GAME', games: [{ providerGameId: 'g1-second', homeTeamExternalId: homeTeam, awayTeamExternalId: awayTeam, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }] }, { sportEventId: event.id }, integrationEventDerivations(), { providerCode: ProviderCode.POOLMASTER, providerRowId: second.id });
+      await publishResult({ category: 'GAME', unreadGames: [], games: [{ providerGameId: 'g1-second', homeTeamExternalId: homeTeam, awayTeamExternalId: awayTeam, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }] }, { sportEventId: event.id }, integrationEventDerivations(), { providerCode: ProviderCode.POOLMASTER, providerRowId: second.id });
 
       expect(switched.statusCode).toBe(200);
       expect(oldWarning.status).toBe(ProviderSyncFindingStatus.RESOLVED);
@@ -2009,8 +2015,8 @@ describe('period scores from the feed (#2476)', () => {
         await enterThreeQuarters();
         await live(quartersOf(FEED_ONE));
         const homeId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.CLOSED);
-        const rowOf = async () => expectDefined((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: admin.headers })).json<ProviderSyncFindingListResponse>()
-          .findings.find((finding) => finding.adminOverride?.id === homeId), 'the replaced fill\'s finding');
+        const rowOf = async () => expectDefined(syncFindingsIn((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers })).json<FindingsListResponse>())
+          .find((finding) => finding.adminOverride?.id === homeId), 'the replaced fill\'s finding');
         const before = await rowOf();
 
         expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
@@ -2301,8 +2307,8 @@ describe('period scores from the feed (#2476)', () => {
         const before = await overrides();
 
         const closed = await read(admin, overrideId);
-        const row = expectDefined((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: admin.headers })).json<ProviderSyncFindingListResponse>()
-          .findings.find((finding) => finding.adminOverride?.id === overrideId && finding.kind === ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), 'the correction\'s finding');
+        const row = expectDefined(syncFindingsIn((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers })).json<FindingsListResponse>())
+          .find((finding) => finding.adminOverride?.id === overrideId && finding.kind === ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), 'the correction\'s finding');
         const removal = await act(admin, overrideId, 'removal');
 
         expect(closed.yearClosed).toBe(true);
@@ -2752,7 +2758,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
     ];
-    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, unreadGames: [], games })) });
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
@@ -2776,7 +2782,7 @@ describe('SYNC_EVENT_SCORES job', () => {
     const games: GameScoreUpdate[] = [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
     ];
-    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, unreadGames: [], games })) });
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
@@ -3068,7 +3074,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     // One bracket for both runs: each run adds its own replaced fills, so the larger shows more rows.
     const { event, first, second } = await gamesWithSides();
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: async (rows) => {
         const sides = [...first.sideResultIds, ...second.sideResultIds];
         // Every fact in turn: a kickoff, a side's period scores, a side's final score.
@@ -3090,8 +3096,8 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
         })), HELD_AT);
         return createTestUser({ isRootAdmin: true });
       },
-      call: (rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: rootAdmin.headers }),
-      rowsShown: (response) => response.json<ProviderSyncFindingListResponse>().findings.filter((finding) => finding.actions.includes(ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL)).length,
+      call: (rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: rootAdmin.headers }),
+      rowsShown: (response) => syncFindingsIn(response.json<FindingsListResponse>()).filter((finding) => finding.actions.includes(ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL)).length,
     });
   });
 

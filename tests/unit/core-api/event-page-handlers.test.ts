@@ -81,6 +81,7 @@ async function appClosingAt(cutoffs: Array<() => Date | null>, now: () => Date =
     },
   });
   const handlers = createEventPageHandlers(service, {
+    next: new ReadCache<KeptRead<EventPageView[]>>(60_000),
     lists: new ReadCache<KeptRead<EventPageView[]>>(60_000),
     pages: new ReadCache<KeptRead<EventPageReadView>>(60_000),
   }, now, TEST_TUNING.cache.public.browserMs);
@@ -88,6 +89,7 @@ async function appClosingAt(cutoffs: Array<() => Date | null>, now: () => Date =
   await app.register(etagPlugin, { now, publicLifetimes: TEST_TUNING.cache.public });
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);
+    scope.get('/next', handlers.listNextEventPages);
     scope.get('/scoring-profiles', handlers.getScoringProfiles);
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
     scope.get('/:sportUrlSegment/:urlSegment', handlers.getEventPageAtSportAddress);
@@ -119,7 +121,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
       opening: ContestOpening.OPEN, reason: null, closesAt: (sportEventId === 'sb-2027' ? closes.superBowl : closes.page)(),
     }),
   });
-  const handlers = createEventPageHandlers(service, { lists: new ReadCache<KeptRead<EventPageView[]>>(60_000), pages: new ReadCache<KeptRead<EventPageReadView>>(60_000) }, () => new Date(), TEST_TUNING.cache.public.browserMs);
+  const handlers = createEventPageHandlers(service, { next: new ReadCache<KeptRead<EventPageView[]>>(60_000), lists: new ReadCache<KeptRead<EventPageView[]>>(60_000), pages: new ReadCache<KeptRead<EventPageReadView>>(60_000) }, () => new Date(), TEST_TUNING.cache.public.browserMs);
   const app = buildTestFastify();
   await app.register(etagPlugin, { now: () => new Date(), publicLifetimes: TEST_TUNING.cache.public });
   await app.register((scope) => {
@@ -141,6 +143,19 @@ describe('event page routes (#1181)', () => {
     await app.close();
   });
 
+  it('answers the next pages publicly until the soonest offer closes, from a copy of their own computed once (#4674)', async () => {
+    const { app, computed } = await appClosingAt([inSeconds(600)]);
+
+    const first = await app.inject({ method: 'GET', url: '/api/v1/event-pages/next' });
+    const again = await app.inject({ method: 'GET', url: '/api/v1/event-pages/next' });
+
+    expect(first.headers['cache-control']).toBe('public, max-age=300, s-maxage=600');
+    expect(first.json<EventPageListResponse>().eventPages.map((page) => page.id)).toEqual([PAGE.id]);
+    expect(again.json<EventPageListResponse>().eventPages).toEqual(first.json<EventPageListResponse>().eventPages);
+    expect(computed()).toBe(1);
+    await app.close();
+  });
+
   it('keeps a page whose offers close more than an hour away for the full hour', async () => {
     const { app } = await appClosingAt([inSeconds(7200)]);
 
@@ -156,6 +171,16 @@ describe('event page routes (#1181)', () => {
     const old = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
 
     expect([old.statusCode, old.json<EventPageResponse>().eventPage.path]).toEqual([200, '/play/football/nfl/championship-weekend']);
+    await app.close();
+  });
+
+  it('answers EVENT_PAGE_NOT_FOUND for an address whose league is empty, never the page kept from the address with no league in it (#4657)', async () => {
+    const { app } = await appClosingAt([inSeconds(7200)]);
+
+    const kept = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+    const empty = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football//championship-weekend' });
+
+    expect([kept.statusCode, empty.statusCode, empty.json<{ error: { code: string } }>().error.code]).toEqual([200, 404, 'EVENT_PAGE_NOT_FOUND']);
     await app.close();
   });
 

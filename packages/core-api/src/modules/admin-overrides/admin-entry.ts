@@ -16,6 +16,7 @@ import {
   type StandingAdminOverride,
   AdminEntryRefusal,
   AdminOverridePolicy,
+  CodedError,
 } from '@poolmaster/shared/domain';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import { type AdminOverrideFactPolicy } from './fact-policies';
@@ -39,6 +40,17 @@ export type AdminEntryRefusalErrors = { readonly [Refusal in AdminEntryRefusal]:
 /** The error a refused entry answers, from the caller's own table of every refusal. */
 export function refusalError(refusal: AdminEntryRefusal, errors: AdminEntryRefusalErrors): Error {
   return errors[refusal]();
+}
+
+/**
+ * A note lives only on an override (#4653): a write sent one that records none is refused whole,
+ * never answered as saved with the note dropped. `recorded` is how many overrides the write is
+ * about to record, as it decided them: never a second comparison of old and new values.
+ */
+export function requireNoteRecorded(note: string | null, recorded: number): void {
+  if (note !== null && recorded === 0) {
+    throw new CodedError('ADMIN_OVERRIDE_NOTE_UNUSED', 'A note was sent with a write that records no override to keep it on.', { field: 'note' });
+  }
 }
 
 /**

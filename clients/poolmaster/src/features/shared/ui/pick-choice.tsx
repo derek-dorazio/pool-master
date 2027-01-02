@@ -254,10 +254,12 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
         // A board fits a phone whole, so its cells are smaller than a 44px press. A cell being claimed is shaded as the viewer's own will be.
         ? cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")
         : look === "line"
-          // A bracket line is the height the bracket's own layout gives it, so a whole region fits a screen.
-          ? cn(buttonVariants({ size: "xs", variant: "ghost" }), "relative w-full p-0 text-left font-normal normal-case tracking-normal",
+          // A bracket line is as high as the line drawn inside it: short on a computer, so a whole region fits a screen, and a full tap target on a phone.
+          ? cn(buttonVariants({ size: "xs", variant: "ghost" }), "relative h-auto w-full whitespace-normal p-0 text-left font-normal normal-case tracking-normal",
               // The chosen edge is drawn over the line, inside its own box, so a box that scrolls its bracket never cuts it.
-              isChosen && "font-semibold after:pointer-events-none after:absolute after:inset-0 after:rounded-md after:border-2 after:border-selected after:content-['']")
+              isChosen && "font-semibold after:pointer-events-none after:absolute after:inset-0 after:rounded-md after:border-2 after:border-selected after:content-['']",
+              // A refused line says why inside itself, in muted text, so it is not dimmed: the words stay readable.
+              isRefused && "aria-disabled:opacity-100")
         : look === "row"
           // 48px: ten rows to a phone screen, each still a full tap target.
           ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")

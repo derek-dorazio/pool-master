@@ -1,6 +1,6 @@
 /**
  * Sync findings routes (#1999, league model 2), mounted at /api/v1/ingestion/sync-findings: the
- * root admin's Findings list, one finding, and the actions on one. Root admin only.
+ * count of what needs a root admin, one finding, and the actions on one. Root admin only.
  */
 import type { FastifyInstance } from 'fastify';
 import type { z } from 'zod';
@@ -15,7 +15,6 @@ import { requireAuthUser } from '../../../plugins/auth-guard';
 import { errorResponses, schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
 import type { FindingsService } from './findings-service';
-import { SYNC_FINDINGS_READ_WHOLE } from './findings-reads-whole';
 import { AccessRole } from '../../../plugins/route-access';
 import type { JobStarter } from '../../background-jobs/background-job-queue';
 
@@ -39,28 +38,12 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
 
   const errors = (...statuses: number[]) => errorResponses(401, 403, 429, ...statuses);
 
-  fastify.get('/', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    readsWhole: SYNC_FINDINGS_READ_WHOLE,
-    schema: {
-      tags: ['Ingestion'],
-      summary: 'List sync findings',
-      description: 'Every sync finding kept, errors first, then warnings, then information only, each most recently seen first (#3308), each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. Don\'t use for: one finding\'s page (getProviderSyncFinding).',
-      operationId: 'listProviderSyncFindings',
-      response: { 200: schemaRef('ProviderSyncFindingListResponse'), ...errors() },
-    },
-  }, async (request, reply) => {
-    const findings = await opts.syncFindings.list();
-    request.log.info({ action: 'ingestion.syncFindings.listed', count: findings.length }, 'Listed sync findings');
-    return reply.send({ findings: findings.map(toProviderSyncFindingDto) });
-  });
-
   fastify.get('/counts', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Count sync findings that need an action',
-      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, the findings about the overrides of one of our rows counted once as the one row listFindings shows them as (#3284 slices 7+8), and the background jobs that failed for good and need a root admin (#3309). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league counts in withoutSportLeague. A fixed number of reads.',
+      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, the findings about the overrides of one of our rows counted once as the one row listFindings shows them as (#3284 slices 7+8), the background jobs that failed for good and need a root admin (#3309), and each kind of system email we failed to send, once however many failed (#4595). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league and a kind of failed email count in withoutSportLeague. A fixed number of reads.',
       operationId: 'countProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
     },
@@ -74,7 +57,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'Get a sync finding',
-      description: 'One sync finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND. Don\'t use for: the Findings list (listProviderSyncFindings).',
+      description: 'One sync finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND. Don\'t use for: the Findings list (listFindings).',
       operationId: 'getProviderSyncFinding',
       params: FINDING_PARAMS,
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(404) },
@@ -89,7 +72,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       tags: ['Ingestion'],
       summary: 'Resolve, waive or reopen a sync finding',
       description: 'Takes one of the finding\'s offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). '
-        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note.',
+        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, its `details` a `SyncFindingWaiveNoteRefusalDetails` naming the field `waiveNote`, for WAIVE with no note.',
       operationId: 'changeProviderSyncFindingStatus',
       params: FINDING_PARAMS,
       body: schemaRef('ChangeProviderSyncFindingStatusRequest'),

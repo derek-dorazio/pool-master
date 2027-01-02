@@ -115,8 +115,9 @@
     --border-on-inverse-strong: color-mix(in srgb, var(--text-on-inverse) 45%, transparent);
     --accent-primary: var(--color-gold-400);
     --accent-primary-hover: var(--color-gold-300);
-    /* Gold and red as the base of a tint: the accent and danger, in each mode's own shade. */
-    --text-accent: var(--accent-primary);
+    /* A drawn mark in the full yellow: an icon, a step's numeral, a standings count. Too pale to read
+       on white, so it is never words, which take `--text-accent` below. */
+    --mark-accent: var(--accent-primary);
     --status-active-surface: color-mix(in srgb, var(--accent-primary) 16%, transparent);
     --status-active-border: color-mix(in srgb, var(--accent-primary) 54%, transparent);
     --status-active-text: var(--text-primary);
@@ -169,14 +170,6 @@
     --chart-series-4: var(--color-navy-300);
     --chart-series-5: var(--color-navy-200);
     --chart-grid: color-mix(in srgb, var(--tint-base) 10%, transparent);
-    /* Podium steps, 1st to 3rd: gold, silver, bronze, each with the text that reads on it.
-       Gold follows each mode's accent; silver and bronze are the same in both modes. */
-    --podium-1-surface: var(--accent-primary);
-    --podium-1-text: var(--color-navy-600);
-    --podium-2-surface: var(--color-navy-100);
-    --podium-2-text: var(--color-navy-500);
-    --podium-3-surface: var(--color-bronze-100);
-    --podium-3-text: var(--color-bronze-700);
     /* A drawn 2nd and 3rd place trophy (#1768): mid tones that read on paper and on graphite. */
     --trophy-silver: var(--color-silver-400);
     --trophy-bronze: var(--color-bronze-400);
@@ -257,12 +250,13 @@
     --illustration-muted: #66665f;
   }
 
-  /* What a notice, a badge, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
-     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`
-     and the states' own card), so
+  /* What an accent's words, a notice, a badge, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
+     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`,
+     the states' own card, the app bar, and a table's navy header), so
      no page and no piece chooses: a light card inside a navy panel gets these values back. */
   :root,
   [data-surface="default"] {
+    --text-accent: var(--text-primary);
     --notice-danger-surface: var(--status-danger-surface);
     --notice-danger-border: var(--status-danger-border);
     --notice-danger-text: var(--status-danger-text);
@@ -373,6 +367,7 @@
 
   /* On a navy panel, which is navy in both modes: white words in every tone, the tone in the mark and the edge. */
   [data-surface="inverse"] {
+    --text-accent: var(--accent-primary);
     --notice-danger-surface: var(--surface-on-inverse-subtle);
     --notice-danger-border: var(--destructive);
     --notice-danger-text: var(--text-on-inverse);
@@ -466,6 +461,12 @@
     text-transform: uppercase;
   }
 
+  /* The full yellow on a drawn mark. Written only by `Icon`'s `accent` tone and `AccentMark`; a class
+     here rather than a text colour, so it is not offered beside `text-accent`. */
+  .accent-mark {
+    color: var(--mark-accent);
+  }
+
   /* A leaderboard's total: the condensed number face in even-width digits, a step above the
      16px row text (#1475), in the row's text colour (never red, which reads as "bad" on a number). */
   .score-total {
@@ -474,22 +475,6 @@
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-  }
-
-  /* A championship podium's steps (#1590): each place's surface and the colour of its numeral. */
-  .podium-step-1 {
-    background-color: var(--podium-1-surface);
-    color: var(--podium-1-text);
-  }
-
-  .podium-step-2 {
-    background-color: var(--podium-2-surface);
-    color: var(--podium-2-text);
-  }
-
-  .podium-step-3 {
-    background-color: var(--podium-3-surface);
-    color: var(--podium-3-text);
   }
 
   .team-icon-theme-sunset {

@@ -8,7 +8,7 @@ import { errorAnswerOf } from '@/lib/errors';
  * sport league where `showSportLeague` (a provider reaches several), and how many more there are
  * past the ones the API names.
  */
-export function StrandedClutchCardItems({ showSportLeague = false, stranded }: { showSportLeague?: boolean; stranded: ClutchCardsRunningDetails }) {
+function StrandedClutchCardItems({ showSportLeague = false, stranded }: { showSportLeague?: boolean; stranded: ClutchCardsRunningDetails }) {
   const more = stranded.strandedClutchCardTotal - stranded.strandedClutchCards.length;
   return (
     <>
@@ -20,12 +20,11 @@ export function StrandedClutchCardItems({ showSportLeague = false, stranded }: {
   );
 }
 
-/** The Clutch Cards a refusal names in its details, from whichever of the three refusals carries them. */
+/** The Clutch Cards a refusal names in its details, from whichever of the two refusals carries them. */
 function strandedOf(error: unknown): ClutchCardsRunningDetails | undefined {
   const refusal = errorAnswerOf(error);
   return errorDetailsOf('SPORT_LEAGUE_CLUTCH_CARD_RUNNING', refusal)
-    ?? errorDetailsOf('PROVIDER_CLUTCH_CARD_RUNNING', refusal)
-    ?? errorDetailsOf('PROVIDER_SWITCH_NOT_READY', refusal);
+    ?? errorDetailsOf('PROVIDER_CLUTCH_CARD_RUNNING', refusal);
 }
 
 /**

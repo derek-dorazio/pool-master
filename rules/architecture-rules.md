@@ -526,12 +526,14 @@ holding an event as its write left it passes it in, and no step reads it again.
 - **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
   `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
-- **In transition.** A root admin's bracket write (`SportEventBracketService`) writes each new
-  Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
+- **In transition.** A bracket write (`SportEventBracketService`) writes each new
+  Game's lock in its insert (`gameLockOf`, the owner `refreshHeldEventLocks` also uses, #3376), but
   still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
-  Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
-  request budget cannot hold; #2833 owns them. No status is moved by a job:
-  #3119 dropped the status refresh job types.
+  Games it re-times, by one job (`SPORT_EVENT_BRACKET_WRITTEN`, `REFRESH_EVENT_DERIVATIONS`), which
+  calls `EventDerivations` as every other writer does (#4550): those are writes per round, which the
+  request budget cannot hold; #2833 owns them. This one job also
+  brings the event's statuses up to date, through `EventDerivations`; no other job does (#3119
+  dropped the status refresh job types).
 
 ### Status bubbles up in the writer's unit of work
 
@@ -578,7 +580,7 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock
   (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,
-  #3078), never at a status. No status change queues `ACTIVATE_EVENT_CONTESTS`: the lock-time job
+  #3078), never at a status. No status change queues `ACTIVATE_EVENT_CONTESTS`: the lock-time writer
   says `CONTEST_LOCKS_MOVED` when it sets or moves a lock, naming each lock written beside the one it
   replaced, and the go-live job then times itself for the next lock; a moved lock that had a value
   also tells the contests whose closing time it moved (#3440). A contest on a later slot of an event already under way still takes entries until
@@ -653,6 +655,14 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     completed with item errors; none done and at least one failed is failed; no failed item is
     completed. No reader works an end out from a count: `itemErrorCount` and a run's `errorCount`
     are figures beside the status.
+  - **A feed sync's rows are its run's, not items of its job** (#4494). A sync is one write in one
+    transaction, so a row that cannot be used is set aside *before* the write, never by a savepoint:
+    by the provider's adapter as it reads (`FeedRows`: the rows, and the failed rows beside them, is
+    the port's shape for every provider), or by the sync's own check. Its run keeps each as a `FAILED`
+    change row and the count (`errorCount`); its handler answers only how many were used and how many
+    were not (`feedRows`), and the runner ends the job by the same `endOfItems`. A writer that reads
+    something from a row's absence (a withdrawal, a last word, a finding resolved) has one function
+    saying what it does not take while a row failed.
   - **A type with no items cannot answer item errors.** The handler's outcome type is taken from
     the definition, so it does not compile. No lint rule or check holds this.
   - **The failed items are audit data behind one typed codec** (`keptItemErrors`),
@@ -687,6 +697,34 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     type is the literal `true`: a type that is not safe does not compile, and the runner has no path
     for one. The first that is not widens the type, builds that path, and comes to architecture
     review with its reason (`workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+- **One cause on one subject is one job, and a set of subjects under it is its items** (#4476,
+  #4552). Work for the same cause on the same subject is one job: a Season slot that finished is
+  one settle job, and each contest covering it is a **job item** (`JobItem`, a row of `job_items`),
+  not a job of its own. A split into more job types is kept only for a real difference in who does
+  the work, when, or what happens on failure. Whether a timed sweep's jobs become one job with items
+  is a cost check for that sweep, not a flat rule.
+  - **Three steps, and the runner owns them.** A type whose items run together
+    (`BackgroundJobTypeDefinition.itemsRun`) registers `{ list, item, close? }` (`WithItems`, in
+    `modules/background-jobs/job-with-items.ts`). `list` names the items once, and the set is fixed
+    there; each item then runs `item` in a unit of work of its own, in the item slots, with its own
+    lease, tries and waits; when every item has ended the runner closes the job. The job's `step`
+    (`BackgroundJobStep`) says where it is, and only the claim (`jobDueFor` in `DueRowClaims`) reads it.
+  - **An item never writes a job's row and never lists items.** It answers what it did, the jobs
+    it queues (`JobItemQueues`) or that it waits (`JobItemWait`), and the runner writes the item's
+    end. Items have no items.
+  - **Nothing reads the items to work out a job's end.** The runner writes the end once, at the
+    close, from one grouped count of the job's own items (`jobEndOfItems`): every item done is
+    completed, some failed is completed with item errors, every one failed is failed. There is no
+    counter on the job that items raise, and no reader works the end out from item rows.
+  - **One try mechanism.** Jobs and items share `JobTries` (what a throw, a wait, a lapsed lease
+    and a permanent failure do); a second copy of those rules is refused in review.
+  - **Every wait has a stated end, held by a type.** An item that waits answers `JobItemWait`,
+    which carries when the wait ends and the words the item fails with then ("The contest never
+    went live"): a wait with no end does not compile, and the runner, not the handler, fails the
+    item at that end. The bound is a product value beside the rule it belongs to
+    (`contest-status.ts`), not environment tuning.
+  - **A close may run twice.** A lapsed lease or a throw runs it again, so a handler's `close`
+    is safe to repeat, like every handler.
 - **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
   one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
   answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
@@ -774,7 +812,9 @@ Building toward the sync owning a synced league's events:
   null turns it off; #2049), and the job
   releases through the same path as the manual button. The ready checks are judged on the server
   only (`modules/events/release-checks.ts`) and carried on the event read as `releaseChecks`; the
-  web app words them and never recomputes them. Each attempt's checks and values are the job's
+  web app words them and never recomputes them. A failed check's words come from
+  `releaseBlockerWords` in the contract package, for the email and the event page alike; write no
+  second wording. Each attempt's checks and values are the job's
   result, released or held. The manual "Release for contests" stays, refused by the same checks
   less those each check marks as holding only the automatic release (`holds`: rounds, provider
   links, contest setups) and the warnings that hold nothing (missing seeds before the window).
@@ -838,7 +878,7 @@ family, never by finding guards scattered through the code:
   default round count, round labels and round-name arrays, period layouts, pick'em and
   shoot-out flags, contest types and scoring definitions. Each is a model column or row in
   the league model plan, and the slice that owns it deletes it from the registry
-  (`scripts/retired-names.json` names the owner of each). Until then **nothing is added**: no
+  (its retired names entry, in `scripts/retired-names.json` or a ticket's file in `scripts/retired-names/`, names the owner of each). Until then **nothing is added**: no
   `SportDefinition` field and no new export from the folder (`rules:check:sport-registry-frozen`
   fails on either), and no new reader of a retired one (`rules:check:retired-names`). A fact a
   new feature needs about a sport or league goes in the model and comes from the API. What a
@@ -1009,7 +1049,11 @@ crosses owners is asked of that owner by id.
    exports, mapped by that owner's function. The fragment holds only that parent row's own
    columns, and no relation beyond the next required parent. Up only (an event to its Season and
    sport league; an event slot to its Season slot and slot definition; a field row to its
-   competitor), never down to children and never sideways.
+   competitor), never down to children and never sideways. An optional parent may be joined the
+   same way when its null has one meaning the schema states (the parent is gone), and the answer
+   then says null rather than standing in a value (an invitation to its sender); the reader's own
+   row is still answered, and it filters or orders on whether the parent is there only by its own
+   foreign key column.
 2. **The ids of a linked row.** A reader may read, through a fragment the other owner exports,
    the ids only of a row linked one-to-one (or zero-or-one) to a row it already reads (a Season
    slot's event slot and its event id). No other column of that row.
@@ -1438,8 +1482,10 @@ when it answers and roll back together when it throws, so no failure leaves half
   place for follow-up work before a commit (§4 *Follow-up work is a domain event handler*), and a
   second use of it goes to an architecture review first (`workflow-rules.md` §2 *Architecture review
   before a cross-cutting change*).
-- **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
-  an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
+- **Independent subjects of one job are its items, each in a unit of work of its own** (§4 *One
+  cause on one subject is one job, and a set of subjects under it is its items*, #4552; before it,
+  a job queued one job each, #3069); a loop never catches an item's error and carries on writing.
+  `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.

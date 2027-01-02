@@ -1,9 +1,8 @@
 import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
-import { EventGrouping, GameSideStatus, ProviderCode, Sport } from '../../../../packages/shared/domain';
+import { SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, EventGrouping, GameSideStatus, ProviderCode, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
-import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { UnsupportedPgaFormatError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import {
@@ -13,11 +12,13 @@ import {
   type FakeBalldontlie,
   type FakeRoute,
 } from '../../../support/balldontlie-fake-api';
-import { BalldontliePageSchema, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { BalldontliePageSchema, readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { golfRoundsOf } from '../../../support/live-score-rounds';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes } from '../../../support/provider-places';
 import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
+import { expectDefined } from '../../../support/expect-defined';
+import { pgaTournamentResultSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
 
 /**
  * The adapter against a fake BALLDONTLIE that checks every request it sends, and every reply
@@ -104,7 +105,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: balldontlieLeague('pga'), seasonTypes: mappedSeasonTypes('pga'), providerSeasonId: '2026' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: balldontlieLeague('pga'), seasonTypes: mappedSeasonTypes('pga'), providerSeasonId: '2026' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([
         ['40', 'Wyndham Championship'],
@@ -203,6 +204,35 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       expect(harness.api.requests.filter((request) => request.path === '/pga/v2/tournament_competitors')).toHaveLength(2);
     });
 
+    it('loads the field without the golfer whose competitor row names no player, as a failed row beside it (#4494)', async () => {
+      const harness = setup({ ...defaultRoutes, '/pga/v2/tournament_competitors': pagedRoute(competitors.map((row, index) => (index === 0 ? { ...row, player: null } : row))) });
+      restore = harness.restore;
+
+      const detail = await harness.adapter.getEventDetails('41', PGA);
+
+      expect(detail?.participants.map((participant) => participant.externalId)).toEqual(['75', '185', '3']);
+      expect(detail?.failedRows).toEqual([{
+        entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE,
+        providerCode: ProviderCode.BALLDONTLIE, error: expect.stringContaining('is a PLAYER with no player') as unknown,
+      }]);
+    });
+
+    it('loads the field without the golfer whose world ranking row does not read, as a failed row naming them, and refuses the field when such a row names no player (#4494)', async () => {
+      const nameless = players.map((player) => (player.id === 75 ? { ...player, display_name: '' } : player));
+      const harness = setup({ ...defaultRoutes, '/pga/v1/players': pagedRoute(nameless) });
+      restore = harness.restore;
+
+      const detail = await harness.adapter.getEventDetails('41', PGA);
+
+      expect(detail?.participants.map((participant) => participant.externalId)).toEqual(['10', '185', '3']);
+      expect(detail?.failedRows).toMatchObject([{ entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition: SyncWriteDisposition.FAILED, externalId: '75' }]);
+
+      harness.restore();
+      const noId = setup({ ...defaultRoutes, '/pga/v1/players': pagedRoute(nameless.map(({ id, ...player }) => (id === 75 ? player : { id, ...player })) as typeof players) });
+      restore = noId.restore;
+      await expect(noId.adapter.getEventDetails('41', PGA)).rejects.toThrow('a player has no id');
+    });
+
     it('answers null for an id the vendor does not have', async () => {
       const harness = setup();
       restore = harness.restore;
@@ -225,7 +255,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const golfers = await harness.adapter.getLeagueParticipants(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2025' });
+      const golfers = (await harness.adapter.getLeagueParticipants(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2025' })).rows;
 
       expect(golfers.map((golfer) => golfer.externalId).sort()).toEqual(['10', '185', '3', '75']);
       expect(requestLine(harness.api)).toEqual(['/pga/v1/players?active=true&per_page=100']);
@@ -264,15 +294,24 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       expect(harness.api.requests.map((request) => request.path)).toEqual(['/pga/v2/tournaments']);
     });
 
-    it('fails the sync with a contract error when the vendor\'s results stop matching what the adapter reads', async () => {
+    it('sets aside each golfer whose result cannot be read as a failed row naming them, and reads the others\' rounds (#4494)', async () => {
       const harness = setup({
         ...defaultRoutes,
-        // Fits the vendor document (thru is a free string) but is not a value the adapter knows.
-        '/pga/v2/tournament_results': () => ({ body: { data: [{ ...liveResults[0], thru: 'TEE 10:40' }], meta: { per_page: 100 } } }),
+        // Each fits the vendor document (thru and position are free strings) but is not a value the adapter knows.
+        '/pga/v2/tournament_results': pagedRoute(liveResults.map((result, index) => (index === 0 ? { ...result, thru: 'TEE 10:40' } : result))),
       });
       restore = harness.restore;
 
-      await expect(harness.adapter.getLiveScores('41', PGA)).rejects.toBeInstanceOf(BalldontlieContractError);
+      const scores = await harness.adapter.getLiveScores('41', PGA);
+
+      const [unread] = vendorListOf(pgaTournamentResultSchema).parse(readBalldontlieFixture('pga', 'tournament-results-41-live.json')).data;
+      const golferId = String(expectDefined(unread.competitor.player).id);
+      expect(scores).toMatchObject({ notStartedExternalIds: [], failedRows: [{
+        entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE,
+        providerCode: ProviderCode.BALLDONTLIE, externalId: golferId, name: unread.competitor.player?.display_name, error: expect.stringContaining('TEE 10:40') as unknown,
+      }] });
+      const read = new Set(golfRoundsOf(scores).map((round) => round.participantExternalId));
+      expect([read.size, read.has(golferId)]).toEqual([3, false]);
     });
   });
 

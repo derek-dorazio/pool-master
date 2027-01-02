@@ -550,8 +550,11 @@ administration area (root admin included), reusing the same shared components.
    action that cannot be used now stays in the menu, muted and never faded, with its reason; the
    keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
    the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
-   empty words. A row that leaves a section card, or by a dialog the page draws, hands it to the
-   next or previous row the same way. A manage list's
+   empty words. A row that leaves a section card or an
+   `ExpandableRows` list, or by a dialog the page draws, hands it to the
+   next or previous row the same way. A button whose own action takes it away (a plan card's
+   "Move to Free" becomes "Your plan"), or one gone by the time the dialog it opened closes, hands
+   the keyboard to the card or section it stood in, never to another action. The shared pieces do all of this; a page does none. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
@@ -573,8 +576,10 @@ administration area (root admin included), reusing the same shared components.
    §2): its filter ticks values, matching exactly, and it sorts in that order. Numbers sit
    right-aligned in even-width figures. A date column states its direction (past, future or
    both), which decides its quick list, and its format (month as a word, the default, or as a
-   number); dates follow the member's locale, zone and clock, padded so the rows line up, and a
-   date range shows both ends with both years. A line above the grid names each filter in force
+   number); dates follow the member's locale, zone and clock, and a date range shows both ends
+   with both years. Only a grid pads a date's parts ("Jan 09, 2027"), so its rows line up.
+   Anywhere else a date reads as words do, "Jan 9, 2027", and a time names its zone,
+   "Jan 9, 2027, 8:00 PM EST". The shared pieces write both; a page formats neither. A line above the grid names each filter in force
    with Clear all filters.
 8. **Summary first.** A landing page leads with what needs the member now (the
    next contest to enter, with its cutoff), then live standings, then their own
@@ -590,9 +595,11 @@ administration area (root admin included), reusing the same shared components.
    follows the stage** (`ContestPage`). While entries are open it is the entry
    list, laid out like the leaderboard: names only, other teams' entries once
    submitted (a draft shows only to its own team), the viewer's own first,
-   highlighted, with their status and ✎ to the pick screen. A lineup entry opens
+   highlighted, with whether their picks are in, Edit to the pick screen and Withdraw
+   (`EntryList`, on the row the leaderboard has); the header counts down to the
+   lock. A lineup entry opens
    to its picks on the leaderboard's pick-row grid with the value it was picked
-   by beside each, the field's own: its tier, its price (and the status line says
+   by beside each, the field's own: its tier, its price (and a line above them says
    what the picks cost of the cap), or nothing for a random draw. Once live or final it
    is the leaderboard: the counting rule ("Best 4 of 6 golfers count") shows once
    in the header, never on each entry, and an opened entry lists every pick, the
@@ -605,11 +612,11 @@ administration area (root admin included), reusing the same shared components.
    picks right and a survivor's status and shown pick, so no control opens every row. A contest
    of several events leads an opened row with the entry's place and total in the event shown,
    and a pick'em's or survivor's opens on the week shown, the latest under way until the viewer
-   turns to an earlier one. In the entry list the viewer's own start open, and "Show all details" /
-   "Hide all details" above the list opens or closes every row that has details. The old `/leaderboard`
+   turns to an earlier one. In the entry list too every row starts closed (#4593): the list says whether each
+   of the viewer's own entries is submitted, and opening one reads its picks. The old `/leaderboard`
    address redirects to it. **Buttons never land on the contest page**: Make
    your picks, Create another entry (the header's action while more entries are
-   allowed, a full-contest notice in its place otherwise), Edit picks and ✎ open
+   allowed, a full-contest notice in its place otherwise), Edit picks and Edit open
    the pick screen, a new entry being created on the way; submitting there
    returns to the contest page. An entry's name changes on its pick screen,
    never by a Rename on the contest page. A contest page shows its way to play
@@ -624,9 +631,11 @@ administration area (root admin included), reusing the same shared components.
    standings table (a cup's, a championship's finish matrix) is a
    `SquadStandingsGrid` in `features/championships` that starts from the shared
    Place, Squad and Points columns. A cup's Points race opens on its standings
-   alone; while the API offers a projection (`isProjectionOffered`), a button,
-   "Show if it ended now", works it out once per press and adds the greyed column
-   with the time it was worked out. It is never read on load or on a timer. **A team's
+   alone, under a picker that changes cup; while the API offers a projection
+   (`isProjectionOffered`), the card's switch, "Standings / If it ended now", works
+   it out each time the second is chosen and adds that column with the time it was
+   worked out. It is read only while the second is chosen, which the address keeps,
+   so a reload reads it again; never on a timer. **A team's
    history has one home, under Championships** (#4122): one year of it at
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
@@ -806,8 +815,8 @@ administration area (root admin included), reusing the same shared components.
     fits, add one to `SectionRow` rather than hand-building a row. A list that
     is not data rows gets a named composite in the feature folder that owns
     the concept, which owns its markup and styles: a plan's features are a
-    `FeatureList` (`features/plans`), and one-of-a-kind blocks such as the
-    `Podium`, the contest type tile and the squares winners are their own
+    `FeatureList` (`features/plans`), and one-of-a-kind blocks such as
+    the contest type tile and the squares winners are their own
     components. A page never styles around them.
 
     `npm run rules:check:titled-tiles` finds every `Tile` outside
@@ -816,8 +825,8 @@ administration area (root admin included), reusing the same shared components.
     content holds the page's level 1 title. Its baseline,
     `scripts/titled-tile-baseline.json`, lists the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
-    Commissioner tools has one exception, `contests/contest-status-card.tsx`,
-    the contest lifecycle panel that #1609 replaces; no other Commissioner
+    Commissioner tools has one exception, `contests/components/lifecycle-panel.tsx`,
+    the panel at the top of Manage contest; no other Commissioner
     tools file may be added.
 
     Pages never draw their own rounded box (#1591). A box that holds content
@@ -827,8 +836,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
-    and the Start page's card (#1638). The Coming up cards are content, on member pages
+    picture, which `LandingPage` draws) and an event page's offer cards (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
     the same PR. A box telling the user something
@@ -1093,7 +1101,7 @@ extra text answers:
 |---|---|---|---|
 | "How does this work?" | `HelpTip` | **?** right after a page title, section title or form label | Mouse hover, or Enter on its button; tap on a phone |
 | "Who or what is this?" | `DetailsPeek` | **i** right after one thing's name (entry, event, golfer, team, contest), or its status glyph; or a value itself, dotted underneath, such as a game's score opening that game's stats; or a board's cell itself, such as a squares box opening its holder | Mouse hover after a short delay, Enter on its button, or a tap |
-| "Show me the breakdown." | `ExpandableRow` | Chevron at the row's right end | Click or tap only; stays open |
+| "Show me the breakdown." | `ExpandableRow` (in `ExpandableRows` when rows can come and go) | Chevron at the row's right end | Click or tap only; stays open |
 | "You must know this now." | `Notice` | Its tone's mark (**i** for info, a warning triangle, a cross in a circle for danger, a tick for success), right above what it affects | Always visible |
 
 1. **No inline explainer text.** No sentence in a page, section or form body says

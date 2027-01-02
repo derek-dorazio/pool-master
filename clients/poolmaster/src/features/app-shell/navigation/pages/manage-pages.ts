@@ -19,7 +19,7 @@ export const MANAGE_FRAMES = {
 
 /** Manage: the root admin's pages. */
 export const MANAGE_PAGES = {
-  manageFindings: { path: `${MANAGE}/findings`, guard: 'rootAdmin', title: 'page.pageNames.manageFindings', menuTitle: 'page.pageNames.manageFindingsInMenu' },
+  manageFindings: { path: `${MANAGE}/findings`, guard: 'rootAdmin', title: 'page.pageNames.manageFindings', menuTitle: 'page.pageNames.manageFindingsInMenu', purpose: 'The root admin\'s start page: what the syncs found, the jobs that failed and the emails we could not send, each with what to do about it.' },
   manageStartingSoon: { path: `${MANAGE}/findings/starting-soon`, guard: 'rootAdmin', title: 'page.pageNames.manageStartingSoon' },
   manageMapFindingParticipant: { path: `${MANAGE}/findings/:findingId/map-participant`, guard: 'rootAdmin', title: 'page.pageNames.manageMapFindingParticipant' },
   manageSports: { path: `${MANAGE}/sports`, guard: 'rootAdmin', title: 'page.pageNames.manageSports', menuTitle: 'page.pageNames.manageSportsInMenu' },

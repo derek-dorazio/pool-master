@@ -8,21 +8,27 @@ import { toCheckTimes } from '../../mappers/contest-board.mapper';
 import { toEventPageDto, toEventPageScoringProfileDto } from '../../mappers/event-pages.mapper';
 import type { EventPageReadView, EventPageService, EventPageView } from './service';
 
-/** The public reads this container computed lately (#1181): the lists by sport, the pages by address. */
+/** The public reads this container computed lately (#1181): the lists by sport, the next pages, the pages by address. */
 export interface EventPageReadCaches {
+  next: ReadCache<KeptRead<EventPageView[]>>;
   lists: ReadCache<KeptRead<EventPageView[]>>;
   pages: ReadCache<KeptRead<EventPageReadView>>;
 }
 
 /** The event page route handlers; each calls `EventPageService`. */
 export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, clock: Clock, publicBrowserMs: number) {
-  return { listEventPages, getScoringProfiles, getEventPage, getEventPageAtSportAddress };
+  return { listEventPages, listNextEventPages, getScoringProfiles, getEventPage, getEventPageAtSportAddress };
 
   async function listEventPages(
     request: FastifyRequest<{ Querystring: EventPageListQuery }>,
     reply: FastifyReply,
   ): Promise<EventPageListResponse> {
     const { pages, checkTimes } = await upcomingPages(request, reply, request.query);
+    return { eventPages: pages.map(toEventPageDto), ...checkTimes };
+  }
+
+  async function listNextEventPages(request: FastifyRequest, reply: FastifyReply): Promise<EventPageListResponse> {
+    const { pages, checkTimes } = await keptPages(request, reply, caches.next, 'every-sport', () => service.listNextPages());
     return { eventPages: pages.map(toEventPageDto), ...checkTimes };
   }
 
@@ -35,12 +41,16 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     return { scoringProfiles: (await service.scoringProfilesOf(pages)).map(toEventPageScoringProfileDto), ...checkTimes };
   }
 
-  /** The upcoming pages from this container's kept read, and when what they show is asked for again. */
-  async function upcomingPages(request: FastifyRequest, reply: FastifyReply, { sport, contestType }: { sport?: Sport; contestType?: ContestType }) {
+  function upcomingPages(request: FastifyRequest, reply: FastifyReply, { sport, contestType }: { sport?: Sport; contestType?: ContestType }) {
     // Only a cache key: nothing ever parses it back.
     const key = [sport ?? '', contestType ?? ''].join('/');
+    return keptPages(request, reply, caches.lists, key, () => service.listUpcomingPages(sport, contestType));
+  }
+
+  /** The pages from this container's kept read, and when what they show is asked for again. */
+  async function keptPages(request: FastifyRequest, reply: FastifyReply, cache: ReadCache<KeptRead<EventPageView[]>>, key: string, compute: () => Promise<EventPageView[]>) {
     const now = clock();
-    const { value: pages, changeAt } = await readCurrent(caches.lists, { key, changeAtOf: eventPagesChangeAt, compute: () => service.listUpcomingPages(sport, contestType) }, now);
+    const { value: pages, changeAt } = await readCurrent(cache, { key, changeAtOf: eventPagesChangeAt, compute }, now);
     // One change moment for both: how long a copy is kept, and when a page asks again.
     keepPublicUntil(reply, changeAt);
     return { pages, checkTimes: toCheckTimes({ answeredAt: now, checkAgainAt: publicCheckAgainAt(request, changeAt, now, publicBrowserMs) }) };
@@ -62,8 +72,8 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
   }
 
   async function sendPage(reply: FastifyReply, lookup: EventPageLookup) {
-    // Only a cache key: nothing ever parses it back into segments.
-    const key = [lookup.sportUrlSegment, lookup.sportLeagueUrlSegment ?? '', lookup.urlSegment].join('/');
+    // Only a cache key: nothing ever parses it back into segments. JSON keeps no league (null) apart from an empty one.
+    const key = JSON.stringify([lookup.sportUrlSegment, lookup.sportLeagueUrlSegment, lookup.urlSegment]);
     const { value: page, changeAt } = await readCurrent(caches.pages, { key, changeAtOf: (view, readAt) => eventPagesChangeAt(shownViews(view), readAt), compute: () => service.getPage(lookup) }, clock());
     keepPublicUntil(reply, changeAt);
     return { eventPage: toEventPageDto(page), nextUp: page.nextUp === null ? null : toEventPageDto(page.nextUp) };

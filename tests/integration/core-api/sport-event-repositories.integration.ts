@@ -343,7 +343,7 @@ describe('SportEventRepository — writes', () => {
     // The sync dates the slot later than the event's computed start (a game moved later).
     const { id: laterSlotId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: slotOfEventWhere(startLater.id), select: { id: true } });
     await dateSyncedSlot(getPrisma(), laterSlotId, { startsAt: new Date('2026-06-08T12:00:00.000Z'), endsAt: new Date('2026-06-08T15:00:00.000Z') });
-    // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    // Its lock follows its start, as the lock-time step of the sync's write moves it (#3078).
     await refreshEventLocks([startLater.id]);
 
     const found = await events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]);
@@ -1334,7 +1334,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   it('queues one job per event, scoped to that event, however often it sweeps, until a worker claims it, then the next sweep queues a fresh try', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
-    const { scheduler, jobs } = sweeper();
+    const { scheduler } = sweeper();
 
     await scheduler.runSweep();
     await scheduler.runSweep();
@@ -1342,7 +1342,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     // A job is due from when it was written, on the real clock.
     const claimedAt = new Date();
-    await jobs.claimDue({ now: claimedAt, limit: 5, leaseUntil: new Date(claimedAt.getTime() + 5 * 60 * 1000) });
+    await integrationOwners().jobQueue.jobDelivery.claimDue({ now: claimedAt, limit: 5, leaseUntil: new Date(claimedAt.getTime() + 5 * 60 * 1000) });
     await scheduler.runSweep();
 
     const queued = await releaseJobs();

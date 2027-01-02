@@ -43,8 +43,8 @@ export function describeSquadCup(cup: SquadCupDto, locale: string): string {
 }
 
 /** A trophy's icon tone: a league championship's stands out from a cup's. */
-export const TROPHY_TONE: Readonly<Record<TrophyKind, 'muted' | 'primary'>> = {
-  [TrophyKind.CHAMPIONSHIP]: 'primary',
+export const TROPHY_TONE: Readonly<Record<TrophyKind, 'muted' | 'accent'>> = {
+  [TrophyKind.CHAMPIONSHIP]: 'accent',
   [TrophyKind.CUP]: 'muted',
 };
 

@@ -20,11 +20,8 @@
 import type { EventChange, EventDerivations } from '../../events/event-derivations';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import {
-  LiveScoreResultSchema,
-  type LiveScoreResult,
-} from '@poolmaster/shared/dto';
-import { providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus, isEventStanding } from '@poolmaster/shared/domain';
+import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import { providerRowOf, type ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus, isEventStanding } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from './sync-write-diagnostics';
@@ -32,19 +29,11 @@ import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import type { DomainEvents } from '../../domain-events';
 import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWritePorts, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
+import type { ProviderLiveScores } from './provider-interface';
 import { countLiveScoreUpdates } from './live-score-count';
+import { LiveScoreValidationError, usableLiveScoresOf, type UsableLiveScores } from './usable-live-scores';
 
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-
-export class LiveScoreValidationError extends Error {
-  /** Activity's Error column (#1861). */
-  readonly jobErrorType = JobErrorType.BAD_DATA;
-
-  constructor(reason: string, public readonly issues: unknown) {
-    super(`LiveScoreResult failed Zod validation: ${reason}`);
-    this.name = 'LiveScoreValidationError';
-  }
-}
 
 export interface LiveScorePublisherDeps {
   /** What the event's scoring family writes through (#3004); the publisher reads its event through `sportEvents`. */
@@ -139,32 +128,71 @@ export interface LiveScoreScope {
   sportEventId: string;
 }
 
+/** What a batch's write did, with the provider's rows it used and, in its change rows, those it could not. */
+export interface PublishedLiveScores extends LiveScorePersistenceResult {
+  /** How many of the provider's rows passed their check (`UsableLiveScores.usedRows`), whether or not the event took them. */
+  usedRows: number;
+}
+
 /**
- * Validate and persist into the event the sync is about. Returns event-side persistence diagnostics for
+ * Checks a batch row by row and persists what reads into the event the sync is about (#4494). A row
+ * that does not read is a FAILED change row, and the family's writer is told which they are; a
+ * batch none of whose rows reads writes nothing. Returns event-side persistence diagnostics for
  * normalized round and standing rows; skipped provider rows are counted in
  * stats but are not written as fake diagnostic entities.
  */
 export async function publishLiveScoreUpdate(
-  result: LiveScoreResult,
+  result: ProviderLiveScores,
+  scope: LiveScoreScope,
+  deps: LiveScorePublisherDeps,
+): Promise<PublishedLiveScores> {
+  const usable = usableScoresOrThrow(result, deps);
+  const { usedRows, failedRows } = usable;
+  if (failedRows.length > 0) {
+    deps.logger?.warn(
+      { action: 'liveScore.publish.rowsFailed', data: { providerCode: deps.providerCode, sportEventId: scope.sportEventId, usedRows, failedRows: failedRows.map(({ externalId, error }) => ({ externalId, error })) } },
+      'Set aside live-score rows that could not be read; the rest are written',
+    );
+  }
+  const written = usedRows === 0 && failedRows.length > 0
+    ? unwritten(countLiveScoreUpdates(usable.scores))
+    : await persistUsable(usable, scope, deps);
+  return {
+    ...written,
+    usedRows,
+    ...(failedRows.length > 0 && { writeDiagnostics: summarizeSyncWriteRows([...failedRows, ...written.writeDiagnostics.rows]) }),
+  };
+}
+
+function usableScoresOrThrow(result: ProviderLiveScores, deps: Pick<LiveScorePublisherDeps, 'providerCode' | 'logger'>): UsableLiveScores {
+  try {
+    return usableLiveScoresOf(result, deps.providerCode);
+  } catch (error) {
+    if (error instanceof LiveScoreValidationError) {
+      deps.logger?.error(
+        { action: 'liveScore.publish.validationFailed', data: { providerCode: deps.providerCode, issues: error.issues } },
+        'Rejected LiveScoreResult that failed schema validation',
+      );
+    }
+    throw error;
+  }
+}
+
+/** What a batch answers that wrote nothing: every update skipped, and its change rows where it has any. */
+function unwritten(updatesReturned: number, writeDiagnostics: SyncWriteDiagnostics = emptySyncWriteDiagnostics()): LiveScorePersistenceResult {
+  return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics, changed: [] };
+}
+
+/** Writes a batch's checked rows into the event, where the event takes them. */
+async function persistUsable(
+  usable: UsableLiveScores,
   scope: LiveScoreScope,
   deps: LiveScorePublisherDeps,
 ): Promise<LiveScorePersistenceResult> {
-  // 1. Validate before anything is persisted.
-  const parsed = LiveScoreResultSchema.safeParse(result);
-  if (!parsed.success) {
-    deps.logger?.error(
-      {
-        action: 'liveScore.publish.validationFailed',
-        data: { providerCode: deps.providerCode, issues: parsed.error.issues },
-      },
-      'Rejected LiveScoreResult that failed schema validation',
-    );
-    throw new LiveScoreValidationError('schema mismatch', parsed.error.issues);
-  }
-  const validated = parsed.data;
+  const validated: LiveScoreResult = usable.scores;
   const updatesReturned = countLiveScoreUpdates(validated);
 
-  // 2/3. The event the sync is about (#2182), never one re-found by the provider's id for it: one
+  // The event the sync is about (#2182), never one re-found by the provider's id for it: one
   // provider event can reach several competitions' events (#2154). With its league and sport,
   // through its Season, then the per-category persistence path.
   // The event's lock first (#3005): whether the event takes scores is decided on its status, which
@@ -181,13 +209,7 @@ export async function publishLiveScoreUpdate(
       'Skipping live-score persistence — the event the sync is about is gone',
     );
     // The WARN above is the diagnostic record.
-    return {
-      updatesReturned,
-      updatesPersisted: 0,
-      updatesSkipped: updatesReturned,
-      writeDiagnostics: emptySyncWriteDiagnostics(),
-      changed: [],
-    };
+    return unwritten(updatesReturned);
   }
 
   // A championship year that is closing or settled takes no result (#4017), whatever the event's own
@@ -198,13 +220,7 @@ export async function publishLiveScoreUpdate(
       'Skipping live-score persistence — the event\'s championship year is closing or settled',
     );
     await raiseUnwrittenResults(deps, sportEvent, validated, ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED);
-    return {
-      updatesReturned,
-      updatesPersisted: 0,
-      updatesSkipped: updatesReturned,
-      writeDiagnostics: summarizeSyncWriteRows([{ entityType: SyncWriteSubject.SPORT_EVENT, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: deps.providerCode, internalId: sportEvent.id }]),
-      changed: [],
-    };
+    return unwritten(updatesReturned, summarizeSyncWriteRows([{ entityType: SyncWriteSubject.SPORT_EVENT, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: deps.providerCode, internalId: sportEvent.id }]));
   }
 
   // A live score is accepted while its event takes scores (`eventTakesScores`): scheduled, since the
@@ -221,13 +237,7 @@ export async function publishLiveScoreUpdate(
       'Skipping live-score persistence — the event takes no scores now',
     );
     if (sportEvent.status === SportEventStatus.COMPLETED) await raiseUnwrittenResults(deps, sportEvent, validated, ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED);
-    return {
-      updatesReturned,
-      updatesPersisted: 0,
-      updatesSkipped: updatesReturned,
-      writeDiagnostics: emptySyncWriteDiagnostics(),
-      changed: [],
-    };
+    return unwritten(updatesReturned);
   }
 
   // The event's scoring family writes the batch into its own result rows (#606), and only a
@@ -238,7 +248,7 @@ export async function publishLiveScoreUpdate(
   }).liveScores;
   const acceptedCategory = writer?.category ?? null;
   const target: LiveScoreTargetEvent = { id: sportEvent.id, fieldSource: sportEvent.fieldSource };
-  const write = writer === null ? null : writeFor(writer, deps, target, validated);
+  const write = writer === null ? null : writeFor(writer, deps, target, usable);
   if (write === null) {
     deps.logger?.warn(
       {
@@ -253,13 +263,7 @@ export async function publishLiveScoreUpdate(
       },
       'Skipping live-score persistence — the event\'s scoring family does not accept this live-score category',
     );
-    return {
-      updatesReturned,
-      updatesPersisted: 0,
-      updatesSkipped: updatesReturned,
-      writeDiagnostics: emptySyncWriteDiagnostics(),
-      changed: [],
-    };
+    return unwritten(updatesReturned);
   }
   // What the batch changed is derived once per event it reached (#3111), never once per game it
   // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
@@ -403,11 +407,11 @@ function writeFor(
   writer: LiveScoreWriter,
   deps: LiveScoreWriteDeps,
   event: LiveScoreTargetEvent,
-  result: LiveScoreResult,
+  usable: UsableLiveScores,
 ): (() => Promise<LiveScorePersistenceResult>) | null {
-  if (writer.category === 'GOLF' && result.category === 'GOLF') return () => writer.persist(deps, event, result);
-  if (writer.category === 'GAME' && result.category === 'GAME') return () => writer.persist(deps, event, result);
-  if (writer.category === 'RACE' && result.category === 'RACE') return () => writer.persist(deps, event, result);
+  if (writer.category === 'GOLF' && usable.category === 'GOLF') return () => writer.persist(deps, event, usable.scores, usable.unread);
+  if (writer.category === 'GAME' && usable.category === 'GAME') return () => writer.persist(deps, event, usable.scores, usable.unread);
+  if (writer.category === 'RACE' && usable.category === 'RACE') return () => writer.persist(deps, event, usable.scores, usable.unread);
   return null;
 }
 

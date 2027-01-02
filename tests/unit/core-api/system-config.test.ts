@@ -8,7 +8,7 @@ import { readMailSettings, readSystemConfig, SystemConfigError } from '../../../
 import { backgroundJobRunnerTuning } from '../../../packages/core-api/src/composition/background-job-runner-tuning';
 import { emailTemplateOf } from '../../support/email-template-definitions';
 
-const SECRET = 'a-secret-nobody-should-read';
+const SECRET = 'a-secret-nobody-should-ever-read-in-a-log';
 /** What every start needs, wherever it is. */
 const REQUIRED = { POOLMASTER_ENVIRONMENT: 'development', JWT_SECRET: SECRET, DATABASE_URL: `postgresql://app:${SECRET}@db.example:5432/app` };
 const read = (env: Record<string, string> = {}) => readSystemConfig({ ...REQUIRED, ...env });
@@ -31,6 +31,7 @@ describe('readSystemConfig', () => {
       pollMs: 10_000,
       leaseMs: 300_000,
       concurrency: 2,
+      itemConcurrency: 2,
       shutdownGraceMs: 10_000,
     });
   });
@@ -65,6 +66,23 @@ describe('readSystemConfig', () => {
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
   });
 
+  it.each(['0', '21', 'two'])('refuses to start with an item slot count of "%s" where a whole number from 1 to 20 belongs', (value) => {
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
+  });
+
+  it('refuses to start when the job slots and item slots together would not leave requests their connections of the pool the database address states, and starts when they just fit', () => {
+    const pooled = { ...REQUIRED, DATABASE_URL: 'postgresql://app@db:5432/poolmaster?schema=public&connection_limit=8' };
+
+    expect(refusalOf({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '3' }))
+      .toContain('jobs.concurrency and jobs.itemConcurrency together (5) must leave database.requestConnections (4) of the 8 connections DATABASE_URL\'s connection_limit allows');
+    expect(read({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '2' }).tuning.jobs).toMatchObject({ concurrency: 2, itemConcurrency: 2 });
+    expect(read({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '3', SYSTEM_CONFIG_DATABASE_REQUEST_CONNECTIONS: '3' }).tuning.jobs.itemConcurrency).toBe(3);
+  });
+
+  it('refuses no slot count where the database address states no pool size, since the client then chooses it', () => {
+    expect(read({ SYSTEM_CONFIG_JOBS_CONCURRENCY: '20', SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '20' }).tuning.jobs).toMatchObject({ concurrency: 20, itemConcurrency: 20 });
+  });
+
   it('refuses to start when one wait in a list of waits is out of range', () => {
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000,,2000' })).toContain('SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS must be whole numbers');
   });
@@ -78,6 +96,13 @@ describe('readSystemConfig', () => {
 
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130000' })).toContain(lease);
     expect(read({ SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130001' }).tuning.timeout.leaseMs).toBe(130_001);
+  });
+
+  it('refuses to start when a stopping task would end before its jobs in flight have had their grace', () => {
+    const grace = 'jobs.shutdownGraceMs must be shorter than timeout.stopMs';
+
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_TIMEOUT_STOP_MS: '10000' })).toContain(grace);
+    expect(read({ SYSTEM_CONFIG_TIMEOUT_STOP_MS: '10001' }).tuning.timeout.stopMs).toBe(10_001);
   });
 
   it('refuses a password hash cost below 12, which would make a leaked password quicker to guess', () => {
@@ -105,6 +130,18 @@ describe('the credentials', () => {
         expect(refusalOf({ ...REQUIRED, BALLDONTLIE_API_KEY: 'key', POOLMASTER_ENVIRONMENT: environment, [name]: value })).toContain(`${name} is required and has no default`);
       }
     }
+  });
+
+  it('refuses to start anywhere on a signing secret under 32 characters, which could be guessed from one token, and never shows it', () => {
+    const short = 'x'.repeat(31);
+    for (const environment of ['development', 'qa']) {
+      const refusal = refusalOf({ ...REQUIRED, BALLDONTLIE_API_KEY: 'key', POOLMASTER_ENVIRONMENT: environment, JWT_SECRET: ` ${short} ` });
+      expect(refusal).toContain('JWT_SECRET must be at least 32 characters');
+      expect(refusal).not.toContain(short);
+    }
+
+    expect(read({ JWT_SECRET: 'x'.repeat(32) }).credentials.jwtSecret.reveal()).toBe('x'.repeat(32));
+    expect(refusalOf({ ...REQUIRED, JWT_SECRET: '' })).not.toContain('at least 32 characters');
   });
 
   it('refuses to start a deployed task without the feed\'s key, while a local one starts with the feed off', () => {

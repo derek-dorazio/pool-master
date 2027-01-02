@@ -4,6 +4,8 @@
  * a draft PGA TOUR golf event with one ranked golfer on its field and its one slot, inserted as the
  * sync would make it; every save goes through the routes.
  */
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, TierSetKind } from '@poolmaster/shared/domain';
@@ -49,9 +51,26 @@ describe('a root admin\'s field saves refused (#2683)', () => {
 
     expect(errorOf(await patch({ note: 'The league reseeded him.', participants: [{ sportEventParticipantId: entryId, seedNumber: 2 }] }))).toEqual([409, 'FIELD_ROW_VALUE_FROM_FEED']);
     expect(errorOf(await patch({ note: 'The league dropped his seed.', participants: [{ sportEventParticipantId: entryId, seedNumber: null }] }))).toEqual([422, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
-    expect(errorOf(await patch({ note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] }))).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    const unnoted = await patch({ note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] });
+    expect(errorOf(unnoted)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
     await expect(getPrisma().adminOverride.count({ where: { sportEventParticipantId: entryId } })).resolves.toBe(0);
+  });
+
+  it('refuses a field save whose note comes with no new value with 422 ADMIN_OVERRIDE_NOTE_UNUSED, naming the note, writing nothing (#4653)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event, entryId } = await draftGolfEvent(admin, { synced: true });
+    const patch = (note: string) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] } });
+    expect((await patch('The tour published his odds.')).statusCode).toBe(200);
+    const saved = await fieldAndTiers(event.id);
+
+    const noted = await patch('Checked again today.');
+
+    expect(errorOf(noted)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_UNUSED']);
+    expect(refusedFieldOf(noted.json<ErrorEnvelope>().error)).toBe('note');
+    await expect(fieldAndTiers(event.id)).resolves.toEqual(saved);
+    await expect(getPrisma().adminOverride.count({ where: { sportEventParticipantId: entryId } })).resolves.toBe(1);
   });
 
   it('refuses a save naming a row not on the event\'s field with 404 EVENT_PARTICIPANT_NOT_FOUND, and a move into a tier the set lacks with 422 UNKNOWN_TIER_KEY', async () => {
@@ -115,6 +134,32 @@ describe('a root admin\'s tier saves refused (#2683)', () => {
     expect(errorOf(await assign([{ sportEventParticipantId: entryId, tierKey: 'Z', tierOrderIndex: 0 }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
     expect(errorOf(await assign([{ sportEventParticipantId: randomUUID(), tierKey: 'A', tierOrderIndex: 0 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
+  });
+
+  it('refuses a drag-and-drop move to another tier with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, naming the request\'s note, writing nothing (#4637)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event, entryId, slotRoute } = await draftGolfEvent(admin);
+    const before = await fieldAndTiers(event.id);
+
+    const unnoted = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: null, assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
+
+    expect(errorOf(unnoted)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
+    await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
+  });
+
+  it('refuses a drag-and-drop save that moves no golfer but carries a note with 422 ADMIN_OVERRIDE_NOTE_UNUSED, naming the note, writing nothing (#4653)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event, entryId, slotRoute } = await draftGolfEvent(admin);
+    const assign = (note: string) => getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note, assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
+    expect((await assign('The tour posted it.')).statusCode).toBe(200);
+    const saved = await fieldAndTiers(event.id);
+
+    const noted = await assign('Checked again today.');
+
+    expect(errorOf(noted)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_UNUSED']);
+    expect(refusedFieldOf(noted.json<ErrorEnvelope>().error)).toBe('note');
+    await expect(fieldAndTiers(event.id)).resolves.toEqual(saved);
   });
 
   it('refuses a hand tier move, dragged or saved in the grid, for a golfer out of the field with 409 FIELD_ROW_NOT_IN_FIELD, writing nothing: a withdrawn row keeps the tier it had (#3708)', async () => {

@@ -1,5 +1,5 @@
-import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobStartedAs, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
-import type { BackgroundJobItemsAnswer } from './background-job-items';
+import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobStep, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobStartedAs, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
+import type { BackgroundJobItemsAnswer, ItemCounts } from './background-job-items';
 import type { BackgroundJobTypeDefinition } from './background-job-type-definition';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
@@ -32,6 +32,13 @@ export interface BackgroundJob {
   result?: BackgroundJobResult;
   /** How many of its items were not done on its latest try (#4476). A figure beside the status, never the deciding fact. */
   itemErrorCount: number;
+  /**
+   * Which step a job with items is at (#4552): unset for a type with none. The job runner reads it
+   * to run the step it claimed; nothing else decides anything from it (`jobDueFor` says what is due).
+   */
+  step?: BackgroundJobStep;
+  /** How many items its list saved (#4552): written once with the list and never changed. Unset until then. */
+  itemCount?: number;
   /** What started it (#1861). */
   trigger: JobTrigger;
   /** Why it was queued (#4529): stated by the door that built its request. */
@@ -88,6 +95,13 @@ export interface BackgroundJobOutcome {
   changedCount: number;
   heldBack?: JobErrorType;
   result?: BackgroundJobResult;
+  /**
+   * Of a job that reads a provider's feed (#4494): how many rows it used, and how many it could not
+   * and set aside. The runner ends the job by them (`endOfItems`), as the ledger ended its sync run,
+   * so the two never answer differently. The count is not kept on the job: a sync's is its run's
+   * `errorCount`, with each failed row and its reason among the run's change rows.
+   */
+  feedRows?: ItemCounts;
   /** Only a job type with items answers item errors (`BackgroundJobOutcomeWithItems`). */
   itemErrors?: never;
 }

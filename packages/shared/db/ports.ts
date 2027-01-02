@@ -291,7 +291,7 @@ export interface LeagueSetupFacts {
   hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
-  /** Whether the league has a favorite sport league (#2709). */
+  /** Whether the league has a favorite sport league (#2709) that is on; one turned off is kept but not counted (#4267). */
   hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
@@ -328,7 +328,9 @@ export interface LeagueFeatureSwitchRepository {
 
 /**
  * A league's favorite sport leagues (#2709): never a restriction, only an order and the event
- * emails' targets. A league with none favors nothing and hears about every sport league.
+ * emails' targets. A league with none favors nothing and hears about every sport league. A favorite
+ * whose sport league is turned off is kept but sleeps (#4267): no read answers it and no save drops
+ * it, and it is a favorite again once the sport league is back on.
  */
 export interface LeagueFavoriteSportLeagueRepository {
   /**
@@ -339,7 +341,10 @@ export interface LeagueFavoriteSportLeagueRepository {
   findByLeague(leagueId: string): Promise<string[]>;
   /** Each league's favorite sport league ids, in one read; a league with none is left out. */
   findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>>;
-  /** Replaces the league's favorites whole and sets how its commissioners hear about events, in one transaction. */
+  /**
+   * Replaces the league's favorites among the sport leagues that are on, leaving those turned off as
+   * they are, and sets how its commissioners hear about events, in one transaction.
+   */
   saveEventEmailSettings(leagueId: string, settings: { favoriteSportLeagueIds: readonly string[]; eventEmailDelivery: EventEmailDelivery }): Promise<void>;
 }
 
@@ -957,6 +962,11 @@ export interface SquadOwnerInvitationRepository {
   acceptPending(id: string, acceptance: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null>;
 }
 
+/** A league invitation with who sent it, as the commissioner's invite answers name them; `sender` is null once that account is deleted. */
+export interface SentLeagueInvitation extends LeagueInvitation {
+  sender: NamedPerson | null;
+}
+
 export interface LeagueInvitationRepository {
   /**
    * One league invitation, for its resend, its welcome email and rereading it after a refused accept.
@@ -966,11 +976,11 @@ export interface LeagueInvitationRepository {
   findById(id: string): Promise<LeagueInvitation | null>;
   /**
    * The league's outstanding invitations, newest first (#221, #1182): every PENDING invitation,
-   * plus email invites that went EXPIRED unaccepted, filtered in SQL.
+   * plus email invites that went EXPIRED unaccepted, filtered in SQL, each with its sender.
    * Don't use for: whether an address is already invited (`findPendingByEmails`), or one invitation
    * (`findById`).
    */
-  findOutstandingByLeague(leagueId: string): Promise<LeagueInvitation[]>;
+  findOutstandingByLeague(leagueId: string): Promise<SentLeagueInvitation[]>;
   /**
    * The league invitation behind an invite link, for its preview, its accept and revoking the link.
    * Don't use for: an invitation the caller holds the id of (`findById`), or a league's own code
@@ -982,20 +992,20 @@ export interface LeagueInvitationRepository {
    * Don't use for: the league's invitation list (`findOutstandingByLeague`).
    */
   findPendingByEmails(leagueId: string, emails: readonly string[]): Promise<LeagueInvitation[]>;
-  /** Creates the invitation in `LEAGUE_INVITATION_INITIAL_STATUS` (PENDING). */
-  create(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueInvitation>;
+  /** Creates the invitation in `LEAGUE_INVITATION_INITIAL_STATUS` (PENDING), answered with its sender. */
+  create(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<SentLeagueInvitation>;
   /**
    * `create` for several invitations in one write (#1173), answered in the order given. Each
    * comes with its id, so its invite email can be worked out before either is written (#1357).
    */
-  createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[]): Promise<LeagueInvitation[]>;
+  createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[]): Promise<SentLeagueInvitation[]>;
   /**
    * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
    * PENDING: an acceptance or revoke that committed after the caller's read won.
    */
   revokePending(id: string): Promise<LeagueInvitation | null>;
-  /** Gives a PENDING invitation a new code and expiry (a resend), guarded as `revokePending` is. */
-  renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null>;
+  /** Gives a PENDING invitation a new code and expiry (a resend), guarded as `revokePending` is, and answers it with its first sender. */
+  renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<SentLeagueInvitation | null>;
   /**
    * Counts one use of a PENDING invitation (#2405), in the database and only while it is under its
    * `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the row as the
@@ -1574,14 +1584,15 @@ export interface ContestRepository {
    */
   countCancellationReach(input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly Contest['status'][] }): Promise<{ pickContestCount: number; pickCount: number; squaresContestCount: number }>;
   /**
-   * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
-   * first: those covering it, but a contest played on one Game (squares), which goes live and
-   * settles with that Game. A finished slot's settle job fans out over them, in one read however
-   * many cover it. None for a slot that does not exist.
+   * The contests in any of these statuses that one Season slot runs (18.A), oldest first, each by
+   * id with its name: those covering it, but a contest played on one Game (squares), which goes
+   * live and settles with that Game. A finished slot's settle job lists them as its items (#4552),
+   * in one read however many cover it. None for a slot that does not exist.
+   * Don't use for: how many there are (`countCoveringSeasonSlot`).
    */
-  findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
+  findCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<{ id: string; name: string }[]>;
   /**
-   * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
+   * How many contests `findCoveringSeasonSlot` lists for the slot and statuses, and how many
    * leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
    * however many cover it.
    * Don't use for: the boards a field row's change moves (`countOnEvent`).
@@ -1594,7 +1605,7 @@ export interface ContestRepository {
    */
   countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
-   * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
+   * What finishing the slot reaches (#3300): `settles`, the contests `findCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
    * covered slot is already over, so they go final with it. Two counts, however many cover it.
    */
@@ -2108,8 +2119,9 @@ export interface ContestEntryRepository {
   findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]>;
   /**
    * The squad's entries in the contests, drafts included, in entry-number order within each
-   * contest (#1197): one read for a squad's entries across a league's current contests. Every row is
-   * the asked squad's, so none names it.
+   * contest (#1197): one read for a squad's entries across a league's current contests, or in the one contest
+   * whose entry list says where the reader's own stand (#4593). Every row is the asked squad's, so
+   * none names it.
    * Don't use for: every squad's entries (`findOnRosterBoards`, `findSubmittedOfContests`), or one
    * entry (`findById`).
    */

@@ -236,6 +236,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     // As the API answers them for the contest's status (#4386).
     canOpen: status === 'DRAFT',
     canDelete: status === 'DRAFT',
+    isBeingSetUp: status === 'DRAFT',
     resultsShown: status === 'ACTIVE' || status === 'COMPLETED',
     historyYear: status === 'COMPLETED' ? championshipYear : null,
     membersPick: true,
@@ -263,6 +264,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     entryReminder: null,
     isPickingOver: false,
     myEntryIds: [],
+    myFinishes: [],
     endsAt: null,
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',
@@ -341,6 +343,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     contestId: 'contest-1',
     squad: { id: 'team-1', name: 'Team One' },
     currentPick: null,
+    currentSlotStatus: null,
     name: 'Entry 1',
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'LOCKED' as const }],
     shownSlotId: 'contest-slot-event-1',
@@ -349,16 +352,15 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
     updatedAt: '2026-04-02T00:00:00.000Z',
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     ...overrides,
   };
 }
 
 /** An entry as the contest's entry list answers it: its name and its team, nothing it holds. */
 export function buildContestEntrySummary(overrides: Partial<ContestEntrySummaryDto> = {}): ContestEntrySummaryDto {
-  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, currentPick: null, ...overrides };
+  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, currentPick: null, currentSlotStatus: null, ...overrides };
 }
 
 /** A contest's room as the commissioner reads it, no entry named: what the draw state comes from. */
@@ -386,8 +388,8 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 }
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
-type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'salaryCap' | 'readinessStatus'>> & { endDate?: string | null };
-type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
+type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'salaryCap' | 'readinessStatus' | 'tierCount' | 'tieredRosterChoices' | 'tierSets'>> & { endDate?: string | null };
+type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'> & Partial<Pick<ContestConfigTemplateDto, 'templateKey' | 'name' | 'description' | 'isDefault'>>;
 
 type SetUpEvent = Pick<ServedEvent, 'id' | 'name' | 'weekName' | 'startDate'> & { endDate?: string | null };
 
@@ -414,7 +416,7 @@ export function setUpStartFixture(event: SetUpEvent, contestType: ContestType, o
 
 /** A preset a contest of the type can be set up from, with these starts, as the API sends it (#4569). */
 export function setUpPresetFixture(template: ServedTemplate, starts: CreateContestSetUpStartDto[]): CreateContestSetUpPresetDto {
-  return { templateId: template.id, templateKey: template.id, name: template.id, description: '', isDefault: false, starts };
+  return { templateId: template.id, templateKey: template.templateKey ?? template.id, name: template.name ?? template.id, description: template.description ?? '', isDefault: template.isDefault ?? false, starts };
 }
 
 /**
@@ -432,6 +434,13 @@ export function setUpTypeFixture(contestType: ContestType, presets: CreateContes
     presets,
     ...overrides,
   };
+}
+
+/** The tiers a contest of the type picks from on a served event: its player set's for a Clutch Card, its field's for a tiered contest, and none for the rest. */
+function tierSetOf(event: ServedEvent, contestType: ContestType): CreateContestSetUpStartDto['tierSet'] {
+  const players = event.tierSets?.find((set) => set.setKind === TierSetKind.PLAYER);
+  if (contestType === ContestType.CLUTCH_CARD) return players === undefined ? null : { tierCount: players.tierCount, tieredRosterChoices: players.tieredRosterChoices ?? [] };
+  return contestType === ContestType.TIERED ? { tierCount: event.tierCount ?? 0, tieredRosterChoices: event.tieredRosterChoices ?? [] } : null;
 }
 
 /** What a contest type waits for on a served event, as the API answers it, or null when a contest of it can be set up now. */
@@ -470,7 +479,7 @@ export async function setUpServedFrom(
       const row = event.contestOpenings.find((each) => each.contestType === contestType);
       if (row === undefined || row.opening === ContestOpening.CLOSED) continue;
       const setUpRefusal = setUpRefusalOf(event, contestType, row.opening);
-      const presets = setUpRefusal === null ? [setUpPresetFixture(template, [setUpStartFixture(event, contestType)])] : [];
+      const presets = setUpRefusal === null ? [setUpPresetFixture(template, [setUpStartFixture(event, contestType, { tierSet: tierSetOf(event, contestType) })])] : [];
       types.set(contestType, setUpTypeFixture(contestType, [...(types.get(contestType)?.presets ?? []), ...presets], { setUpRefusal }));
     }
   }

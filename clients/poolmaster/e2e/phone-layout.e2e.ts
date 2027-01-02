@@ -3,7 +3,7 @@ import type { CreateContestMenuResponse, LeagueContextResponse } from '@poolmast
 import { adminApiHeaders } from './helpers/admin-api';
 import { readAdminCredentials } from './helpers/admin-session';
 import { removeLeague, removeUser, type JourneyUser } from './helpers/journey-teardown';
-import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
+import { readCsrfToken, shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eEmail, e2eLeagueCode, e2eName, e2eUsername } from './helpers/test-marker';
 
@@ -110,7 +110,6 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
   });
 
   await test.step('creating a league fits the phone, and so does the league home with its header', async () => {
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await expectNoZoomingFields(page);
     await page.getByTestId('create-league-code').fill(leagueCode);
@@ -188,7 +187,6 @@ test('an invited member joins a league on a phone from the bar at the bottom of 
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, commissioner);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(leagueCode);
     await page.getByTestId('create-league-name').fill(e2eName('Phone join', runId));
@@ -196,9 +194,7 @@ test('an invited member joins a league on a phone from the bar at the bottom of 
     await expect(page.getByTestId('league-home')).toBeVisible();
     await page.goto(`/league/${leagueCode}/admin/invites`);
     const { invitation } = await submitAndRead<{ invitation: { inviteCode: string } }>(page, 'league-create-join-url', 'POST', `/api/v1/leagues/${league.id}/invite-link`);
-    const joinUrlField = page.getByTestId('league-join-url');
-    await expect(joinUrlField).toHaveValue(new RegExp(`/invite/${invitation.inviteCode}$`));
-    joinUrl = await joinUrlField.inputValue();
+    joinUrl = await shownJoinUrl(page, invitation.inviteCode);
   });
 
   // The member's own browser: a new context takes this file's phone settings.
@@ -233,6 +229,8 @@ test('a page opened from the foot of a long page opens at the top, and Back retu
   await page.getByTestId('app-shell-footer-how-to-play').tap();
   // The contest types are read from the API and fill most of the page: its foot is not in place before them.
   await expect(page.locator('[data-testid^="how-to-play-format-"]').first()).toBeVisible();
+  // The events coming up are a second read under them: a row arriving after the position is noted moves the foot down.
+  await page.waitForLoadState('networkidle');
   const plansLink = page.getByTestId('app-shell-footer-plans');
   await plansLink.scrollIntoViewIfNeeded();
   const leftAt = await scrolledTo();

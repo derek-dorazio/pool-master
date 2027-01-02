@@ -268,11 +268,14 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   }
 
   async resolveOpenOfSyncRun(
-    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string | null; provider: ProviderRowRef; syncKind: ProviderSyncKind },
+    question: { kinds: readonly ProviderSyncFindingKind[]; sportLeagueId: string; sportEventId: string | null; provider: ProviderRowRef; syncKind: ProviderSyncKind },
     resolvedAt: Date,
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.provider.id, syncKind: question.syncKind }),
+      where: {
+        kind: { in: [...question.kinds] }, status: ProviderSyncFindingStatus.OPEN,
+        sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.provider.id, syncKind: question.syncKind,
+      },
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -736,10 +739,10 @@ async function raiseIn(tx: TransactionClientFor<'ingestion'>, raises: readonly P
       data: { severity, ...(why === null ? {} : { reason: why.reason ?? null, reasonCount: why.reasonCount ?? null }), lastSeenAt: seenAt, seenCount: { increment: 1 } },
     });
   }
-  // A raise naming its run keeps it as the latest: a SYNC_FAILED finding, one run per raise.
+  // A raise naming its run keeps it as the latest: a SYNC_FAILED or SYNC_ROWS_FAILED finding, one run per raise.
   for (const { raise, row } of seenAgain) {
     if (raise.syncRunId === undefined || raise.syncRunId === null) continue;
-    // poolmaster-allow-query-in-loop: only a failed run's raise names its run, one finding per raise
+    // poolmaster-allow-query-in-loop: only a run's own outcome raise names its run, one finding per raise
     await tx.providerSyncFinding.update({ where: { id: row.id }, data: { syncRunId: raise.syncRunId } });
   }
   const resolved = seenAgain.filter(({ row }) => row.status === ProviderSyncFindingStatus.RESOLVED);

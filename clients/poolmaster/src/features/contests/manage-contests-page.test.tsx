@@ -497,6 +497,28 @@ describe('ManageContestsPage', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Open to league']);
   });
 
+  it('offers no Open to league on a contest in Set up when the API says it cannot open', async () => {
+    primeCommonMocks();
+    primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', canOpen: false, ...onEvent(masters) })]);
+
+    renderManageContestsPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
+
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View as members see it', 'Delete']);
+  });
+
+  it('says an open contest\'s entries close at its lock, not at its first start', async () => {
+    primeCommonMocks();
+    primeContests([buildContest({ id: 'contest-2', name: 'Heritage Tiers', status: 'OPEN', locksAt: '2099-04-08T12:00:00.000Z', startsAt: '2099-04-11T12:40:00.000Z', ...onEvent(heritage) })]);
+
+    renderManageContestsPage();
+
+    const row = await screen.findByTestId('manage-contests-row-contest-2');
+    const closes = await within(row).findAllByText(/^Entries close/);
+    for (const line of closes) expect(line).toHaveTextContent(/Apr 8|4\/8/);
+    expect(row).not.toHaveTextContent(/Apr 11|4\/11/);
+  });
+
   it('holds Open to league and Delete in an inactive league, each with the API\'s reason, and asks nothing', async () => {
     primeCommonMocks({ leagueActive: false });
     primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })]);

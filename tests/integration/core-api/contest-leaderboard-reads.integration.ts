@@ -412,6 +412,8 @@ describe('A leaderboard read narrowed to My entries or a search (#3173)', () => 
     const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId, undefined, { mine: true });
 
     expect(placesOf(board.entries)).toEqual([['Birdie Kings', 2]]);
+    // The count stays the whole board's: 2nd of 3, not of the one shown.
+    expect(board.entryCount).toBe(3);
   });
 
   it('answers the whole board for My entries when the viewer has no entry on it, as the board shows with the filter left on', async () => {
@@ -488,7 +490,7 @@ describe('A kept board shows the names its teams and participants hold now (#391
     getApp().inject({ method: 'PATCH', url: `/api/v1/leagues/${leagueId}/squads/${squadId}`, headers, payload: { name } });
   const renameParticipant = async (participantId: string, name: string) => {
     const admin = await createTestUser({ isRootAdmin: true });
-    return getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${participantId}`, headers: admin.headers, payload: { name, note: 'The name the tour uses.' } });
+    return getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${participantId}`, headers: admin.headers, payload: { name } });
   };
 
   async function liveBoard() {

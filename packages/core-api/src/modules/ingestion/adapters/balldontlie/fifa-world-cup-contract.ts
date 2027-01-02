@@ -101,11 +101,6 @@ export const fifaMatchSchema = z.object({
 });
 export type FifaMatch = z.infer<typeof fifaMatchSchema>;
 
-export const fifaMatchListSchema = z.object({
-  data: z.array(fifaMatchSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * The World Cup's row of the games endpoint table (#2182, 10h.3a): an edition's matches, each
  * knockout match's code its stage's place in the vendor's order of the edition's stages (`POST:n`),
@@ -118,7 +113,7 @@ export const fifaMatchListSchema = z.object({
  */
 export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
   path: BALLDONTLIE_PATHS.worldcup.games,
-  schema: fifaMatchListSchema,
+  schema: fifaMatchSchema,
   season: { param: 'seasons[]', list: true },
   query: {},
   seasonType: { field: 'group', spellings: [{ value: null, seasonType: ProviderSeasonType.POSTSEASON }, { value: undefined, seasonType: ProviderSeasonType.POSTSEASON }] },

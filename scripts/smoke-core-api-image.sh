@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # #180 — build the core-api image, run it against a real Postgres, and check that /health
-# answers and /version reports the version baked in at build time. This is the only check
+# answers and /version reports the version baked in at build time, then stop it and check it
+# exits by itself. This is the only check
 # that proves version-info.json travels with the image and that the container starts from
 # `node dist/index.js` with nothing but its runtime environment.
 #
@@ -59,3 +60,14 @@ if [ "$REPORTED" != "$VERSION" ]; then
   exit 1
 fi
 echo "core-api image serves /health and reports version ${VERSION}"
+
+# #4685 — ECS stops a task with SIGTERM and kills it 30 s later. The node process is the
+# container's first here as it is there, so this proves it hears the signal and ends by itself.
+docker stop --time 30 "$CONTAINER" > /dev/null
+EXIT_CODE=$(docker inspect --format '{{.State.ExitCode}}' "$CONTAINER")
+if [ "$EXIT_CODE" != "0" ]; then
+  echo "::error::core-api exited with ${EXIT_CODE} when told to stop, expected 0 (137 is killed after 30 s)"
+  docker logs "$CONTAINER" || true
+  exit 1
+fi
+echo "core-api image stops by itself when told to"

@@ -1,0 +1,8 @@
+{
+  "$owners": {
+    "listProviderSyncFindings": "epic #3280: #3309: listFindings (one list over sync findings, failed jobs and failed emails)",
+    "ProviderSyncFindingListResponse": "epic #3280: #3309: FindingsListResponse"
+  },
+  "listProviderSyncFindings": 0,
+  "ProviderSyncFindingListResponse": 0
+}

@@ -13,6 +13,7 @@
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { START_END_DATE_REQUEST } from './provider-slot-places';
+import { readEachRow } from './vendor-row';
 import { readRoster } from './roster-read';
 import { wnbaGameListSchema, wnbaPlayerListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
 import { participantFeedId } from './participant-feed-id';
@@ -72,13 +73,12 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
 export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly standings: string; readonly activePlayers: string }): PlayoffsSource {
   return {
     dateRequest: START_END_DATE_REQUEST,
-    async games(season, filter) {
-      const games = await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, wnbaGameListSchema);
-      return games.map((game) => toWnbaPlayoffGame(game, paths.games));
-    },
+    games: async (season, filter) => readEachRow(
+      await client.getAllRows(paths.games, { 'seasons[]': [season], ...filter }, wnbaGameListSchema.shape.data.element),
+      (game) => toWnbaPlayoffGame(game, paths.games),
+    ),
     async teams() {
-      const page = await client.get(paths.teams, {}, wnbaTeamListSchema);
-      return page.data.map((team) => toWnbaPlayoffTeam(team, paths.teams));
+      return readEachRow(await client.getRows(paths.teams, {}, wnbaTeamListSchema.shape.data.element), (team) => toWnbaPlayoffTeam(team, paths.teams));
     },
     async seeds(season) {
       const page = await client.get(paths.standings, { season }, wnbaStandingListSchema);

@@ -37,7 +37,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildProviderMapping, buildSportLeague, buildUser } from '../../factories';
-import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
 import { toBoardReadResponse } from '../../../packages/core-api/src/mappers/contest-board.mapper';
@@ -341,12 +341,12 @@ describe('auth mappers', () => {
 
     const dto = toAuthResponse(user, tokens);
 
-    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+    expect(dto.tokens).toEqual({ accessToken: 'a', csrfToken: 'c' });
     expect(dto.user.id).toBe('u1');
   });
 
   it('answers a refresh with the new tokens, never the session id', () => {
-    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', csrfToken: 'c' });
   });
 });
 
@@ -437,9 +437,10 @@ describe('toLeagueDto', () => {
     expect(toLeagueDto(league(undefined), entitlements, null).description).toBeNull();
   });
 
-  it('sends the points and championship profiles the league is on, by id', () => {
+  it('sends the championship profile the league is on by id, and no points profile, which the championship profiles read answers', () => {
     const dto = toLeagueDto(league(undefined), entitlements, null);
-    expect([dto.platformPointsProfileId, dto.platformChampionshipProfileId]).toEqual([STANDARD_PROFILE.id, ALL_CONTESTS_PROFILE.id]);
+    expect(dto.platformChampionshipProfileId).toBe(ALL_CONTESTS_PROFILE.id);
+    expect(dto).not.toHaveProperty('platformPointsProfileId');
   });
 });
 
@@ -583,6 +584,7 @@ describe('toGamePicksResponse', () => {
     tiebreakerMatchId: null,
     tiebreakerValue: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
+    tiebreakerRefusal: 'LOCKED',
     points: null,
     maxPossiblePoints: null,
     games,
@@ -603,10 +605,11 @@ describe('toGamePicksResponse', () => {
     expect(toGamePicksResponse(view([], null)).slate).toBeNull();
   });
 
-  it('sends a game with no pick as a null pick, and the contest\'s tiebreaker with its range', () => {
+  it('sends a game with no pick as a null pick, and the contest\'s tiebreaker with its range and why it takes no guess', () => {
     const dto = toGamePicksResponse(view([game({})], null));
 
     expect(dto.tiebreaker).toEqual({ kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 });
+    expect(dto.tiebreakerRefusal).toBe('LOCKED');
     expect(dto.games[0]).toEqual(expect.objectContaining({ sportEventRoundMatchId: 'm1', matchNumber: 3, kickoff: ISO, pick: null }));
   });
 

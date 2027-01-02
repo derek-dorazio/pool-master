@@ -1,3 +1,4 @@
+import { allReadSlate } from '../../support/feed-rows';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -102,11 +103,11 @@ import {
 import type {
   ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { fixtureTourId, freshEventEdition, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -129,9 +130,12 @@ import { requestJobStart } from '../../../packages/core-api/src/plugins/request-
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { ROUTE_UNIT_OF_WORK, TEST_JWT_CREDENTIAL, TEST_TUNING } from '../../support/system-config';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 function emptyLiveScorePersistenceResult() {
   return {
+    usedRows: 0,
     updatesReturned: 0,
     updatesPersisted: 0,
     changed: [],
@@ -157,8 +161,8 @@ class OperationalContractProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return [
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate([
       {
         externalId: 'event-1',
         idKind: ProviderEventIdKind.EVENT,
@@ -172,7 +176,7 @@ class OperationalContractProvider implements SportDataProvider {
         rounds: 4,
         providerSlots: [],
       },
-    ];
+    ]);
   }
 
   async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
@@ -181,6 +185,7 @@ class OperationalContractProvider implements SportDataProvider {
     }
 
     return {
+      failedRows: [], unreadGames: [],
       externalId: 'event-1',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: this.providerCode,
@@ -217,8 +222,8 @@ class OperationalContractProvider implements SportDataProvider {
     };
   }
 
-  async getLiveScores(): Promise<LiveScoreResult> {
-    return { category: 'GOLF', externalEventId: 'unused', rounds: [] };
+  async getLiveScores(): Promise<ProviderLiveScores> {
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'unused', rounds: [] };
   }
 }
 
@@ -231,9 +236,9 @@ class EmptyDiagnosticsProvider extends OperationalContractProvider implements Pr
     return this.payloads.beginProviderPayloadCapture();
   }
 
-  override async getLiveScores(): Promise<LiveScoreResult> {
+  override async getLiveScores(): Promise<ProviderLiveScores> {
     this.payloads.record('/test/scores', 18, { contestants: [] });
-    return { category: 'GOLF', externalEventId: 'empty-diagnostics-event', rounds: [] };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'empty-diagnostics-event', rounds: [] };
   }
 }
 
@@ -254,18 +259,18 @@ class TourSlateContractProvider extends OperationalContractProvider {
     this.providerCode = SYNCED_PROVIDER_CODE;
   }
 
-  override async getUpcomingEvents(): Promise<SportEvent[]> {
+  override async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
     const event = (externalId: string, name: string, providerLeagueCode: string, day: string): SportEvent => {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
       return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }], providerLeagueCode };
     };
-    return [
+    return allReadSlate([
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
       event(`${this.tour}-bravo`, `${this.tour} Bravo Classic`, 'pga', '2085-04-09'),
       event(`${this.tour}-other`, `${this.tour} Other Tour Event`, 'lpga', '2085-05-07'),
-    ];
+    ]);
   }
 }
 
@@ -296,11 +301,13 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const registry = new ProviderRegistry();
   if (provider) registry.register(provider);
   const eventSyncJobs = integrationEventSyncJobs(registry, {
-    onEventDetail: async () => ({ writeDiagnostics: emptySyncWriteDiagnostics() }),
+    onEventDetail: async () => ({ usedRows: 0, writeDiagnostics: emptySyncWriteDiagnostics() }),
     onLiveScores: async () => emptyLiveScorePersistenceResult(),
   });
   const backgroundJobs = integrationBackgroundJobs();
   const providerRows = integrationProviderSettings(getAppPrisma(), registry);
+  // One ledger marks the run and records its outcome, as the app wires it.
+  const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const ingestionService = new IngestionService({
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
@@ -312,9 +319,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     webhooks: providerRows.webhooks,
     jobHistory: integrationOwners().jobQueue.backgroundJobs,
     syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
+    syncRunLedger: runLedger,
   });
-  // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
@@ -1644,14 +1650,14 @@ describe('Contract verification (root admin)', () => {
         expect(res.statusCode).toBe(200);
         return ActivityListResponseSchema.parse(res.json()).jobs;
       };
-      // The sync; each event it created has its locks worked out in the sync's own write, so no lock job is queued (#3117).
+      // The sync; each event it created has its locks worked out in the sync's own write, so no job is queued for them (#3117).
       const syncOf = (read: readonly { type: string; status: string }[]) => read.find((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       let all = await readActivity();
       for (let tries = 0; syncOf(all)?.status !== 'SUCCEEDED' && tries < 50; tries += 1) {
         await new Promise((resolve) => { setTimeout(resolve, 100); });
         all = await readActivity();
       }
-      expect(all.filter((each) => each.type === 'REFRESH_EVENT_LOCKS')).toEqual([]);
+      expect(all.filter((each) => each.type === 'REFRESH_EVENT_DERIVATIONS')).toEqual([]);
       const jobs = all.filter((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       expect(jobs).toHaveLength(1);
       const [job] = jobs;

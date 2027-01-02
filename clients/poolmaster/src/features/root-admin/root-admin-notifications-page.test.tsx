@@ -209,6 +209,7 @@ describe('Notifications page: the list of emails', () => {
 
 describe('Notifications page: turning an email on or off', () => {
   it('switches the email off in the email settings, sending the version it was read at', async () => {
+    getSettingsGroupMock.mockResolvedValue({ data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-18T12:00:00.000Z', updatedBy: ADMIN } });
     updateSettingsGroupMock.mockImplementation(({ body }: { body: { value: typeof EMAIL_DEFAULTS } }) => Promise.resolve({
       data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-19T13:00:00.000Z', updatedBy: ADMIN, value: body.value },
     }));
@@ -225,10 +226,31 @@ describe('Notifications page: turning an email on or off', () => {
       path: { key: 'EMAIL_CONFIG' },
       body: {
         key: 'EMAIL_CONFIG',
-        expectedUpdatedAt: null,
+        expectedUpdatedAt: '2026-11-18T12:00:00.000Z',
         value: { ...EMAIL_DEFAULTS, templates: { ...EMAIL_DEFAULTS.templates, CONTEST_RESULTS: false } },
       },
     }));
+  });
+
+  it('shows the email as Off in the list once its switch is saved', async () => {
+    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
+    renderPage();
+    const dialog = await openEmail('CONTEST_RESULTS');
+    listSystemEmailsMock.mockResolvedValue({ data: { emails: [{ ...RESULTS, status: 'OFF' }, STANDINGS_OFF, PASSWORD_RESET] } });
+
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-on'));
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-save'));
+
+    expect(await within(screen.getByTestId('root-admin-system-emails-row-CONTEST_RESULTS')).findByText('Off')).toBeInTheDocument();
+  });
+
+  it('says in the row\'s form that nothing is sent while all email is off', async () => {
+    getSettingsGroupMock.mockResolvedValue({ data: { ...DEFAULT_EMAIL, value: { ...EMAIL_DEFAULTS, enabled: false } } });
+    renderPage();
+
+    const dialog = await openEmail('CONTEST_RESULTS');
+
+    expect(dialog).toHaveTextContent('"Send system email" is off in Email settings, so no email is sent whatever its status.');
   });
 
   it('stays open and says why when someone else saved the settings first', async () => {
@@ -287,6 +309,7 @@ describe('Notifications page: an email\'s latest send', () => {
     await pressRowAction('CONTEST_RESULTS', 'send-to-me');
 
     expect(await screen.findByText('Waiting to be sent. Check your inbox in a few minutes.')).toBeInTheDocument();
+    await waitFor(() => expect(listSystemEmailsMock).toHaveBeenCalledTimes(2));
     expect(sendSystemEmailLatestSendToMeMock.mock.calls[0][0]).toEqual(expect.objectContaining({ path: { templateKey: 'CONTEST_RESULTS' } }));
   });
 

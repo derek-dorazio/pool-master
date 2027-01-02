@@ -168,7 +168,7 @@ done
 
    Each hit outside a migration or a deliberate historical note is a leftover: blocking when
    this slice owns it, a linked ticket when a later one does. Confirm the PR lowered or
-   deleted the name's entry in `scripts/retired-names.json` (`rules:check:retired-names`
+   deleted the name's entry in its retired names file, `scripts/retired-names/<ticket number>.json` or the old `scripts/retired-names.json` (`rules:check:retired-names`
    fails a count that dropped without it, but not one the slice forgot to remove).
 4. **Search for the old computation by what it computes**, not by its name, for each fact
    the slice moves into the model (`rules/review-triggers.md` §9 item 5).

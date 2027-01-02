@@ -30,9 +30,9 @@ export interface ProviderWebhooksModuleOptions {
   /** Starts the syncs a delivery asks for (#3152), recorded as WEBHOOK by the delivery's job start. */
   jobs: Pick<JobStarter, 'enqueueAll'>;
   /** The signing secret while BALLDONTLIE's webhooks are on (#1997); while they are off, every delivery is refused. */
-  webhooks: Pick<ProviderWebhookSwitch, 'activeSecret'>;
+  webhooks: Pick<ProviderWebhookSwitch, 'activeSecret' | 'isSecretSet'>;
   /**
-   * BALLDONTLIE's row, read once per delivery (#3383): whether its webhooks are on, and its
+   * BALLDONTLIE's row, read once per delivery while a signing secret is set (#3383): whether its webhooks are on, and its
    * enabled leagues, which say which notifications are acted on.
    */
   providers: Pick<ProviderSettingsRepository, 'findByCode'>;
@@ -66,7 +66,10 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
   const signedWithEndpointSecret: DeliveryVerifier = {
     async verify(request: FastifyRequest): Promise<void> {
       const logger = request.contextLogger;
-      const provider = await opts.providers.findByCode(ProviderCode.BALLDONTLIE);
+      // With no secret set no delivery can be admitted, so none costs a read (#4620).
+      const provider = opts.webhooks.isSecretSet(ProviderCode.BALLDONTLIE)
+        ? await opts.providers.findByCode(ProviderCode.BALLDONTLIE)
+        : null;
       if (provider !== null) providerRows.set(request, provider);
       const secret = opts.webhooks.activeSecret(provider);
       const check = secret === null

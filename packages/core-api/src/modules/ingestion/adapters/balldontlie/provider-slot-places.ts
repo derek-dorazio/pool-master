@@ -9,7 +9,9 @@
 
 import { earliestStart, latestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision, DAY_MS } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
-import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
+import type { BalldontlieClient, BalldontlieQuery, UnreadVendorRow, VendorRows } from './balldontlie-client';
+import { fieldsOf, unreadGame } from './vendor-row';
+import type { UnreadSlateGame } from '../../core/provider-interface';
 
 /**
  * How a games endpoint is asked for the games of some season types (#2442): the parameter, whether
@@ -51,9 +53,9 @@ export function seasonTypeReads(request: SeasonTypeRequest | undefined, seasonTy
  * fields give its place. Data only, the vendor's own words: no league is a branch anywhere.
  */
 export interface GamesEndpoint<Row> {
-  /** The league's games path, and the schema its pages are checked against. */
+  /** The league's games path, and the schema each of its rows is checked against. */
   path: string;
-  schema: z.ZodType<BalldontliePage<Row>>;
+  schema: z.ZodType<Row>;
   /** The parameter naming the season, and whether the endpoint takes it as a list (`seasons[]`). */
   season: { param: string; list: boolean };
   /** The parameters every read of the season's games sends. */
@@ -111,7 +113,8 @@ function placeIn(field: unknown, name: string): unknown {
  * The games of a league's season whose place is one of `places` (#2182), and those no place names
  * whose start falls in `span`, the event's date windows (#2241): the season's games read through
  * its endpoint row, each one's place read once and compared whole. With no span, or an endpoint
- * naming no start field, a game no place names is left out.
+ * naming no start field, a game no place names is left out. A row that could not be read is one of
+ * them unless what it does say puts it elsewhere.
  */
 export async function readSlotGames<Row>(
   client: BalldontlieClient,
@@ -120,14 +123,23 @@ export async function readSlotGames<Row>(
   places: readonly ProviderPlace[],
   seasonTypes: readonly ProviderSeasonType[],
   span: ProviderDateSpan | null,
-): Promise<Row[]> {
-  const games = await readSeasonGames(client, endpoint, season, seasonTypes);
-  return games.filter((game) => {
+): Promise<VendorRows<Row>> {
+  const { rows, unread } = await readSeasonGames(client, endpoint, season, seasonTypes);
+  const isListed = (game: Row) => {
     const place = gamePlaceOf(endpoint, game);
     if (place !== null) return places.some((each) => samePlace(each, place));
     const start = gameStartOf(endpoint, game);
     return span !== null && start !== null && startsInSpan(start, span);
-  });
+  };
+  // An unread row's fields are read as a game's are: each reader below takes a value of any kind.
+  const saysNoPlace = (game: Row) => gamePlaceOf(endpoint, game) === null && gameStartOf(endpoint, game) === null;
+  return {
+    rows: rows.filter(isListed),
+    unread: unread.filter(({ raw }) => {
+      const game = fieldsOf(raw) as Row;
+      return saysNoPlace(game) || isListed(game);
+    }),
+  };
 }
 
 /** A game's start in epoch milliseconds, from its endpoint row's start field; null where the row names none or the game has none. */
@@ -139,14 +151,25 @@ export function gameStartOf<Row>(endpoint: GamesEndpoint<Row>, game: Row): numbe
 }
 
 /** A season's games of the season types its league's slot mappings name, read through its endpoint row (#2442). */
-export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: GamesEndpoint<Row>, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<Row[]> {
+export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: GamesEndpoint<Row>, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<VendorRows<Row>> {
   const reads = seasonTypeReads(endpoint.seasonTypeRequest, seasonTypes);
-  const pages = await Promise.all(reads.map((read) => client.getAllPages(
+  const pages = await Promise.all(reads.map((read) => client.getAllRows(
     endpoint.path,
     { [endpoint.season.param]: endpoint.season.list ? [season] : season, ...endpoint.query, ...read.query },
     endpoint.schema,
   )));
-  return pages.flat();
+  return joinedRows(pages);
+}
+
+/** Several reads of one list as one. */
+export function joinedRows<Row>(reads: readonly VendorRows<Row>[]): VendorRows<Row> {
+  return { rows: reads.flatMap(({ rows }) => rows), unread: reads.flatMap(({ unread }) => unread) };
+}
+
+/** A season's games that could not be read, each with its place where that much of it reads (#4602). */
+export function unreadSlateGames<Row>(endpoint: GamesEndpoint<Row>, unread: readonly UnreadVendorRow[]): UnreadSlateGame[] {
+  // A row's fields are read as a game's are: the place reader takes a value of any kind.
+  return unread.map((row) => ({ failedRow: unreadGame(row).failedRow, place: gamePlaceOf(endpoint, fieldsOf(row.raw) as Row) }));
 }
 
 /** One game as the reduction reads it: its place, and its start as precisely as the feed states it (#3097). */

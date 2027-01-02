@@ -23,7 +23,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationContestService, integrationEventDerivations, viaRootAdminWriteRoute, viaMemberWriteRoute, viaJobUnit } from './helpers';
+import { createTestUser, drainBackgroundJobs, holdingBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationContestService, integrationEventDerivations, viaRootAdminWriteRoute, viaMemberWriteRoute, viaJobUnit } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -190,17 +190,18 @@ export async function seasonPlayed(completedAt = new Date(), { teams = 1 }: { te
   }
   await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id), completedAt);
   const admin = await createTestUser({ displayName: 'Settle By Slot Admin', isRootAdmin: true });
-  /** A root admin completes one week's Season slot, and its follow-up jobs run. */
-  const completeWeek = async (week: typeof season.week1) => {
+  /** A root admin completes one week's Season slot, and its follow-up jobs run, or wait queued when `runJobs` is false. */
+  const completeWeek = async (week: typeof season.week1, { runJobs = true }: { runJobs?: boolean } = {}) => {
     const covered = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === week.input.contestSeasonSlotId));
-    const res = await getApp().inject({
+    const complete = () => getApp().inject({
       method: 'POST',
       url: `/api/v1/events/${season.event.id}/slots/${covered.seasonSlotId}/status`,
       headers: admin.headers,
       payload: { toStatus: SeasonSlotStatus.COMPLETED },
     });
+    const res = await (runJobs ? complete() : holdingBackgroundJobs(complete));
     expect(res.statusCode).toBe(200);
-    await drainBackgroundJobs();
+    if (runJobs) await drainBackgroundJobs();
   };
   const settled = async () => {
     const prisma = getPrisma();

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { PlanFeature } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -17,7 +17,7 @@ import {
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { AllYearsPage } from './all-years-page';
 import { ChampionshipPage } from './championship-page';
-import { ChampionshipsLayout, ChampionshipsRedirect } from './championships-layout';
+import { ChampionshipsRedirect } from './championships-redirect';
 import { CupSquadPointsPage } from './cup-squad-points-page';
 import { PointsRaceOldLinkRedirect, PointsRacePage } from './points-race-page';
 import { TrophyCasePage } from './trophy-case-page';
@@ -73,15 +73,22 @@ bindApiMocks({
 const NOW = new Date('2026-09-01T12:00:00.000Z');
 
 function LocationProbe() {
-  return <div data-testid="location">{useLocation().pathname}</div>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <div data-testid="location">{useLocation().pathname}</div>
+      <button data-testid="browser-back" onClick={() => void navigate(-1)} type="button" />
+    </>
+  );
 }
 
-function renderChampionships(path: string) {
+/** `from` is the page the member was on before, for a test that goes Back. */
+function renderChampionships(path: string, from?: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter initialEntries={from ? [from, path] : [path]}>
           <LocationProbe />
           {/* The app shell draws the Championships views over every page (#4309). */}
           <ShellNavigation />
@@ -89,13 +96,11 @@ function renderChampionships(path: string) {
             <Route element={<ChampionshipsRedirect />} path="/league/:leagueCode/championships" />
             <Route element={<ChampionshipPage />} path="/league/:leagueCode/championships/:year" />
             <Route element={<TrophyCasePage />} path="/league/:leagueCode/championships/:year/trophies" />
-            <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
-              <Route element={<PointsRacePage />} path="race" />
-              <Route element={<PointsRacePage />} path="race/cups/:cupId" />
-              <Route element={<CupSquadPointsPage />} path="race/cups/:cupId/squads/:squadId" />
-              <Route element={<PointsRaceOldLinkRedirect />} path="race/:sportLeagueId" />
-              <Route element={<PointsRaceOldLinkRedirect />} path="race/:sportLeagueId/squads/:squadId" />
-            </Route>
+            <Route element={<PointsRacePage />} path="/league/:leagueCode/championships/:year/race" />
+            <Route element={<PointsRacePage />} path="/league/:leagueCode/championships/:year/race/cups/:cupId" />
+            <Route element={<CupSquadPointsPage />} path="/league/:leagueCode/championships/:year/race/cups/:cupId/squads/:squadId" />
+            <Route element={<PointsRaceOldLinkRedirect />} path="/league/:leagueCode/championships/:year/race/:sportLeagueId" />
+            <Route element={<PointsRaceOldLinkRedirect />} path="/league/:leagueCode/championships/:year/race/:sportLeagueId/squads/:squadId" />
             <Route element={<div data-testid="leaderboard" />} path="/league/:leagueCode/contests/:contestId" />
             <Route element={<AllYearsPage />} path="/league/:leagueCode/history" />
           </Routes>
@@ -141,7 +146,7 @@ const NFL_CUP = buildCup({
   sportLeagueId: 'sport-league-nfl',
   sportLeagueName: 'NFL',
   name: '2026 NFL Cup',
-  standings: [buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000] })],
+  standings: [buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000], podiumPlace: 'FIRST' })],
   contests: [
     buildCupContest({ contestId: 'nfl-1', winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] }),
     buildCupContest({ contestId: 'nfl-2', winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] }),
@@ -153,6 +158,7 @@ const CROWNED_NFL_CUP = buildCup({
   ...NFL_CUP,
   status: 'CROWNED',
   crownedAt: '2026-02-12T15:00:00.000Z',
+  isOver: true,
   standings: [
     buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000], trophy: 'CHAMPION', podiumPlace: 'FIRST' }),
     buildCupStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 2, displayPosition: '2', points: 1600, pointsAfter: [800, 1600], trophy: 'RUNNER_UP', podiumPlace: 'SECOND' }),
@@ -178,6 +184,7 @@ const PAST_NFL_CUP_STILL_LIVE = buildCup({
   championshipYear: 2025,
   name: '2025 NFL Cup',
   contests: [...NFL_CUP.contests, buildCupContest({ contestId: 'nfl-3', name: 'Playoff Picks', count: 'LIVE', completedAt: null })],
+  nextContestToCount: { id: 'nfl-3', name: 'Playoff Picks', count: 'LIVE', firstEventStartsAt: '2026-01-10T18:00:00.000Z' },
 });
 
 /** A cup with one counted contest, which the API shows. */
@@ -186,7 +193,7 @@ const NBA_CUP = buildCup({
   sportLeagueId: 'sport-league-nba',
   sportLeagueName: 'NBA',
   name: '2026 NBA Cup',
-  standings: [buildCupStanding({ points: 1000, wins: 1, contestsCounted: 1, pointsAfter: [1000] })],
+  standings: [buildCupStanding({ points: 1000, wins: 1, contestsCounted: 1, pointsAfter: [1000], podiumPlace: 'FIRST' })],
   contests: [buildCupContest({ contestId: 'nba-1', winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] })],
 });
 
@@ -297,7 +304,7 @@ describe('Championships', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
-    expect(await screen.findByTestId('championships-calendar-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('points-race-error')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
   });
@@ -309,6 +316,28 @@ describe('Championships', () => {
 
     expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/);
+  });
+
+  it('leads back to Welcome from the menu link\'s address in a league that is not there, rather than loading for ever', async () => {
+    primeViewer();
+    getLeagueByCodeMock.mockResolvedValue({
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found' } },
+      response: { status: 404 },
+    });
+
+    renderChampionships('/league/NOSUCH/championships');
+
+    expect(await screen.findByTestId('championships-not-found-back')).toHaveAttribute('href', '/welcome');
+  });
+
+  it('goes Back to the page before Championships, not to the address with no year that opened the current one', async () => {
+    primeViewer();
+    renderChampionships('/league/BIGDAWGS/championships', '/league/BIGDAWGS/history');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/));
+
+    fireEvent.click(screen.getByTestId('browser-back'));
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/history$/));
   });
 
   it('opens All years from the menu link for a league with no championship year at all', async () => {
@@ -626,6 +655,16 @@ describe('Championships › Trophy case', () => {
     expect(card).not.toHaveTextContent('Crowned after');
   });
 
+  it('says nothing about when a cup crowns while the API does not know when its last event ends', async () => {
+    primeViewer([{ ...buildRunningCup(), crownedAt: null, isOver: false, expectedCrowningAt: null, expectedCrowningDay: null, expectedCrowningEvent: null }]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    const card = await screen.findByTestId('cup-card-cup-pga');
+    expect(card).toHaveTextContent('Birdie Bandits leads · you are 2nd');
+    expect(card).not.toHaveTextContent(/crown/i);
+  });
+
   it('leaves off a cup the API does not show yet, explaining when cups show', async () => {
     primeViewer([NHL_CUP]);
 
@@ -807,30 +846,30 @@ describe('Championships › Trophy case', () => {
 });
 
 describe('Championships › Points race', () => {
-  it('opens the year\'s first cup on show when the tab is chosen, offering a chip for each cup on show', async () => {
+  it('opens the year\'s first cup on show when the tab is chosen, offering each cup on show in the cup picker', async () => {
     primeViewer([NHL_CUP, buildRunningCup(), NFL_CUP]);
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
     fireEvent.click(await screen.findByTestId('championships-tab-race'));
 
     expect(await screen.findByTestId('points-race')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
-    expect(screen.getByTestId('cup-chip-cup-pga')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('cup-chip-cup-nfl')).not.toHaveAttribute('aria-current');
-    expect(screen.queryByTestId('cup-chip-cup-nhl')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/championships/2026/race/cups/cup-pga'));
+    const picker = await screen.findByTestId('cup-picker');
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['PGA Tour Season Cup', 'NFL Season Cup']);
+    expect(picker).toHaveDisplayValue('PGA Tour Season Cup');
   });
 
-  it('still opens a cup not yet on show from a link straight to it, with its own chip', async () => {
+  it('still opens a cup not yet on show from a link straight to it, offering it in the picker too', async () => {
     primeViewer([NHL_CUP, buildRunningCup()]);
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nhl');
 
     expect(await screen.findByRole('heading', { name: '2026 NHL Cup' })).toBeInTheDocument();
-    expect(screen.getByTestId('cup-chip-cup-nhl')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('cup-picker')).toHaveDisplayValue('NHL Season Cup');
   });
 
   it('sends an old link naming a sports league to that league\'s Season Cup by its id, and a squad\'s old link to its points in it', async () => {
-    const nflDivisionCup = buildCup({ ...NFL_CUP, id: 'cup-nfl-division', nameKind: 'CLUTCH', name: '2026 NFL Clutch Card Cup' });
+    const nflDivisionCup = buildCup({ ...NFL_CUP, id: 'cup-nfl-division', nameKind: 'CLUTCH', isSportLeagueDefault: false, name: '2026 NFL Clutch Card Cup' });
     primeViewer([nflDivisionCup, NFL_CUP]);
 
     const { unmount } = renderChampionships('/league/BIGDAWGS/championships/2026/race/sport-league-nfl');
@@ -856,9 +895,37 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
     const race = await screen.findByTestId('points-race');
+    await screen.findByTestId('cup-standings');
     expect(race).toHaveTextContent('LeaderBirdie Bandits180 pts');
     expect(race).toHaveTextContent('You2nd15 behind');
     expect(race).toHaveTextContent('Next to countTour Championship TiersLive now');
+  });
+
+  it('tells a viewer in 1st of a running cup that they are in the lead, not that they are 0 behind', async () => {
+    primeViewer([buildCup({
+      ...buildRunningCup(),
+      standings: [buildCupStanding({ points: 180, podiumPlace: 'FIRST' })],
+    })]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    await screen.findByTestId('cup-standings');
+    const race = screen.getByTestId('points-race');
+    expect(race).toHaveTextContent('You1stIn the lead');
+    expect(race).not.toHaveTextContent('behind');
+  });
+
+  it('keeps focus on the cup picker after a cup is chosen', async () => {
+    primeViewer([buildRunningCup(), NFL_CUP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    const picker = await screen.findByTestId('cup-picker');
+    picker.focus();
+    fireEvent.change(picker, { target: { value: '/league/BIGDAWGS/championships/2026/race/cups/cup-nfl' } });
+
+    expect(await screen.findByRole('heading', { name: '2026 NFL Cup' })).toBeInTheDocument();
+    expect(screen.getByTestId('cup-picker')).toHaveFocus();
   });
 
   it('ranks the squads with movement, points, wins and contests, each opening its cup points, the viewer marked', async () => {
@@ -867,10 +934,10 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
     const leader = await screen.findByTestId('cup-standing-team-2');
-    expect(within(leader).getByLabelText('Up 1 place')).toHaveTextContent('▲1');
+    expect(within(leader).getByRole('cell', { name: 'Up 1 place' })).toHaveTextContent('▲1');
     expect(leader).toHaveTextContent('180');
     const mine = screen.getByTestId('cup-standing-team-1');
-    expect(within(mine).getByLabelText('Down 1 place')).toBeInTheDocument();
+    expect(within(mine).getByText('Down 1 place')).toBeInTheDocument();
     expect(within(mine).getByText('Yours')).toBeInTheDocument();
     expect(within(mine).getByRole('link', { name: 'Casey Crushers' })).toHaveAttribute(
       'href',
@@ -889,12 +956,12 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('cup-standing-team-2')).not.toHaveAttribute('aria-current');
   });
 
-  it('asks for the projection only when the viewer presses the button, once per press and never on a timer, then greys where each team would stand', async () => {
+  it('asks for the projection only when the viewer chooses it, once each time and never on a timer, then shows where each team would stand', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
-    const button = await screen.findByRole('button', { name: 'Show if it ended now' });
+    const ifEnded = await screen.findByTestId('cup-projection-show');
     // The page as it stands: the saved standings, no projected column and no request for one.
     expect(screen.getByTestId('cup-standing-team-2')).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();
@@ -902,12 +969,12 @@ describe('Championships › Points race', () => {
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      fireEvent.click(button);
+      fireEvent.click(ifEnded);
 
-      expect(await screen.findByTestId('cup-projected-team-1')).toHaveTextContent('1st · 265');
-      expect(screen.getByTestId('cup-projected-team-2')).toHaveTextContent('2nd · 260');
+      expect(await screen.findByTestId('cup-standings-projected-team-1')).toHaveTextContent('1st · 265');
+      expect(screen.getByTestId('cup-standings-projected-team-2')).toHaveTextContent('2nd · 260');
       expect(screen.getByRole('columnheader', { name: /If it ended now/ })).toBeInTheDocument();
-      expect(screen.getByTestId('cup-projection-as-of')).toHaveTextContent(/^Worked out 8\/29\/2026/);
+      expect(screen.getByTestId('cup-projection-as-of')).toHaveTextContent(/^Worked out Aug 29, 2026/);
       await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
       expect(getCupProjectionMock).toHaveBeenCalledTimes(1);
     } finally {
@@ -915,7 +982,9 @@ describe('Championships › Points race', () => {
     }
     expect(getCupProjectionMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', cupId: 'cup-pga' } }));
 
-    fireEvent.click(button);
+    fireEvent.click(screen.getByTestId('cup-standings-now'));
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('cup-projection-show'));
     await waitFor(() => expect(getCupProjectionMock).toHaveBeenCalledTimes(2));
   });
 
@@ -925,7 +994,7 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
     fireEvent.click(await screen.findByTestId('cup-projection-show'));
-    await screen.findByTestId('cup-projected-team-1');
+    await screen.findByTestId('cup-standings-projected-team-1');
     expect(screen.queryByText(/The greyed column shows/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('points-race-cup-title-help'));
     expect(screen.getByTestId('points-race-cup-title-help-callout')).toHaveTextContent(
@@ -939,13 +1008,13 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
     fireEvent.click(await screen.findByTestId('cup-projection-show'));
-    await screen.findByTestId('cup-projected-team-1');
-    fireEvent.click(screen.getByTestId('cup-chip-cup-nfl'));
+    await screen.findByTestId('cup-standings-projected-team-1');
+    fireEvent.change(screen.getByTestId('cup-picker'), { target: { value: '/league/BIGDAWGS/championships/2026/race/cups/cup-nfl' } });
     await waitFor(() => expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('cup-chip-cup-pga'));
+    fireEvent.change(screen.getByTestId('cup-picker'), { target: { value: '/league/BIGDAWGS/championships/2026/race/cups/cup-pga' } });
 
     expect(await screen.findByTestId('cup-projection-show')).toBeInTheDocument();
-    expect(screen.queryByTestId('cup-projected-team-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('cup-standings-projected-team-1')).not.toBeInTheDocument();
     expect(getCupProjectionMock).toHaveBeenCalledTimes(1);
   });
 
@@ -959,29 +1028,29 @@ describe('Championships › Points race', () => {
     expect(getCupProjectionMock).not.toHaveBeenCalled();
   });
 
-  it('reads the cup again when its live contest ended before the press, so the button goes', async () => {
+  it('reads the cup again when its live contest ended before the press, so the switch goes', async () => {
     primeViewer();
     getCupProjectionMock.mockResolvedValue(apiSuccess({ projection: { ...buildRunningCupProjection(), contests: [] } }));
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
-    const button = await screen.findByTestId('cup-projection-show');
+    const ifEnded = await screen.findByTestId('cup-projection-show');
     listCupsMock.mockResolvedValue(apiSuccess({ cups: [{ ...buildRunningCup(), isProjectionOffered: false }] }));
-    fireEvent.click(button);
+    fireEvent.click(ifEnded);
 
     await waitFor(() => expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument());
     expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();
   });
 
-  it('reads the cup again when it was crowned before the press, so its final standings replace the button and no error shows', async () => {
+  it('reads the cup again when it was crowned before the press, so its final standings replace the switch and no error shows', async () => {
     primeViewer();
     getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'CUP_CROWNED', kind: 'CONFLICT', message: 'The cup is crowned' } } });
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
-    const button = await screen.findByTestId('cup-projection-show');
+    const ifEnded = await screen.findByTestId('cup-projection-show');
     listCupsMock.mockResolvedValue(apiSuccess({ cups: [{ ...buildRunningCup(), isProjectionOffered: false, status: 'CROWNED' }] }));
-    fireEvent.click(button);
+    fireEvent.click(ifEnded);
 
     await waitFor(() => expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument());
     expect(screen.queryByTestId('cup-projection-error')).not.toBeInTheDocument();
@@ -1018,7 +1087,8 @@ describe('Championships › Points race', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/sport-league-nhl');
 
-    const race = await screen.findByTestId('points-race');
+    await screen.findByTestId('cup-standings');
+    const race = screen.getByTestId('points-race');
     expect(race).toHaveTextContent('LeaderNobody yet');
     expect(race).toHaveTextContent('You1stNext to count');
     expect(race).not.toHaveTextContent('behind');
@@ -1068,16 +1138,37 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('cup-contest-contest-1-status')).toHaveTextContent(/^Final$/);
   });
 
-  it('puts a crowned cup\'s podium above its standings, with its champion and crowning date, and no next contest', async () => {
+  it('puts a crowned cup\'s winners above its standings, with its champion and crowning date, and no next contest', async () => {
     primeViewer([CROWNED_NFL_CUP]);
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
 
-    expect(await screen.findByTestId('cup-podium-1')).toHaveTextContent('Casey Crushers');
-    expect(screen.getByTestId('cup-podium-2')).toHaveTextContent('Birdie Bandits');
+    expect(await screen.findByTestId('cup-winners-winner')).toHaveTextContent('Casey Crushers');
+    expect(screen.getByTestId('cup-winners-silver')).toHaveTextContent('Birdie Bandits');
     expect(screen.getByTestId('points-race-summary')).toHaveTextContent(/^NFL · Crowned /);
-    expect(screen.getByText('Champion')).toBeInTheDocument();
+    expect(screen.getByTestId('cup-winners-winner')).toHaveTextContent('Champion');
     expect(screen.queryByText('Next to count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('points-race')).toHaveTextContent('ChampionCasey Crushers');
+    expect(screen.getByTestId('cup-winners')).toHaveTextContent('You finished 1st of 2');
+    expect(screen.getByTestId('points-race')).toHaveTextContent('You1st');
+    expect(screen.getByTestId('points-race')).not.toHaveTextContent('In the lead');
+  });
+
+  it('names two teams tied for 1st in a crowned cup as its champions, counting every team in the viewer\'s finish', async () => {
+    const tied = { points: 2000, position: 1, tied: true, displayPosition: 'T1', podiumPlace: 'FIRST' } as const;
+    primeViewer([buildCup({
+      ...CROWNED_NFL_CUP,
+      standings: [
+        buildCupStanding({ ...tied, squadId: 'team-1', squadName: 'Casey Crushers' }),
+        buildCupStanding({ ...tied, squadId: 'team-2', squadName: 'Birdie Bandits' }),
+        buildCupStanding({ squadId: 'team-3', squadName: 'Fore Play', position: 3, displayPosition: '3', points: 900, podiumPlace: 'THIRD' }),
+      ],
+    })]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
+
+    expect(await screen.findByTestId('cup-winners')).toHaveTextContent('You finished 1st of 3');
+    expect(screen.getByTestId('points-race')).toHaveTextContent('ChampionsCasey Crushers and Birdie Bandits');
   });
 
   it('keeps a crowned cup\'s contest that has since been deleted by its saved name and winner, opening nothing', async () => {
@@ -1092,7 +1183,7 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('cup-contest-nfl-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/nfl-1');
   });
 
-  it('says a cup whose season is over is crowning now, with its finishing leader, no movement, no next contest and no podium yet', async () => {
+  it('says a cup whose season is over is crowning now, with its finishing leader, no movement, no next contest and no winners banner yet', async () => {
     primeViewer([PAST_PGA_CUP]);
 
     renderChampionships('/league/BIGDAWGS/championships/2025/race/cups/cup-pga');
@@ -1101,7 +1192,7 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('points-race')).toHaveTextContent('Finished 1stBirdie Bandits');
     expect(screen.queryByText('Next to count')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Move' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('cup-podium')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('cup-winners')).not.toBeInTheDocument();
   });
 
   it('keeps a past season\'s cup live while a contest of its season is still live, as NFL playoffs in the new year', async () => {
@@ -1109,7 +1200,8 @@ describe('Championships › Points race', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2025/race/cups/cup-nfl');
 
-    expect(await screen.findByTestId('points-race')).toHaveTextContent('Next to countPlayoff PicksLive now');
+    await screen.findByTestId('cup-standings');
+    expect(screen.getByTestId('points-race')).toHaveTextContent('Next to countPlayoff PicksLive now');
     expect(screen.getByRole('columnheader', { name: 'Move' })).toBeInTheDocument();
   });
 
@@ -1119,6 +1211,7 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-mlb');
 
     expect(await screen.findByTestId('points-race-no-cup')).toHaveTextContent('Cup not found');
+    expect(screen.getByTestId('points-race-trophy-case')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
   });
 });
 
@@ -1149,21 +1242,21 @@ describe('Championships › a squad\'s cup points', () => {
     expect(listCupsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).not.toHaveTextContent('x1.5');
-    expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
+    expect(within(screen.getByTestId('cup-squad-contest-contest-2')).getByRole('link')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
     expect(screen.getByTestId('cup-squad-contest-saved-5')).toHaveTextContent('No entry');
     // The contest is gone, so its row opens nothing.
-    expect(screen.getByTestId('cup-squad-contest-saved-5')).not.toHaveAttribute('href');
-    // Each is the shared contest row: when it finished, and the squad's points on the right.
-    expect(screen.getByTestId('cup-squad-contest-contest-2-date')).toHaveTextContent('Finished');
-    expect(screen.getByTestId('cup-squad-contest-contest-2-trailing')).toHaveTextContent('65 pts');
-    expect(screen.getByRole('link', { name: '2026 PGA Tour Cup' })).toHaveAttribute(
+    expect(within(screen.getByTestId('cup-squad-contest-saved-5')).queryByRole('link')).not.toBeInTheDocument();
+    // The day it finished stands under its name, and the squad's points in their own column.
+    expect(screen.getByTestId('cup-squad-contests-contest-contest-2-detail')).toHaveTextContent('May 17, 2026');
+    expect(screen.getByTestId('cup-squad-contests-points-contest-2')).toHaveTextContent('65');
+    expect(screen.getByTestId('cup-squad-points-cup')).toHaveTextContent('2026 PGA Tour Cup');
+    expect(screen.getByTestId('navigation-way-back')).toHaveAttribute(
       'href',
       '/league/BIGDAWGS/championships/2026/race/cups/cup-pga',
     );
-    expect(screen.getByTestId('championships-tab-race')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('says the league has no such cup when the read finds no cup by that id', async () => {
+  it('says the league has no such cup or team when the read finds no cup by that id, as it answers the same for a team', async () => {
     primeViewer();
     getCupSquadPointsMock.mockResolvedValue({
       error: { error: { code: 'CUP_NOT_FOUND', kind: 'NOT_FOUND', message: 'The league has no 2026 cup for that sports league.' } },
@@ -1171,8 +1264,9 @@ describe('Championships › a squad\'s cup points', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-mlb/squads/team-1');
 
-    expect(await screen.findByTestId('cup-squad-points-no-cup')).toHaveTextContent('Cup not found');
-    expect(screen.queryByTestId('cup-squad-points-error')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('cup-squad-points-section-error')).toHaveTextContent('This league has no such cup or team in 2026.');
+    expect(screen.getByTestId('cup-squad-points-section-error')).not.toHaveTextContent('couldn');
+    expect(screen.queryByTestId('state-retry')).not.toBeInTheDocument();
   });
 
   it('says the points could not load when the read fails for another reason', async () => {
@@ -1183,7 +1277,7 @@ describe('Championships › a squad\'s cup points', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga/squads/team-1');
 
-    expect(await screen.findByTestId('cup-squad-points-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('cup-squad-points-section-error')).toBeInTheDocument();
   });
 });
 
@@ -1462,7 +1556,8 @@ describe('Championships › on a plan without them', () => {
     renderChampionships('/league/BIGDAWGS/championships/2025/race');
 
     expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Past years');
-    expect(screen.queryByTestId('points-race')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Cup' })).not.toBeInTheDocument();
+    expect(listCupsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('championships-year')).toHaveValue('2025');
   });
 
@@ -1477,12 +1572,12 @@ describe('Championships › on a plan without them', () => {
     expect(listPerpetualTrophiesMock).not.toHaveBeenCalled();
   });
 
-  it('shows a crowned cup\'s podium on any plan with cups, since cups crown on their own', async () => {
+  it('shows a crowned cup\'s winners on any plan with cups, since cups crown on their own', async () => {
     primeViewer([CROWNED_NFL_CUP], undefined, 'MEMBER', featuresWithout(PlanFeature.TROPHY_SHELF));
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
 
-    expect(await screen.findByTestId('cup-podium')).toBeInTheDocument();
+    expect(await screen.findByTestId('cup-winners')).toBeInTheDocument();
   });
 
   it('locks the Points race and a squad\'s cup points without cups', async () => {

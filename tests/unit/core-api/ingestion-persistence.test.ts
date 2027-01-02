@@ -155,6 +155,7 @@ function fieldSyncPrisma(options: {
 describe('IngestionPersistence', () => {
   it('pool-master-rop.68.1.4 reports before and after JSON for updated event participants', async () => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
       participants: [
@@ -236,6 +237,7 @@ describe('IngestionPersistence', () => {
     ['takes the provider\'s seed 1 on a draft basketball event', 'DRAFT', { ranking: 5, seedNumber: 1 }],
   ])('%s', async (_label, status, written) => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       sport: Sport.BASKETBALL,
       participants: [{
@@ -278,6 +280,7 @@ describe('IngestionPersistence', () => {
   // field sync whose feed sends no seed leaves it as it is, even on a draft.
   it('keeps a draft unseated bracket\'s stored seed 3 when the feed sends no seed, leaving it out of the write', async () => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       sport: Sport.BASKETBALL,
       participants: [{
@@ -316,6 +319,7 @@ describe('IngestionPersistence', () => {
 
   describe('whose field the feed states, and the games handed to the games sync', () => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       participants: [{ externalId: 'golfer-01', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1 }],
     };
@@ -364,6 +368,7 @@ describe('IngestionPersistence', () => {
 
   it('writes the sync\'s follow-up job with a field sync that changes a row, then the event\'s new results version with its live standings, in the sync\'s unit of work, and wakes the runner after it (#1435, #1466, #1952, #3113)', async () => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
       participants: [
@@ -425,6 +430,7 @@ describe('IngestionPersistence', () => {
 
   it('writes no live standings job for a field sync that changes no row, since no standing can have moved, but still writes the sync\'s follow-up job (#1466, #1952)', async () => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
       participants: [{
@@ -456,6 +462,7 @@ describe('IngestionPersistence', () => {
 
   it('keeps the stored odds to win, a root admin\'s included, when the feed states none, so the row is unchanged and no rebuild is written (#2619)', async () => {
     const detail: SportEventDetail = {
+      failedRows: [], unreadGames: [],
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
       participants: [{
@@ -534,7 +541,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
   async function sync(prisma: ReturnType<typeof unmappedPrisma>, participants: ProviderParticipant[]) {
     const logger = fakeLogger();
-    await persistenceOver(prisma, testDomainEvents(), () => new Date(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
+    await persistenceOver(prisma, testDomainEvents(), () => new Date(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), failedRows: [], unreadGames: [], participants }, JOB_SCOPE);
     const [{ data: mappings }] = expectDefined(prisma.sportLeagueParticipantProviderMapping.createMany.mock.calls[0]);
     return { mappings, logger };
   }
@@ -600,7 +607,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     const prisma = unmappedPrisma([], false);
 
     const result = await persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger())
-      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('bdl-1', 'Scottie Scheffler')] }, JOB_SCOPE);
+      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), failedRows: [], unreadGames: [], participants: [golfer('bdl-1', 'Scottie Scheffler')] }, JOB_SCOPE);
 
     expect(result.value.participantsPersisted).toBe(0);
     expect(prisma.sportLeagueParticipant.createMany).not.toHaveBeenCalled();
@@ -628,7 +635,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     const prisma = unmappedPrisma();
 
     await expect(persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger())
-      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', ProviderCode.TEST_DATA)] }, JOB_SCOPE))
+      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), failedRows: [], unreadGames: [], participants: [golfer('mock-1', 'Rory McIlroy', ProviderCode.TEST_DATA)] }, JOB_SCOPE))
       .rejects.toThrow('TEST_DATA has no Provider row');
     expect(prisma.sportLeagueParticipant.createMany).not.toHaveBeenCalled();
   });

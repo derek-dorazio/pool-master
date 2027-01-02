@@ -75,7 +75,7 @@ export type PageHeaderProps = {
  *   full-width line on a phone, feeding a `DataGrid` through its `searchTerm`); `status`, a
  *   `status` fact drawn as its badge (Live, Final) at the far right of the first line, which stays there
  *   on a phone; `tabsEnd`, a filter that changes the whole page, such as
- *   a `FilterPicker` or `YearPicker`. `description` is only for a rule the reader needs or the
+ *   a `FilterPicker`. `description` is only for a rule the reader needs or the
  *   entity's own words, never a sentence saying what the page is. Title, facts and filter fit in
  *   about 100px on a desktop and 120px on a phone. `Breadcrumbs` is exported for a header-like
  *   line elsewhere.
@@ -142,8 +142,9 @@ export function PageHeader({
           </div>
           {factLine ? (
             // Each fact is an element of its own that ends with a dot before the next, so a
-            // line that wraps ends on a dot rather than opening with one.
-            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground [&>*:not(:last-child)]:after:ml-1.5 [&>*:not(:last-child)]:after:content-['·']"
+            // line that wraps ends on a dot rather than opening with one. A fact that draws nothing (a time that
+            // has passed) takes no room and no dot.
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground [&>*:empty]:hidden [&>*:not(:empty):has(~_*:not(:empty))]:after:ml-1.5 [&>*:not(:empty):has(~_*:not(:empty))]:after:content-['·']"
               data-testid={testId ? `${testId}-meta` : undefined}
             >
               {factLine}
@@ -215,7 +216,7 @@ export function Breadcrumbs({
                   </span>
                 ) : (
                   <Link
-                    className={cn("font-medium text-primary transition hover:opacity-80", PHONE_TAP_TARGET)}
+                    className={cn("font-medium text-foreground underline transition hover:opacity-80", PHONE_TAP_TARGET)}
                     to={breadcrumb.href}
                   >
                     {breadcrumb.label}

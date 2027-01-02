@@ -193,7 +193,7 @@ describe('SportEventService.updateEvent by a root admin (#2625)', () => {
     const context = setup();
     const { event } = testEventOn(context, MANUAL_INPUT);
 
-    const edited = await context.service.updateEvent(event.id, { name: 'Renamed Open' }, ADMIN_EDIT);
+    const edited = await context.service.updateEvent(event.id, { name: 'Renamed Open' }, { ...ADMIN_EDIT, note: null });
 
     expect(edited.event.name).toBe('Renamed Open');
   });
@@ -515,6 +515,18 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.created).toEqual([]);
     expect(result.skipped.map((row) => row.reason)).toEqual(['SLOT_FINISHED', 'SLOT_FINISHED']);
     expect(result.finishedSlotsListed).toEqual([{ seasonSlotId: slot.id, externalId: 'pga-2026-a' }]);
+  });
+
+  it('reports no finished slot for an event that waits on a game that could not be read, since the slot being free would not have made it (#4602)', async () => {
+    const { store, service, sportLeague } = setup();
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+    expectDefined(store.seasonSlots.find((each) => each.id === slotId)).status = SeasonSlotStatus.CANCELLED;
+
+    const result = await service.importProviderSeason({ ...importOf(sportLeague, [slate[0]]), unreadPlaces: [null] });
+
+    expect(result.created).toEqual([]);
+    expect(result.finishedSlotsListed).toEqual([]);
+    expect(result.skipped.map((row) => row.reason)).not.toContain('SLOT_FINISHED');
   });
 
   it('reports no finished slot where the feed\'s event plays it already, or nothing lists it free', async () => {
@@ -1481,7 +1493,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('its bracket is not loaded'),
+      message: expect.stringContaining('BRACKET_COMPLETE'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
@@ -1499,18 +1511,21 @@ describe('SportEventService.releaseEvent (#431)', () => {
     await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
-  it('lists what a draft still needs before release in the refusal\'s words, a bracket sport\'s bracket included, and nothing once it is ready', async () => {
+  it('lists the checks a draft still fails before release with its sport, a bracket sport\'s bracket included, and nothing once it is ready', async () => {
     const { store, service, sportLeague } = setup(Sport.BASKETBALL);
     const unready = await draftWithField(store, 3, 2, { sport: Sport.BASKETBALL, sportLeagueId: sportLeague.id }, null);
     const golf = setup();
     const ready = await draftWithField(golf.store, 3, 3);
 
-    await expect(service.releaseBlockersOf(unready.id)).resolves.toEqual([
-      '1 active participant(s) have no tier',
-      'its prices have not been assigned',
-      expect.stringContaining('its bracket is not loaded'),
-    ]);
-    await expect(golf.service.releaseBlockersOf(ready.id)).resolves.toEqual([]);
+    await expect(service.releaseBlockersOf(unready.id)).resolves.toMatchObject({
+      sport: Sport.BASKETBALL,
+      failed: [
+        { key: 'TIERS_ASSIGNED', value: 1 },
+        { key: 'PRICES_ASSIGNED', value: null },
+        { key: 'BRACKET_COMPLETE', value: [{ kind: 'NOT_LOADED' }] },
+      ],
+    });
+    await expect(golf.service.releaseBlockersOf(ready.id)).resolves.toEqual({ sport: Sport.GOLF, failed: [] });
   });
 
   it('refuses a draft whose field is empty with 409 SPORT_EVENT_NOT_READY, leaving it a draft', async () => {
@@ -1527,18 +1542,18 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('1 active participant(s) have no tier'),
+      message: expect.stringContaining('TIERS_ASSIGNED'),
     });
   });
 
-  it('refuses a draft with a tier no active participant is in with 409 SPORT_EVENT_NOT_READY, naming the empty tier in the sport\'s words', async () => {
+  it('refuses a draft with a tier no active participant is in with 409 SPORT_EVENT_NOT_READY, naming the check', async () => {
     const { store, service } = setup(Sport.AUTO_RACING);
     const event = await draftWithField(store, 3, 3, { sport: Sport.AUTO_RACING });
     await store.addTiers(event.id, [{ tierKey: 'tier-2', tierNumber: 2 }]);
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('Tier 2 has no drivers'),
+      message: expect.stringContaining('TIERS_FILLED'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
@@ -1554,7 +1569,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('Tier 2 has no golfers'),
+      message: expect.stringContaining('TIERS_FILLED'),
     });
   });
 
@@ -1564,7 +1579,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('its prices have not been assigned'),
+      message: expect.stringContaining('PRICES_ASSIGNED'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
@@ -1575,7 +1590,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      message: expect.stringContaining('1 active participant(s) have no price'),
+      message: expect.stringContaining('PRICES_ASSIGNED'),
     });
   });
 
@@ -1651,11 +1666,11 @@ describe('SportEventService — read, update, delete', () => {
     const { store, service, derivations } = setup();
     const off = store.addEvent({ autoLifecycleEnabled: false });
 
-    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, ADMIN_EDIT);
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, { ...ADMIN_EDIT, note: null });
     expect(derivations.calls).toEqual([{ sportEventId: off.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
 
-    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, ADMIN_EDIT);
-    await service.updateEvent(off.id, { autoLifecycleEnabled: false }, ADMIN_EDIT);
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, { ...ADMIN_EDIT, note: null });
+    await service.updateEvent(off.id, { autoLifecycleEnabled: false }, { ...ADMIN_EDIT, note: null });
     expect(derivations.calls).toHaveLength(1);
   });
 
@@ -1771,7 +1786,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     built.store.backgroundJobs.length = 0;
     domainEvents.changedSportEventIds.length = 0;
 
-    await built.service.updateEvent(built.eventId, { autoLifecycleEnabled: false }, ADMIN_EDIT);
+    await built.service.updateEvent(built.eventId, { autoLifecycleEnabled: false }, { ...ADMIN_EDIT, note: null });
     await feedMovesStart(built, 1);
 
     // The moved start and its slot's moved dates also clear the event pages, which show them (#3884);

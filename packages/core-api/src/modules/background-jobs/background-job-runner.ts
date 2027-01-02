@@ -20,32 +20,35 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { BackgroundJobRepository, BackgroundJobTypeDefinitionReader, UnitOfWork } from '@poolmaster/shared/db';
+import type { BackgroundJobTypeDefinitionReader, JobRunnerDelivery, UnitOfWork } from '@poolmaster/shared/db';
 import {
-  BackgroundJobItemKind,
-  BackgroundJobRerunBy,
+  JobItemKind,
   ItemsEnd,
   JobErrorType,
   endOfItems,
   errorTypeOfNoItemDone,
   keptItemErrors,
-  whoRerunsFailedJob,
   type BackgroundJob,
   type BackgroundJobItemsAnswer,
   type BackgroundJobOutcome,
   type BackgroundJobOutcomeWithItems,
   type BackgroundJobType,
   type BackgroundJobTypeCommittingMoreThanOnce,
+  type BackgroundJobTypeWithClaimedItems,
   type BackgroundJobTypeWithItems,
+  type ItemCounts,
   type JobTrigger,
 } from '@poolmaster/shared/domain';
 import { errorMessageWithCause } from '../../core/error-message';
 import type { JobStarts } from '../../core/job-start';
-import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
+import { jobErrorTypeOf } from './job-error-type';
 import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, namingUnitsOfWork, namingUnitsOfWorkPart } from '../../core/unit-of-work';
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type AnyBackgroundJobOutcome, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
+import { ClaimSlots } from './claim-slots';
+import { ClaimLostError, JobTries, type FailureMark, type TryWords } from './job-tries';
+import { JobItemSteps, JobStepFailure, type WithItems } from './job-with-items';
 
 /** The runner's part of the system config, which the composition root hands it (`backgroundJobRunnerTuning`). */
 export interface BackgroundJobRunnerTuning {
@@ -57,6 +60,8 @@ export interface BackgroundJobRunnerTuning {
   readonly leaseMs: number;
   /** Jobs this task runs at once. */
   readonly concurrency: number;
+  /** Job items this task runs at once (#4552), in slots apart from the job slots. */
+  readonly itemConcurrency: number;
   /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. */
   readonly shutdownGraceMs: number;
 }
@@ -80,7 +85,7 @@ export interface BackgroundJobContext {
   trigger: JobTrigger;
 }
 
-export { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type AnyBackgroundJobOutcome, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
+export { DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, RunAgainLater, type AnyBackgroundJobOutcome, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 
 /**
  * One handler per job type, exhaustive, so a new type without a handler fails typecheck. A handler
@@ -94,12 +99,15 @@ export { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type AnyBackgroundJo
  * What a type's handler may be and may answer is read off its definition (#4476): only a type with
  * items answers item errors (`BackgroundJobOutcomeOf`), and a type is `InParts` exactly when its
  * definition says one try commits more than once, so neither fact can be stated one way and built
- * the other.
+ * the other. A type whose definition names claimed items (#4552) is a `WithItems` (list, item,
+ * close) and nothing else, and no other type can be given one.
  */
 export type BackgroundJobHandlers = {
-  [T in BackgroundJobType]: T extends BackgroundJobTypeCommittingMoreThanOnce
-    ? InParts<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>
-    : OneCommitJobHandler<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>;
+  [T in BackgroundJobType]: T extends BackgroundJobTypeWithClaimedItems
+    ? WithItems<BackgroundJobPayload<T>>
+    : T extends BackgroundJobTypeCommittingMoreThanOnce
+      ? InParts<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>
+      : OneCommitJobHandler<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>;
 };
 
 /** What a handler of the job type reports of a finished try: item errors only for a type whose definition names items. */
@@ -182,19 +190,9 @@ export interface FailedJobPart {
   error: unknown;
 }
 
-/**
- * A failure no retry can fix (#1819), such as a provider whose plan refuses the league: the job is
- * FAILED on this try rather than tried again later.
- */
-export class PermanentBackgroundJobError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = 'PermanentBackgroundJobError';
-  }
-}
-
 export interface BackgroundJobRunnerOptions {
-  jobs: Pick<BackgroundJobRepository, 'claimDue' | 'enqueueAll' | 'markSucceeded' | 'markCompletedWithItemErrors' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
+  /** The job table's delivery port (#4552), which only the runner is handed, and the one record method it writes a handler's answered jobs with. */
+  jobs: JobRunnerDelivery;
   handlers: BackgroundJobHandlers;
   /** What each job type is (#4422): whether its tries are sync runs, and who runs a failed job of it again (#4476). */
   backgroundJobTypeDefinitions: Pick<BackgroundJobTypeDefinitionReader, 'definitionOf'>;
@@ -225,8 +223,12 @@ export class BackgroundJobRunner {
   /** Resolves once nothing is running and the last claim found nothing more due. */
   private draining?: Promise<void>;
   private settleDrain?: () => void;
-  /** The jobs this task is running, never more than the concurrency. */
-  private readonly inFlight = new Set<Promise<void>>();
+  /** The job slots: the jobs this task is running, never more than the concurrency. */
+  private readonly jobSlots: ClaimSlots<BackgroundJob>;
+  /** Everything around a job's try: the piece an item's try calls too (`JobTries`). */
+  private readonly tries: JobTries<BackgroundJob>;
+  /** The steps of a job with items, and the item slots (#4552). */
+  private readonly itemSteps: JobItemSteps;
   private claiming = false;
   /** Counts asks to claim (wakes, polls, finished jobs), so a claim can tell one came meanwhile. */
   private claimAsks = 0;
@@ -237,6 +239,36 @@ export class BackgroundJobRunner {
   constructor(private readonly options: BackgroundJobRunnerOptions) {
     this.now = options.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref(); }));
+    this.tries = new JobTries<BackgroundJob>({
+      store: options.jobs,
+      backgroundJobTypeDefinitions: options.backgroundJobTypeDefinitions,
+      unitOfWork: options.unitOfWork,
+      tuning: options.tuning,
+      words: JOB_TRY_WORDS,
+      refsOf: (job) => ({ jobId: job.id, type: job.type, attempt: job.attempts }),
+      logger: options.logger,
+      now: options.now,
+    });
+    this.jobSlots = new ClaimSlots({
+      slots: options.tuning.concurrency,
+      claim: (free) => this.claimDueJobs(free),
+      run: (job) => this.runInSlot(job),
+      onEnd: () => { void this.fill(); },
+    });
+    this.itemSteps = new JobItemSteps({
+      jobs: options.jobs,
+      // The registry gives a type whose definition names claimed items a `WithItems`, and only such a type is asked for.
+      handlerOf: (type) => options.handlers[type] as WithItems<unknown>,
+      backgroundJobTypeDefinitions: options.backgroundJobTypeDefinitions,
+      starts: options.starts,
+      unitOfWork: options.unitOfWork,
+      tuning: options.tuning,
+      logger: options.logger,
+      now: options.now,
+      // An item that ended frees its slot, and may have been its job's last: the fill claims the
+      // next item and asks at once for any job due for its close. The poll is the net.
+      onItemEnd: () => { void this.fill(); },
+    });
   }
 
   /**
@@ -263,6 +295,8 @@ export class BackgroundJobRunner {
       this.timer = undefined;
     }
     if (this.draining) await Promise.race([this.draining, this.sleep(this.options.tuning.shutdownGraceMs)]);
+    // `draining` is cleared once nothing runs, so one still set here was cut off by the grace.
+    this.options.logger?.info({ action: 'backgroundJobs.runner.stop', jobsLeftRunning: this.draining !== undefined }, 'Background job runner stopped');
   }
 
   /** A job was queued: run it once the unit of work that queued it commits, rather than at the next poll. */
@@ -296,7 +330,8 @@ export class BackgroundJobRunner {
       let asksSeen: number;
       do {
         asksSeen = this.claimAsks;
-        await this.claimIntoFreeSlots();
+        await this.jobSlots.fill(() => this.stopping);
+        await this.itemSteps.fill(() => this.stopping);
       } while (this.claimAsks !== asksSeen && !this.stopping);
     } catch (err) {
       this.options.logger?.error({
@@ -306,7 +341,7 @@ export class BackgroundJobRunner {
     } finally {
       this.claiming = false;
     }
-    if (this.inFlight.size === 0) {
+    if (!this.jobSlots.busy && !this.itemSteps.busy) {
       const settle = this.settleDrain;
       this.draining = undefined;
       this.settleDrain = undefined;
@@ -314,48 +349,26 @@ export class BackgroundJobRunner {
     }
   }
 
-  /** Fills every free slot, until a claim comes back short of the slots it asked for. */
-  private async claimIntoFreeSlots(): Promise<void> {
-    while (!this.stopping) {
-      const free = this.options.tuning.concurrency - this.inFlight.size;
-      if (free <= 0) return;
-      const now = this.now();
-      // poolmaster-allow-query-in-loop: one claim per set of free slots, not per job
-      const claimed = await this.options.unitOfWork.run(() => this.options.jobs.claimDue({
-        now,
-        limit: free,
-        leaseUntil: new Date(now.getTime() + this.options.tuning.leaseMs),
-      }));
-      for (const job of claimed) this.runInSlot(job);
-      if (claimed.length < free) return;
-    }
+  /** Claims up to `free` due jobs, each leased from now. */
+  private claimDueJobs(free: number): Promise<BackgroundJob[]> {
+    const now = this.now();
+    return this.options.unitOfWork.run(() => this.options.jobs.claimDue({ now, limit: free, leaseUntil: this.tries.leaseFromNow(now) }));
   }
 
-  /** Runs one job in a slot; when it ends, the slot claims the next due job. */
-  private runInSlot(job: BackgroundJob): void {
-    // Every unit of work the job opens is named by its type and scope, for the report of a slow one (#3739).
+  /** Runs one job in a slot. Every unit of work the job opens is named by its type and scope, for the report of a slow one (#3739). */
+  private runInSlot(job: BackgroundJob): Promise<void> {
     const name = { entry: 'job' as const, name: job.type, ids: { jobId: job.id, sportLeagueId: job.sportLeagueId, sportEventId: job.sportEventId } };
-    const running: Promise<void> = namingUnitsOfWork(name, () => this.runOne(job)).finally(() => {
-      this.inFlight.delete(running);
-      void this.fill();
-    });
-    this.inFlight.add(running);
+    return namingUnitsOfWork(name, () => this.runOne(job));
   }
 
   private async runOne(job: BackgroundJob): Promise<void> {
     const refs = { jobId: job.id, type: job.type, attempt: job.attempts };
     try {
-      if (job.attempts > this.options.tuning.retryDelaysMs.length + 1) {
+      if (this.tries.leasesKeptLapsing(job)) {
         // Only a lease that lapsed again and again gets here: each task running it stopped mid-run.
-        if (!await this.options.unitOfWork.run(() => this.options.jobs.markFailed(job, { error: 'Gave up: every lease on this job lapsed', errorType: JobErrorType.TIMEOUT, completedAt: this.now() }))) {
-          this.lostClaim(job);
-          return;
-        }
+        if (!await this.tries.giveUp(job)) return;
         const interruptedRunsFailed = await this.failAbandonedRuns(job);
-        this.options.logger?.error({
-          action: 'backgroundJobs.abandoned',
-          data: { ...refs, ...(interruptedRunsFailed !== null && { interruptedRunsFailed }) },
-        }, 'Gave up on a background job whose leases kept lapsing');
+        this.tries.logGivenUp(job, { ...(interruptedRunsFailed !== null && { interruptedRunsFailed }) });
         return;
       }
       const parsed = BACKGROUND_JOB_PAYLOADS[job.type].safeParse(job.payload);
@@ -363,21 +376,25 @@ export class BackgroundJobRunner {
         // A payload that fails its schema fails every try alike, so it is not retried.
         const error = `Invalid payload: ${parsed.error.message}`;
         if (!await this.options.unitOfWork.run(() => this.options.jobs.markFailed(job, { error, errorType: JobErrorType.BAD_DATA, completedAt: this.now() }))) {
-          this.lostClaim(job);
+          this.tries.lostClaim(job);
           return;
         }
         this.options.logger?.error({ action: 'backgroundJobs.invalidPayload', data: { ...refs, error } }, 'A background job\'s payload is invalid; it will not run');
         return;
       }
+      if (this.options.backgroundJobTypeDefinitions.definitionOf(job.type).itemsRun !== null) {
+        // A job with items (#4552): this claim runs its list or its close, and the item slots its items.
+        await this.itemSteps.runStep(job, parsed.data);
+        return;
+      }
       const startedAt = this.now().getTime();
       // The registry is exhaustive over the type, so the handler for `job.type` reads this payload.
       const handler = this.options.handlers[job.type] as BackgroundJobHandler<unknown, BackgroundJobOutcomeWithItems>;
-      // A lease renewal commits at once, apart from the job's unit of work, so other tasks see it.
       const context: BackgroundJobContext = {
         jobId: job.id,
         attempt: job.attempts,
         logger: this.options.logger,
-        renewLease: () => this.options.unitOfWork.runApart(() => this.options.jobs.renewLease(job, new Date(this.now().getTime() + this.options.tuning.leaseMs))),
+        renewLease: () => this.tries.renewLease(job),
         trigger: job.trigger,
       };
       // Jobs the handler queues were started by this one (#1861). A job that reads a provider
@@ -404,7 +421,7 @@ export class BackgroundJobRunner {
         throw err;
       });
       if (recorded === null) {
-        this.lostClaim(job);
+        this.tries.lostClaim(job);
         return;
       }
       if ('failure' in recorded) {
@@ -421,10 +438,7 @@ export class BackgroundJobRunner {
         return;
       }
       if (outcome instanceof RunAgainLater) {
-        this.options.logger?.info({
-          action: 'backgroundJobs.waiting',
-          data: { ...refs, runAgainAt: outcome.at.toISOString(), reason: outcome.reason },
-        }, 'Background job is not done yet; it will run again then, and the try does not count');
+        this.tries.logWaiting(job, outcome);
         return;
       }
       if (itemErrorCount > 0) {
@@ -440,10 +454,12 @@ export class BackgroundJobRunner {
       }, 'Background job succeeded');
     } catch (err) {
       if (err instanceof ClaimLostError) {
-        this.lostClaim(job);
+        this.tries.lostClaim(job);
         return;
       }
-      await this.recordFailure(job, err);
+      // A job that listed nothing and whose close then threw is at its close: the failure is that claim's.
+      const failed = err instanceof JobStepFailure ? err.job : job;
+      await this.tries.recordFailure(failed, failed, err instanceof JobStepFailure ? err.cause : err, { itemErrorCount: 0 });
     }
   }
 
@@ -479,16 +495,17 @@ export class BackgroundJobRunner {
   private async recordOutcome(job: BackgroundJob, answer: BackgroundJobAnswer<BackgroundJobOutcomeWithItems>, firstPartError: unknown): Promise<RecordedTry | null> {
     // A job in parts whose type has no items is all or nothing: a failed part fails it of that
     // part's error, whatever its close answered. What the close wrote is kept; its jobs are not queued.
-    if (firstPartError !== undefined && this.options.backgroundJobTypeDefinitions.definitionOf(job.type).items === BackgroundJobItemKind.NONE) {
-      const failure = this.failureMark(job, { error: errorMessageWithCause(firstPartError), errorType: jobErrorTypeOf(firstPartError), cause: firstPartError });
+    if (firstPartError !== undefined && this.options.backgroundJobTypeDefinitions.definitionOf(job.type).items === JobItemKind.NONE) {
+      const failure = this.tries.failureMark(job, job, { error: errorMessageWithCause(firstPartError), errorType: jobErrorTypeOf(firstPartError), cause: firstPartError, refs: { itemErrorCount: 0 } });
       return await failure.write() ? { failure } : null;
     }
     const end = answer instanceof QueuesJobs
       ? answer.end(answer.jobs.length === 0 ? 0 : await this.options.jobs.enqueueAll(answer.jobs))
       : answer;
     if (end === DISCARD_BACKGROUND_JOB) return await this.options.jobs.deleteClaimed(job) ? { end, itemErrorCount: 0 } : null;
-    if (end instanceof RunAgainLater) return await this.options.jobs.markWaiting(job, { runAt: end.at }) ? { end, itemErrorCount: 0 } : null;
-    const { itemErrors, ...outcome } = end;
+    if (end instanceof RunAgainLater) return await this.tries.waiting(job, end) ? { end, itemErrorCount: 0 } : null;
+    const { itemErrors, feedRows, ...outcome } = end;
+    if (feedRows !== undefined) return this.recordFeedRowsEnd(job, end, { outcome, feedRows });
     const items = itemErrors ?? NO_ITEMS;
     const itemsEnd = endOfItems({ done: items.done, failed: items.failed.length });
     if (itemsEnd === ItemsEnd.COMPLETED) return await this.options.jobs.markSucceeded(job, this.now(), outcome) ? { end, itemErrorCount: 0 } : null;
@@ -498,14 +515,35 @@ export class BackgroundJobRunner {
       return await this.options.jobs.markCompletedWithItemErrors(job, this.now(), { ...outcome, result, itemErrorCount }) ? { end, itemErrorCount } : null;
     }
     const first = items.failed.slice(0, 1).map((item) => `, the first ${item.name}: ${item.error}`).join('');
-    const failure = this.failureMark(job, {
+    const failure = this.tries.failureMark(job, job, {
       error: `Not one item was done: ${itemErrorCount} failed${first}`,
       errorType: errorTypeOfNoItemDone(items.failed),
       // An `InParts` job failed of its first failed part: a provider that turned it away for now defers the job.
       cause: firstPartError,
-      itemErrors: { result, itemErrorCount },
+      failWith: (failed) => this.options.jobs.markFailed(job, { ...failed, result, itemErrorCount }),
+      refs: { itemErrorCount },
     });
     return await failure.write() ? { failure } : null;
+  }
+
+  /**
+   * Ends a job that read a provider's feed by its rows (#4494), through the rule its sync run ended
+   * by. How many failed is the run's to keep, never the job's: the job holds only how it ended.
+   */
+  private async recordFeedRowsEnd(
+    job: BackgroundJob,
+    end: BackgroundJobOutcomeWithItems,
+    { outcome, feedRows }: { outcome: BackgroundJobOutcome; feedRows: ItemCounts },
+  ): Promise<RecordedTry | null> {
+    const rowsEnd = endOfItems(feedRows);
+    if (rowsEnd === ItemsEnd.FAILED) {
+      const failure = this.tries.failureMark(job, job, { error: `Not one of the ${feedRows.failed} rows the provider sent could be used`, errorType: JobErrorType.NO_ITEM_DONE, cause: undefined });
+      return await failure.write() ? { failure } : null;
+    }
+    const marked = rowsEnd === ItemsEnd.COMPLETED
+      ? await this.options.jobs.markSucceeded(job, this.now(), outcome)
+      : await this.options.jobs.markCompletedWithItemErrors(job, this.now(), { ...outcome, result: outcome.result ?? {}, itemErrorCount: 0 });
+    return marked ? { end, itemErrorCount: feedRows.failed } : null;
   }
 
   /**
@@ -526,94 +564,24 @@ export class BackgroundJobRunner {
       return null;
     }
   }
-
-  /**
-   * This try outran its lease and the job was claimed again: the newer attempt's outcome stands,
-   * so this one's is not written.
-   */
-  private lostClaim(job: BackgroundJob): void {
-    this.options.logger?.warn({
-      action: 'backgroundJobs.claimLost',
-      data: { jobId: job.id, type: job.type, attempt: job.attempts },
-    }, 'A background job outran its lease and was claimed again; this try\'s outcome was not recorded');
-  }
-
-  /** Records a try that threw, in a unit of work of its own: the handler's unit has rolled back. */
-  private async recordFailure(job: BackgroundJob, err: unknown): Promise<void> {
-    const error = errorMessageWithCause(err);
-    const errorType = jobErrorTypeOf(err);
-    const failure = this.failureMark(job, { error, errorType, cause: err });
-    try {
-      if (!await this.options.unitOfWork.run(() => failure.write())) {
-        this.lostClaim(job);
-        return;
-      }
-      failure.log();
-    } catch (recordErr) {
-      // The lease lapses and the job is tried again.
-      this.options.logger?.error({
-        action: 'backgroundJobs.recordFailure',
-        data: { jobId: job.id, type: job.type, attempt: job.attempts, error, errorType, recordError: errorMessageWithCause(recordErr) },
-      }, 'Could not record a background job failure');
-    }
-  }
-
-  /**
-   * How a failed try is marked on its job, and its one log line: the one place that decides what
-   * runs a failed job again. A cause that asks to run later (a provider's rate limit) queues the
-   * job again for then without counting the try. Otherwise the type's `rerunBy` decides
-   * (`whoRerunsFailedJob`): the queue tries follow-up work again after each wait of `rerun`, and
-   * work a schedule or a person starts is FAILED at once. `write` runs in the caller's unit of work
-   * and answers whether this try still held the claim; `log` is for once that unit has committed.
-   */
-  private failureMark(job: BackgroundJob, failed: { error: string; errorType: JobErrorType; cause: unknown; itemErrors?: { result: Record<string, unknown>; itemErrorCount: number } }): FailureMark {
-    const { error, errorType, cause } = failed;
-    const rerunBy = whoRerunsFailedJob(this.options.backgroundJobTypeDefinitions.definitionOf(job.type), job.startedAs);
-    const refs = { jobId: job.id, type: job.type, attempt: job.attempts, error, errorType, rerunBy, itemErrorCount: failed.itemErrors?.itemErrorCount ?? 0 };
-    const permanent = cause instanceof PermanentBackgroundJobError;
-    const deferUntil = permanent ? null : jobDeferredUntilOf(cause);
-    if (deferUntil !== null) {
-      return {
-        write: () => this.options.jobs.markDeferred(job, { runAt: deferUntil, error, errorType }),
-        log: () => this.options.logger?.warn({
-          action: 'backgroundJobs.deferred',
-          data: { ...refs, deferUntil: deferUntil.toISOString() },
-        }, 'Background job was turned away for now; it will run again then, and the try does not count'),
-      };
-    }
-    // The delay before the next try, none once every retry is spent. Only the queue tries again.
-    const retryInMs = rerunBy === BackgroundJobRerunBy.QUEUE && !permanent ? this.options.tuning.retryDelaysMs[job.attempts - 1] : undefined;
-    if (retryInMs !== undefined) {
-      return {
-        write: () => this.options.jobs.markRetry(job, { runAt: new Date(this.now().getTime() + retryInMs), error, errorType }),
-        log: () => this.options.logger?.warn({ action: 'backgroundJobs.retry', data: { ...refs, retryInMs } }, 'Background job failed; it will be tried again'),
-      };
-    }
-    return {
-      write: () => this.options.jobs.markFailed(job, { error, errorType, completedAt: this.now(), ...failed.itemErrors }),
-      log: () => this.options.logger?.error({ action: 'backgroundJobs.failed', data: refs }, 'Background job failed; the job runner will not run it again'),
-    };
-  }
 }
 
 /** A job with no items: every job whose handler answers no item errors. */
 const NO_ITEMS: BackgroundJobItemsAnswer = { done: 0, failed: [] };
-
-/** How a failed try is marked and logged (`BackgroundJobRunner.failureMark`). */
-interface FailureMark {
-  write: () => Promise<boolean>;
-  log: () => void;
-}
 
 /** What a try's unit of work recorded: how it ended, or that it failed because not one of its items was done. */
 type RecordedTry =
   | { end: BackgroundJobEnd<BackgroundJobOutcomeWithItems>; itemErrorCount: number }
   | { failure: FailureMark };
 
-/** Thrown inside a job's unit of work when its try lost the claim, so the handler's writes roll back. */
-class ClaimLostError extends Error {
-  constructor() {
-    super('This try of the job lost its claim');
-    this.name = 'ClaimLostError';
-  }
-}
+/** A job's try in the job runner's words (`JobTries`). */
+const JOB_TRY_WORDS: TryWords = {
+  gaveUpError: 'Gave up: every lease on this job lapsed',
+  abandoned: { action: 'backgroundJobs.abandoned', message: 'Gave up on a background job whose leases kept lapsing' },
+  claimLost: { action: 'backgroundJobs.claimLost', message: 'A background job outran its lease and was claimed again; this try\'s outcome was not recorded' },
+  recordFailure: { action: 'backgroundJobs.recordFailure', message: 'Could not record a background job failure' },
+  deferred: { action: 'backgroundJobs.deferred', message: 'Background job was turned away for now; it will run again then, and the try does not count' },
+  retry: { action: 'backgroundJobs.retry', message: 'Background job failed; it will be tried again' },
+  failed: { action: 'backgroundJobs.failed', message: 'Background job failed; the job runner will not run it again' },
+  waiting: { action: 'backgroundJobs.waiting', message: 'Background job is not done yet; it will run again then, and the try does not count' },
+};

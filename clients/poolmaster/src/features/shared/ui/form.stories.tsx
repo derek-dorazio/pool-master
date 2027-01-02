@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { codePatternOf } from "@poolmaster/contract";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { gallerySaves } from "@/test/form-gallery-sample";
@@ -46,13 +47,15 @@ function FieldKinds({ motto, name }: { motto: string; name: string }) {
 // Stands in for a generated request schema: the limits and the choices are the API's.
 const zSignUpRequest = z.object({
   email: z.email(),
-  inviteCode: z.string().min(4).max(8).optional(),
+  inviteCode: z.string().regex(codePatternOf("LEAGUE_ADDRESS")).optional(),
   password: z.string().min(8),
   timeFormat: z.enum(["H12", "H24"]),
+  colorScheme: z.enum(["LIGHT", "DARK"]).optional(),
   entriesPerMember: z.number().int().min(1).max(5),
   allowsLateEntries: z.boolean(),
 });
 const TIME_FORMATS = [{ value: "H12", label: "12-hour" }, { value: "H24", label: "24-hour" }] as const;
+const COLOR_SCHEMES = [{ value: "LIGHT", label: "Light" }, { value: "DARK", label: "Dark" }] as const;
 
 /**
  * The kinds added for sign-in and settings screens, in a dialog that creates: its button is on
@@ -64,9 +67,10 @@ function MoreFieldKinds() {
       creates="Create account"
       fields={(field) => [
         field.text("email", { label: "Email", as: "email" }),
-        field.text("inviteCode", { label: "Invite code", as: "code", helperText: "From your commissioner's invite." }),
+        field.text("inviteCode", { label: "Invite code", as: "code", codeKind: "LEAGUE_ADDRESS", helperText: "From your commissioner's invite." }),
         field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
         field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
+        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES, noChoice: "Match my device" }),
         field.number("entriesPerMember", { label: "Entries per member" }),
         field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts." }),
       ]}
@@ -77,7 +81,7 @@ function MoreFieldKinds() {
       size="lg"
       testId="more-kinds"
       title="More field kinds"
-      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", entriesPerMember: 1, allowsLateEntries: false }}
+      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, allowsLateEntries: false }}
       write={gallerySaves}
     />
   );
@@ -106,10 +110,69 @@ function MoneyKind() {
   );
 }
 
+const zPointsRequest = z.union([
+  z.object({ source: z.enum(["PROFILE"]), pointsProfileId: z.uuid() }),
+  z.object({ source: z.enum(["CUSTOM"]), customPoints: z.array(z.int().gte(0).lte(1000)).min(1).max(50) }),
+]);
+const STANDARD_PROFILE_ID = "00000000-0000-4000-8000-000000000001";
+const STEEP_PROFILE_ID = "00000000-0000-4000-8000-000000000002";
+
+/** A request of two cases: one list picks a profile, or the custom points that are then typed. */
+function RequestCases() {
+  return (
+    <FormDialog
+      fields={(field) => [
+        field.choice("source", {
+          label: "Points",
+          look: "cards",
+          options: [
+            { value: "PROFILE", sets: { field: "pointsProfileId", value: STANDARD_PROFILE_ID }, label: "Standard", description: "10, 8, 6, 5, 4, 3, 2, 1" },
+            { value: "PROFILE", sets: { field: "pointsProfileId", value: STEEP_PROFILE_ID }, label: "Steep", description: "25, 15, 10, 5" },
+            { value: "CUSTOM", label: "Custom", description: "Your own points for each place." },
+          ],
+        }),
+        field.numbers("customPoints", { label: "Custom points" }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "league-1" }, body: values })}
+      schema={zPointsRequest}
+      testId="cases"
+      title="Championship points"
+      values={{ source: "PROFILE", pointsProfileId: STANDARD_PROFILE_ID, customPoints: [] }}
+      write={gallerySaves}
+    />
+  );
+}
+
+const zWindowRequest = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), publishedAt: z.iso.datetime().optional() });
+
+/** Dates and times in a zone the API gave: two in a row side by side, one on its own, which may be left blank. */
+function DateTimeKind() {
+  return (
+    <FormDialog
+      fields={(field) => [
+        field.dateTime("startsAt", { label: "From", timeZone: "America/New_York" }),
+        field.dateTime("endsAt", { label: "To", timeZone: "America/New_York", help: "The window ends just before this moment." }),
+        field.number("games", { label: "Games" }),
+        field.dateTime("publishedAt", { label: "Published", timeZone: "Europe/Berlin" }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "slot-1" }, body: values })}
+      schema={zWindowRequest.extend({ games: z.int() })}
+      testId="date-time"
+      title="Change window"
+      values={{ startsAt: "2027-12-18T10:00:00.000Z", endsAt: "2027-12-21T12:00:00.000Z", games: 4, publishedAt: "" }}
+      write={gallerySaves}
+    />
+  );
+}
+
 /**
  * The field kinds the form has, each made by the builder a frame hands to `fields`: `text` (with
- * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `money`, `yesNo`, `choice`, `checks`, `emails` and
- * `timeZone`. Any field but an icon can be `locked` with the API's reason. A field that the API's schema leaves optional says "(optional)"
+ * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `money`, `yesNo`, `choice`, `checks`, `emails`,
+ * `timeZone` and `dateTime`. Any field but an icon can be `locked` with the API's reason. A field that the API's schema leaves optional says "(optional)"
  * by itself, and every message is built from the field's label and the schema's limit.
  */
 const meta = {
@@ -144,3 +207,7 @@ export const Busy: Story = { args: { name: "Big Dawgs", motto: "" } };
 export const MoreKinds: Story = { render: () => <MoreFieldKinds />, args: { name: "", motto: "" } };
 /** `money`: dollars in the box behind a fixed "$", cents in the form and in what it sends. */
 export const Money: Story = { render: () => <MoneyKind />, args: { name: "", motto: "" } };
+/** Choose Custom: its points appear with no "(optional)". Press Save with the box empty: they are required. Choose Standard again and Save is off. */
+export const Cases: Story = { render: () => <RequestCases />, args: { name: "", motto: "" } };
+/** `dateTime`: the wall clock in the zone beside the box, the instant in the form and in what it sends. */
+export const DateTime: Story = { render: () => <DateTimeKind />, args: { name: "", motto: "" } };

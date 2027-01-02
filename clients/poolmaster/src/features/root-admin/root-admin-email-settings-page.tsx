@@ -1,24 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { z } from 'zod';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zEmailConfig } from '@poolmaster/contract/sdk/schemas';
 import { pathTo } from '@/features/app-shell/navigation/pages';
-import { formText, FormPage, Page } from '@/features/shared/ui';
+import { FormPage, Page } from '@/features/shared/ui';
 import { saveEmailSettingsWrite, settingsSave } from './settings-write';
 import { settingsGroupRead, type EmailSettingsGroup } from './use-settings-groups';
 
-/**
- * The stored settings, but for the recipients, which are typed as one box with a line each, and
- * each email's own switch, which its row changes. Which lines are addresses or domains is the
- * API's check.
- */
-const emailSettingsSchema = zEmailConfig.omit({ templates: true }).extend({ allowedRecipients: z.string() });
-
-/** The typed lines as the request's list; blank lines are ignored, and the API refuses a bad one. */
-function recipientsOf(typed: string) {
-  return typed.split('\n').map((line) => formText().parse(line)).filter(Boolean);
-}
+/** The stored settings, but for each email's own switch, which its row changes. */
+const emailSettingsSchema = zEmailConfig.omit({ templates: true });
 
 /** Manage › Settings › Notifications › Email settings (#1872): what every system email obeys. Root admin, desktop only. */
 export function RootAdminEmailSettingsPage() {
@@ -38,7 +28,7 @@ function EmailSettingsForm({ group }: { group: EmailSettingsGroup }) {
   const navigate = useNavigate();
   // The version the form opened with, which its save is checked against.
   const [opened] = useState(group);
-  const { templates, allowedRecipients, ...settings } = opened.value;
+  const { templates, ...settings } = opened.value;
 
   return (
     <FormPage
@@ -48,7 +38,7 @@ function EmailSettingsForm({ group }: { group: EmailSettingsGroup }) {
           label: displayString('page.rootAdmin.emailSettingsSend'),
           helperText: ({ enabled }) => (enabled ? undefined : displayString('page.rootAdmin.emailSettingsSendOff')),
         }),
-        field.longText('allowedRecipients', {
+        field.lines('allowedRecipients', {
           label: displayString('page.rootAdmin.emailSettingsRecipients'),
           helperText: displayString('page.rootAdmin.emailSettingsRecipientsHelp'),
         }),
@@ -77,13 +67,13 @@ function EmailSettingsForm({ group }: { group: EmailSettingsGroup }) {
           helperText: displayString('page.rootAdmin.emailSettingsDigestHourHelp'),
         }),
       ]}
-      request={(values) => settingsSave(opened, { ...values, allowedRecipients: recipientsOf(values.allowedRecipients), templates })}
+      request={(values) => settingsSave(opened, { ...values, templates })}
       schema={emailSettingsSchema}
       testId="root-admin-email-settings"
       then={() => void navigate(pathTo('manageNotifications'))}
       title={displayString('page.rootAdmin.emailSettingsSection')}
       inSection
-      values={{ ...settings, allowedRecipients: allowedRecipients.join('\n') }}
+      values={settings}
       write={saveEmailSettingsWrite}
     />
   );

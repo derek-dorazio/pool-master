@@ -1,3 +1,4 @@
+import { allReadSlate } from '../../../support/feed-rows';
 import { Credential } from '../../../../packages/core-api/src/core/config';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { z } from 'zod';
@@ -116,8 +117,8 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       restore = harness.restore;
 
       const events = [
-        ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' }),
-        ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaaw'), seasonTypes: mappedSeasonTypes('ncaaw'), providerSeasonId: '2025' }),
+        ...(await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' })).rows,
+        ...(await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaaw'), seasonTypes: mappedSeasonTypes('ncaaw'), providerSeasonId: '2025' })).rows,
       ];
 
       expect(events.map((event) => [event.externalId, event.idKind, event.name])).toEqual([
@@ -191,8 +192,8 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
     const season = { providerSeasonId: '2026' };
     const teams = [
-      ...await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('ncaab'), ...season }),
-      ...await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('ncaaw'), ...season }),
+      ...(await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('ncaab'), ...season })).rows,
+      ...(await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('ncaaw'), ...season })).rows,
     ];
 
     expect(teams.map((team) => [team.externalId, team.name])).toEqual([
@@ -253,6 +254,35 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     ]);
   });
 
+  it('answers a bracket game whose games list row does not read as unread under its id, never on the bracket\'s word, and one the bracket itself sends with a nameless team as unread', async () => {
+    const broken = tournamentDay.map((row) => (row['id'] === 401900102 ? { ...row, home_team: { name: 'No id' } } : row));
+    const listed = setup({ ...defaultRoutes, '/ncaab/v1/games': gamesRoute(broken) }, Date.UTC(2027, 2, 18, 20));
+    const fromList = await listed.adapter.getLiveScores('2026', feedScope('ncaab', '2026'));
+    listed.restore();
+    const [first, ...others] = bracketIn('bracket-2026-partial.json');
+    const bracket = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute([{ ...first, home_team: { id: 57 } }, ...others]) });
+    restore = bracket.restore;
+    const detail = await bracket.adapter.getEventDetails('2026', feedScope('ncaab', '2026'));
+
+    expect(fromList.category === 'GAME' ? [fromList.games.map((game) => game.providerGameId), fromList.unreadGames.map((game) => game.failedRow.externalId)] : null).toEqual([['401900101', '401900103'], ['401900102']]);
+    expect(detail?.unreadGames.map((game) => game.failedRow.externalId)).toEqual([String(first['game_id'])]);
+  });
+
+  it.each([
+    ['its two teams\' bracket game alone, when its teams read', { home_team: { id: 194 }, visitor_team: { id: 2628 } }, ['401900101', '401900103']],
+    ['its two teams\' bracket game alone, when only its id is missing', { date: '2027-03-18T18:45:00.000Z' }, ['401900101', '401900103']],
+    ['every bracket game the games list did not answer for, when neither id nor teams read', { home_team: undefined, visitor_team: undefined }, ['401900101']],
+    ['no bracket game, when its teams are in none', { home_team: { id: 2306 }, visitor_team: { id: 99 } }, ['401900101', '401900102', '401900103']],
+  ])('holds a games list row with no readable id against %s, never taking such a game\'s score from the bracket (#4602)', async (_case, sent, scored) => {
+    const rows = tournamentDay.map(({ id, ...row }) => (id === 401900102 ? { ...row, date: row.date.replace('T', ' '), ...sent } : { ...row, id }));
+    const harness = setup({ ...defaultRoutes, '/ncaab/v1/games': gamesRoute(rows) }, Date.UTC(2027, 2, 18, 20));
+    restore = harness.restore;
+
+    const scores = await harness.adapter.getLiveScores('2026', feedScope('ncaab', '2026'));
+
+    expect(scores.category === 'GAME' ? [scores.games.map((game) => game.providerGameId), scores.unreadGames.map((game) => game.failedRow.externalId)] : null).toEqual([scored, scored.length === 3 ? [] : [undefined]]);
+  });
+
   it('reads every page of a tournament\'s bracket', async () => {
     const [template] = bracketIn('bracket-2026-partial.json');
     const many = Array.from({ length: 101 }, (_, index) => ({ ...template, game_id: 600000 + index }));
@@ -280,7 +310,7 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     const harness = setup();
     restore = harness.restore;
 
-    const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN });
+    const [event] = (await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN })).rows;
 
     expect(event.providerSlots.filter((play) => play.place === null)).toEqual([
       { place: null, startsAt: new Date('2026-03-13T23:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-13T23:30:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['3103', '3104'], gameIds: ['9001102'] },
@@ -290,15 +320,38 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     expect(requestLine(harness.api)).toContain('/ncaab/v1/games?start_date=2026-03-13&end_date=2026-03-15&per_page=100');
   });
 
+  it('lists a slate\'s games that read beside its unread ones, a bracket game with the round its row names or none, and a window\'s game with no place (#4602)', async () => {
+    const options = { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN };
+    const slateOf = async (routes: Record<string, FakeRoute>) => {
+      const harness = setup({ ...defaultRoutes, ...routes });
+      restore = harness.restore;
+      const slate = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, options);
+      harness.restore();
+      return slate;
+    };
+    const [first, second, ...others] = brackets.filter((row) => row.season === 2025);
+    const unreadable = (row: BracketRow) => ({ ...row, date: '2026-03-17 23:40:00Z' });
+    const listed = (rows: ReadonlyArray<Record<string, unknown>>): FakeRoute => () => ({ body: { data: rows, meta: { per_page: 100 } } });
+    const [unread, otherDays] = [conferenceDays.filter((row) => row['id'] === 9001102), conferenceDays.filter((row) => row['id'] !== 9001102)];
+    const unnamed = { home_team: { name: 'No id' } };
+    const broken = [...unread.flatMap((row) => [{ ...row, ...unnamed }, { ...row, id: 9001199, date: '2026-03-13 23:30:00Z' }]), ...otherDays];
+    const whole = await slateOf({ '/ncaab/v1/bracket': bracketRoute(others), '/ncaab/v1/games': listed(otherDays) });
+
+    const short = await slateOf({ '/ncaab/v1/bracket': bracketRoute([unreadable(first), unreadable({ ...second, round: undefined }), ...others]), '/ncaab/v1/games': listed(broken) });
+
+    expect(short.rows).toEqual(whole.rows);
+    expect(short.unreadGames.map((game) => [game.failedRow.externalId, game.place])).toEqual([[String(first['game_id']), post(Number(first['round']))], [String(second['game_id']), null], ['9001199', null], ['9001102', null]]);
+  });
+
   it('lists a Season whose bracket is not out yet by its window\'s games alone, and nothing when it has neither', async () => {
     const harness = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute([]) });
     restore = harness.restore;
     const options = { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' };
 
-    const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { ...options, dateWindow: SPAN });
+    const [event] = (await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { ...options, dateWindow: SPAN })).rows;
     expect([event.startDate, event.end?.at]).toEqual([new Date('2026-03-13T23:30:00.000Z'), new Date('2026-03-14T23:30:00.000Z')]);
 
-    await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, options)).resolves.toEqual([]);
+    await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, options)).resolves.toEqual(allReadSlate([]));
   });
 
   it('gives an event playing date-window slots its window\'s games and their teams, never the bracket', async () => {
@@ -313,6 +366,19 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     ]);
     expect(detail?.participants.map((team) => team.externalId)).toEqual(['3103', '3104', '3101']);
     expect(requestLine(harness.api)).toEqual(['/ncaab/v1/games?start_date=2026-03-13&end_date=2026-03-15&per_page=100']);
+  });
+
+  it('answers a window\'s game that does not read as unread in its field and its scores, and leaves out one whose date puts it outside the window', async () => {
+    const broken = conferenceDays.map((row) => ({ ...row, home_team: row['id'] === 9001102 || !row.date.startsWith('2026-03-1') ? { name: 'No id' } : row['home_team'] }));
+    const harness = setup({ ...defaultRoutes, '/ncaab/v1/games': gamesRoute(broken) }, Date.UTC(2026, 2, 13, 12));
+    restore = harness.restore;
+    const scope = feedScope('ncaab', '2025', [], undefined, { span: SPAN });
+
+    const detail = await harness.adapter.getEventDetails('2025', scope);
+    const scores = await harness.adapter.getLiveScores('2025', scope);
+
+    expect([detail?.games?.map((game) => game.games[0].providerGameId), detail?.unreadGames.map((game) => game.failedRow.externalId)]).toEqual([['9001103'], ['9001102']]);
+    expect(scores.category === 'GAME' ? scores.unreadGames.map((game) => game.failedRow.externalId) : null).toEqual(['9001102']);
   });
 
   it('reads nothing and gives no event for a date-window event whose windows are not set yet', async () => {

@@ -48,11 +48,12 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
 
   liveScores: {
     category: 'GAME',
-    persist(deps, event, result) {
+    persist(deps, event, result, unread) {
       return writeGameScores(
         createGameScoreWriterDeps(deps.ports, deps.providerCode, deps.domainEvents, deps.findings, deps.derivations, deps.logger),
         event,
         result.games,
+        unread.games,
       );
     },
     differsFromStored(deps, event, result) {

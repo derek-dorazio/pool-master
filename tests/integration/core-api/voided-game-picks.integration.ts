@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 /**
@@ -178,7 +180,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(
-    { category: 'GAME', games },
+    { category: 'GAME', unreadGames: [], games },
     { sportEventId },
     {
       years: integrationAdapters().championshipYears,
@@ -762,6 +764,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     const again = await enter();
 
     expect([noNote.statusCode, noNote.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(noNote.json<ErrorEnvelope>().error)).toBe('note');
     expect([played.statusCode, played.json<{ error: { code: string } }>().error.code]).toEqual([422, 'GAME_STATUS_INVALID']);
     expect(response.statusCode).toBe(200);
     expect(response.json<EnterGameStatusResponse>().entry).toEqual({ reach: AdminEntryReach.GAME_CANCELLED, pickContestCount: 1, pickCount: 1, squaresContestCount: 0 });
@@ -1198,6 +1201,7 @@ describe('a root admin\'s call-off of a synced week\'s round (#3700)', () => {
 
     expect(offered).toEqual({ roundNumber: 1, refusal: null, noteRequired: true, consequence: { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 2, contests: { contests: 1, leagues: 1 } } });
     expect(errorCodeOf(noNote)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(noNote.json<ErrorEnvelope>().error)).toBe('note');
     expect([called.statusCode, called.json<CallOffEventRoundResponse>()]).toEqual([200, { roundNumber: 1, entry: offered.consequence }]);
     expect(errorCodeOf(again)).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
     expect((await read()).refusal).toBe('ADMIN_OVERRIDE_SAME_AS_FEED');

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { adminApiHeaders } from './helpers/admin-api';
 import { adminSignIn, logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { submitAndRead } from './helpers/browser-writes';
+import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, type LoadedEventName } from './helpers/loaded-world';
 import { chooseTeamIcon } from './helpers/team-icon';
@@ -132,7 +132,6 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
     await page.getByTestId('auth-mode-register').click();
     state.commissionerPassword = generatePassword();
     await registerFreshUser(page, run.commissioner, state.commissionerPassword);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
@@ -145,15 +144,15 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
     await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-format-SQUARES').click();
-    await expect(page.getByTestId('contest-squares-game')).toHaveValue(state.gameId);
-    await expect(page.getByTestId('contest-squares-game')).toContainText(state.teams);
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('create-contest-sportEventRoundMatchGameId')).toHaveValue(state.gameId);
+    await expect(page.getByTestId('create-contest-sportEventRoundMatchGameId')).toContainText(state.teams);
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the squares contest on that game', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
@@ -182,9 +181,7 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
       'POST',
       `/api/v1/leagues/${state.leagueId}/invite-link`,
     );
-    const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
-    state.joinUrl = await joinUrl.inputValue();
+    state.joinUrl = await shownJoinUrl(page, created.invitation.inviteCode);
   });
 
   await test.step('the commissioner logs out', async () => {

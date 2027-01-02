@@ -32,7 +32,7 @@ import {
   type LeagueDto,
 } from '@/lib/api';
 import { readWhenKnown, readsOf } from '@/lib/api-reads';
-import { championshipProfileWords, pointsProfileWords, profileById } from './cup-settings-view';
+import { championshipProfileWords, currentPointsName, profileById } from './cup-settings-view';
 
 /**
  * Every championship read of one league: its calendar, years, profiles, past contests, records,
@@ -67,15 +67,6 @@ export function championshipCalendarQueryOptions(leagueId: string) {
     enabled: Boolean(leagueId),
     retry: false,
   });
-}
-
-/**
- * The league's championship calendar (#2021): its years open and closed, the year it is in now and
- * what holds each open year open. A screen that only names the current year reads
- * `useCurrentChampionshipYear`; either way a year comes from the API, never the clock.
- */
-export function useChampionshipCalendarQuery(leagueId: string) {
-  return useQuery(championshipCalendarQueryOptions(leagueId));
 }
 
 /** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
@@ -223,15 +214,14 @@ export function usePerpetualTrophiesQuery(leagueId: string) {
 }
 
 /**
- * The names of the points and championship profiles the league is on (#2035), from the profiles
+ * The names of the points and the championship profile the league is on (#2035), from the profiles
  * the API lists for `year`; null while they load or when one is not listed.
  */
-export function useLeagueProfileNames(league: Pick<LeagueDto, 'id' | 'platformPointsProfileId' | 'platformChampionshipProfileId'> | null, year: number | null) {
+export function useLeagueProfileNames(league: Pick<LeagueDto, 'id' | 'platformChampionshipProfileId'> | null, year: number | null) {
   const profiles = useChampionshipProfilesQuery(league?.id ?? '', year).data;
-  const points = league === null ? null : profileById(profiles?.pointsProfiles, league.platformPointsProfileId);
   const championship = league === null ? null : profileById(profiles?.championshipProfiles, league.platformChampionshipProfileId);
   return {
-    points: points === null ? null : pointsProfileWords(points).name,
+    points: profiles === undefined ? null : currentPointsName(profiles),
     championship: championship === null ? null : championshipProfileWords(championship).name,
   };
 }

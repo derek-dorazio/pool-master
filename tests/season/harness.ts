@@ -14,7 +14,7 @@ import { noteCreatedContest } from './declared-setups';
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
-import { fetchWaitingOutRateLimit } from '@poolmaster/test-data-documents';
+import { fetchWaitingOutRateLimit, hasWorkNow } from '@poolmaster/test-data-documents';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { LOG_LEVELS, unitDurations } from './unit-durations';
 
@@ -84,7 +84,7 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
     DATABASE_URL: SEASON_DATABASE_URL,
     SEASON_SERVER_STATE_FILE: stateFile,
     NODE_EXTRA_CA_CERTS: options.certPath,
-    JWT_SECRET: 'season-suite-jwt-secret',
+    JWT_SECRET: 'season-suite-jwt-secret-for-every-run',
     FIRST_ROOT_ADMIN_EMAIL: ROOT_ADMIN.email,
     FIRST_ROOT_ADMIN_USERNAME: ROOT_ADMIN.username,
     FIRST_ROOT_ADMIN_PASSWORD: ROOT_ADMIN.password,
@@ -226,7 +226,7 @@ export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
     const now = Date.now();
-    const waiting = jobs.filter((job) => job.status === 'RUNNING' || (job.status === 'QUEUED' && new Date(job.runAt).getTime() <= now));
+    const waiting = jobs.filter((job) => hasWorkNow(job, now));
     if (waiting.length === 0) return;
     if (now - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
     await sleep(500);

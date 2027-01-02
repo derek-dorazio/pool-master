@@ -32,7 +32,7 @@ function buildJob(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
 
 /** A job as Activity presents it: about no league or event unless the test says so. */
 function presented(job: BackgroundJob, syncRunIds: string[] = [], scope: Partial<Pick<ActivityJob, 'sportLeague' | 'sportEvent'>> = {}): ActivityJob {
-  return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds, sportLeague: null, sportEvent: null, canRetry: job.status === BackgroundJobStatus.FAILED, canClose: job.status === BackgroundJobStatus.FAILED, ...scope };
+  return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds, sportLeague: null, sportEvent: null, waitingUntil: null, canRetry: job.status === BackgroundJobStatus.FAILED, canClose: job.status === BackgroundJobStatus.FAILED, ...scope };
 }
 
 describe('toActivityJobDto', () => {
@@ -59,6 +59,7 @@ describe('toActivityJobDto', () => {
       sportEvent: null,
       attempts: 2,
       runAt: '2026-11-18T03:00:00.000Z',
+      waitingUntil: null,
       createdAt: '2026-11-18T03:00:00.000Z',
       completedAt: '2026-11-18T03:05:00.400Z',
       lastError: 'first try timed out',
@@ -111,6 +112,12 @@ describe('toActivityJobDto', () => {
       .toEqual({ id: starter.id, displayName: 'Dana Lee' });
     expect(toActivityJobDto(presented(buildJob({ trigger: JobTrigger.ADMIN, startedAs: JobStartedAs.FOLLOW_UP, startedBy: { ...starter, firstName: '', lastName: ' ' } }))).startedBy)
       .toEqual({ id: starter.id, displayName: 'dlee' });
+  });
+
+  it('answers until when a running job only waits on its items, and null when the service names no wait', () => {
+    const running = buildJob({ status: BackgroundJobStatus.RUNNING, attempts: 1, startedAt: CREATED_AT });
+    expect(toActivityJobDto({ ...presented(running), waitingUntil: new Date('2026-11-18T04:00:00.000Z') }).waitingUntil).toBe('2026-11-18T04:00:00.000Z');
+    expect(toActivityJobDto(presented(running)).waitingUntil).toBeNull();
   });
 
   it('answers a still-running try with no duration, and a failed job with its error type', () => {

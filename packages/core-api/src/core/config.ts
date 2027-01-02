@@ -149,6 +149,8 @@ const SYSTEM_TUNING = {
     mailSendMs: wholeNumber(60_000, { min: 1_000, max: 10 * 60_000 }),
     /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait, and than a mail send. */
     leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
+    /** A task told to stop, closing included: past it the task ends itself, before ECS kills it at 30 seconds (#4685). */
+    stopMs: wholeNumber(25_000, { min: 1_000, max: 28_000 }),
   },
   /**
    * The requests one caller may make in a minute, by profile (`plugins/route-access.ts`), loosest
@@ -204,6 +206,12 @@ const SYSTEM_TUNING = {
   database: {
     /** A unit of work that holds its transaction this long is logged, whether a route's, a job's or a sweep's. */
     slowTransactionMs: wholeNumber(3_000, { min: 100, max: 10 * 60_000 }),
+    /**
+     * Connections of a task's pool the background work leaves for requests (#4552): the job slots
+     * and the item slots together may take the rest and no more, where the pool's size is stated
+     * (`connection_limit` on `DATABASE_URL`).
+     */
+    requestConnections: wholeNumber(4, { min: 1, max: 100 }),
   },
   /** How long an answer may be kept and served again. 0 keeps nothing, as the functional API lane runs. */
   cache: {
@@ -239,13 +247,19 @@ const SYSTEM_TUNING = {
     /** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */
     concurrency: wholeNumber(2, { min: 1, max: 20 }),
     /**
+     * Job items a task runs at once (#4552), in slots apart from the job slots, so a job with
+     * many items never holds up another job. Each holds one connection while its item runs: with
+     * `concurrency` it must leave `database.requestConnections` of the pool.
+     */
+    itemConcurrency: wholeNumber(2, { min: 1, max: 20 }),
+    /**
      * The most tasks that run the background work at once (league model slice 1c). Each paces its
      * provider calls to an even share of a provider's rate limit, so this is at least the most a
      * deploy or scale-out runs together.
      */
     maxTasks: wholeNumber(1, { min: 1, max: 100 }),
-    /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. */
-    shutdownGraceMs: wholeNumber(10_000, { min: 0, max: 2 * 60_000 }),
+    /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. Shorter than `timeout.stopMs`. */
+    shutdownGraceMs: wholeNumber(10_000, { min: 0, max: 20_000 }),
     /** A failed job keeps this much of its error's text. */
     errorMaxChars: wholeNumber(2_000, { min: 100, max: 20_000 }),
   },
@@ -327,6 +341,11 @@ const SYSTEM_TUNING = {
     contentSweepWindowDays: wholeNumber(7, { min: 1, max: 366 }),
     /** A delivery notice older than this is refused, so a captured one cannot be replayed later. */
     noticeMaxAgeMs: wholeNumber(60 * 60_000, { min: 60_000, max: 60 * 60_000 }),
+    /**
+     * How long a delivery notice's certificate that could not be fetched is not asked for again.
+     * Short, since SNS sends a refused notice again within minutes and the certificate may be back.
+     */
+    failedCertificateKeptMs: wholeNumber(30_000, { min: 1_000, max: 5 * 60_000 }),
     /**
      * A root admin's test email is looked at this often, this many times, for its first try. The
      * request waits for it, so the two stay well inside the load balancer's idle timeout.
@@ -441,6 +460,9 @@ interface Credentials {
   readonly firstRootAdmin: FirstRootAdmin | null;
 }
 
+/** The shortest signing secret a start takes: 256 bits is what HS256 asks of its key, and a shorter one can be guessed from a single token. */
+const MIN_SIGNING_SECRET_CHARACTERS = 32;
+
 function readCredentials(env: NodeJS.ProcessEnv, environment: AppEnvironment, problems: string[]): Credentials {
   const optional = (name: string): Credential | null => {
     const secret = env[name]?.trim() ?? '';
@@ -451,9 +473,16 @@ function readCredentials(env: NodeJS.ProcessEnv, environment: AppEnvironment, pr
     if (credential === null) problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
     return credential ?? new Credential('');
   };
+  const signingSecret = (name: string): Credential => {
+    const credential = required(name);
+    const { length } = credential.reveal();
+    // A missing one is already named above. The refusal says the rule, never the value or its length.
+    if (length > 0 && length < MIN_SIGNING_SECRET_CHARACTERS) problems.push(`${name} must be at least ${MIN_SIGNING_SECRET_CHARACTERS} characters`);
+    return credential;
+  };
   const requiredWhenDeployed = isDeployedEnvironment(environment) ? required : optional;
   return {
-    jwtSecret: required('JWT_SECRET'),
+    jwtSecret: signingSecret('JWT_SECRET'),
     databaseUrl: required('DATABASE_URL'),
     balldontlieApiKey: requiredWhenDeployed('BALLDONTLIE_API_KEY'),
     balldontlieWebhookSecret: optional('BALLDONTLIE_WEBHOOK_SECRET'),
@@ -618,6 +647,10 @@ function readTuning(env: NodeJS.ProcessEnv, problems: string[]): SystemTuning {
   if (leaseMs <= tuning.timeout.mailSendMs) {
     problems.push('timeout.leaseMs must be longer than timeout.mailSendMs');
   }
+  // A stop that ends before its jobs' grace does would cut off every stop with a job in flight (#4685).
+  if (tuning.jobs.shutdownGraceMs >= tuning.timeout.stopMs) {
+    problems.push('jobs.shutdownGraceMs must be shorter than timeout.stopMs');
+  }
   // "Tighter" is the declared order of the profiles, so an override may not turn it round.
   const limits = Object.values(RequestLimitProfile).map((profile) => tuning.requestLimits[profile].perMinute);
   if (limits.some((limit, index) => limit > (limits[index - 1] ?? limit))) {
@@ -645,8 +678,21 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const environment = readAppEnv(env, problems);
   const credentials = readCredentials(env, environment, problems);
   const deployment = readDeployment(env, environment, problems);
+  // The job slots and the item slots each hold a connection while their work runs: together they
+  // must leave the pool what requests need, or a burst of items stalls every request (#4552).
+  const pool = connectionLimitOf(env.DATABASE_URL);
+  const slots = tuning.jobs.concurrency + tuning.jobs.itemConcurrency;
+  if (pool !== null && slots > pool - tuning.database.requestConnections) {
+    problems.push(`jobs.concurrency and jobs.itemConcurrency together (${String(slots)}) must leave database.requestConnections (${String(tuning.database.requestConnections)}) of the ${String(pool)} connections DATABASE_URL's connection_limit allows`);
+  }
   if (problems.length > 0) throw new SystemConfigError(problems);
   return { tuning, credentials, deployment };
+}
+
+/** The pool size a connection string states (`connection_limit`), or null where it states none and the client chooses. */
+function connectionLimitOf(databaseUrl: string | undefined): number | null {
+  const stated = /[?&]connection_limit=(\d+)(?:&|$)/.exec(databaseUrl ?? '')?.[1];
+  return stated === undefined ? null : Number(stated);
 }
 
 // ---------------------------------------------------------------------------

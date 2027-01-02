@@ -78,6 +78,7 @@ describe('head to head', () => {
       { ports: portsOver(client), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
+      { games: [] },
     ));
 
     expect(findMany).toHaveBeenCalledTimes(1);
@@ -104,6 +105,7 @@ describe('finish position', () => {
       { ports: portsOver(asAppClient({ sportEvent: { findUnique: jest.fn().mockResolvedValue({ id: 'event-1', sportLeagueId: 'league-1' }) }, sportLeagueProviderMapping: { findFirst: findScoresMapping } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
+      { sessions: [] },
     );
 
     expect(findScoresMapping).toHaveBeenCalledTimes(1);

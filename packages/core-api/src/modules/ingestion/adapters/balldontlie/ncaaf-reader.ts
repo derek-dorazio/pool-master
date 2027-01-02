@@ -6,10 +6,11 @@
  */
 
 import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport, DAY_MS } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import type { BalldontlieClient } from './balldontlie-client';
-import { ncaafGameListSchema, ncaafPlayerListSchema, ncaafRankingListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import type { BalldontlieClient, VendorRows } from './balldontlie-client';
+import { everyRow, partlyRead, participantRows, unreadGame, usableRows } from './vendor-row';
+import { NCAAF_GAMES_ENDPOINT, ncaafGameSchema, ncaafPlayerListSchema, ncaafRankingListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
 import { participantFeedId } from './participant-feed-id';
 import { readRoster } from './roster-read';
 import {
@@ -20,6 +21,7 @@ import {
   toNcaafTeamParticipant,
   toNcaafWeekGames,
 } from './ncaaf-mapping';
+import { unreadSlateGames } from './provider-slot-places';
 
 
 /** A `format: date` query value: the UTC calendar date. */
@@ -48,9 +50,10 @@ export class NcaafReader {
    * One Season's slate, the season the events sync asks for by its Season's id (#2003); nothing
    * when the vendor has no game of it yet.
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    const games = await this.gamesOf(season);
-    return games.length === 0 ? [] : [toNcaafSeasonEvent(this.sport, season, games, this.paths.games)];
+  async seasonEvents(season: number): Promise<ProviderSeasonEvents> {
+    const mapped = (games: readonly NcaafGame[]) => toNcaafSeasonEvent(this.sport, season, games, this.paths.games);
+    const { rows, unread } = partlyRead(usableRows(await this.gamesOf(season), (game) => mapped([game])), this.paths.games);
+    return { rows: rows.length === 0 ? [] : [mapped(rows)], failedRows: [], unreadGames: unreadSlateGames(NCAAF_GAMES_ENDPOINT, unread) };
   }
 
   /**
@@ -59,8 +62,7 @@ export class NcaafReader {
    */
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.gamesOf(season);
-    if (games.length === 0) return null;
-    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafScheduledGames(games, this.paths.games) };
+    return games.rows.length === 0 && games.unread.length === 0 ? null : this.detailOf(season, games, toNcaafScheduledGames);
   }
 
   /**
@@ -68,14 +70,22 @@ export class NcaafReader {
    * places (`readSlotGames` through `NCAAF_GAMES_ENDPOINT`): each game in its week's round, with
    * their teams as its field.
    */
-  slotDetails(season: number, games: readonly NcaafGame[]): SportEventDetail {
-    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafWeekGames(games, this.paths.games) };
+  slotDetails(season: number, games: VendorRows<NcaafGame>): SportEventDetail {
+    return this.detailOf(season, games, toNcaafWeekGames);
+  }
+
+  /** An event's detail from its listed games, scheduled by `toScheduled`, with those that could not be read beside them; a list in which none reads is refused. */
+  private detailOf(season: number, listed: VendorRows<NcaafGame>, toScheduled: typeof toNcaafWeekGames): SportEventDetail {
+    const path = this.paths.games;
+    const mapped = (games: readonly NcaafGame[]) => ({ ...toNcaafSeasonEvent(this.sport, season, games, path), participants: teamsOfGames(this.sport, games, path), games: toScheduled(games, path), failedRows: [] });
+    const { rows, unread } = usableRows(listed, (game) => mapped([game]));
+    if (rows.length === 0) everyRow({ rows, unread }, path);
+    return { ...mapped(rows), unreadGames: unread.map((row) => unreadGame(row)) };
   }
 
   /** Every college football team the vendor lists. */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.paths.teams, {}, ncaafTeamListSchema);
-    return page.data.map((team) => toNcaafTeamParticipant(this.sport, team, this.paths.teams));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.paths.teams, {}, ncaafTeamListSchema.shape.data.element), this.paths.teams, (team) => toNcaafTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**
@@ -83,7 +93,7 @@ export class NcaafReader {
    * through the one roster read. The endpoint lists the vendor's current players and takes no
    * season, so it answers for the league's current Season, the only one the roster sync reads.
    */
-  async roster(): Promise<ProviderRosterPlayer[]> {
+  async roster(): Promise<FeedRows<ProviderRosterPlayer>> {
     // The vendor states a college football player's position code in `position_abbreviation`.
     return readRoster(this.client, this.paths.activePlayers, {}, ncaafPlayerListSchema, (player) => ({
       id: player.id,
@@ -115,11 +125,12 @@ export class NcaafReader {
    * The games of yesterday, today and tomorrow (UTC), with their teams, state and score: the ones
    * that can be live now. The GAME writer links each only to the bracket match whose teams it has.
    */
-  async liveScores(): Promise<LiveScoreResult> {
+  async liveScores(): Promise<ProviderLiveScores> {
     const now = this.now();
     const dates = [now - DAY_MS, now, now + DAY_MS].map((moment) => calendarDate(new Date(moment)));
-    const games = await this.client.getAllPages(this.paths.games, { 'dates[]': dates }, ncaafGameListSchema);
-    return { category: 'GAME', games: toCfpGameScoreUpdates(games, this.paths.games) };
+    const scores = (games: readonly NcaafGame[]) => toCfpGameScoreUpdates(games, this.paths.games);
+    const { rows, unread } = usableRows(await this.client.getAllRows(this.paths.games, { 'dates[]': dates }, ncaafGameSchema), (game) => scores([game]));
+    return { category: 'GAME', games: scores(rows), unreadGames: unread.map((row) => unreadGame(row)) };
   }
 
   /**
@@ -127,7 +138,7 @@ export class NcaafReader {
    * regular season, title games, bowls and playoff together. The vendor's games path takes no season
    * type (#2165), so the slot mappings name none to ask for; the matcher sorts the weeks.
    */
-  private gamesOf(season: number): Promise<NcaafGame[]> {
-    return this.client.getAllPages(this.paths.games, { 'seasons[]': [season] }, ncaafGameListSchema);
+  private gamesOf(season: number): Promise<VendorRows<NcaafGame>> {
+    return this.client.getAllRows(this.paths.games, { 'seasons[]': [season] }, ncaafGameSchema);
   }
 }

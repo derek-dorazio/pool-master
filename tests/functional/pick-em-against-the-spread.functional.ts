@@ -30,6 +30,7 @@ import {
   PickOutcome,
   ContestType,
   Sport,
+  SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
@@ -53,7 +54,9 @@ import { dtoSideTeam, homeSpreadRequest, readHomeAway } from '../support/match-r
 import { tierSetSlotPath } from './tier-set-slot';
 import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
-import { settleContestJob } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
+import { settleFinishedSlotContestsHandler } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
+import { DomainEventType } from '../../packages/core-api/src/modules/domain-events';
+import { NOBODY_TOLD } from '../support/domain-events';
 
 // A pick'em week scored against the spread end to end over HTTP (#720). An admin releases a week of
 // four unlinked basketball games and sets three spreads; a straight-up pool against the spread is
@@ -194,8 +197,8 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     // --- Picks: the week screen carries each spread ---------------------------------------------
     const aliceWeek = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(entries.alice) })).data);
     expect(aliceWeek.againstTheSpread).toBe(true);
-    // Side 1, the away side, carries the spread: the opposite of the home team's.
-    expect(aliceWeek.games.map((each) => [each.matchNumber, pickSideOf(each, AWAY_SIDE).spread, pickSideOf(each, HOME_SIDE).spread])).toEqual([[1, 3.5, null], [2, -6.5, null], [3, 3, null], [4, 0, null]]);
+    // Each side carries its own spread (#4613): the away team's, and its opposite for the home team, 0 on both of an even game.
+    expect(aliceWeek.games.map((each) => [each.matchNumber, pickSideOf(each, AWAY_SIDE).spread, pickSideOf(each, HOME_SIDE).spread])).toEqual([[1, 3.5, -3.5], [2, -6.5, 6.5], [3, 3, -3], [4, 0, 0]]);
     for (const [client, entryId, side, tiebreakerValue] of [
       [alice.client, entries.alice, 'home', 140],
       [bob.client, entries.bob, 'away', 120],
@@ -230,9 +233,24 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       [4, PickOutcome.BUSTED, 0],
     ]);
 
-    // A settle job of the contest already waiting when the last write lands, as a retry leaves one,
-    // is joined by that write rather than queued again: the write still answers only once it has run.
-    await seedUnit(db, async () => adaptersOver(db).backgroundJobs.enqueueReturning({ ...settleContestJob(systemJobRequests(db), contestId, new Date()), runAt: new Date(Date.now() + 3_000) }));
+    // A settle job of the week's slot already waiting when the last write lands, as an earlier write
+    // leaves one, is joined by that write rather than queued again: the write still answers only once it has run.
+    const slot = await db.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
+      where: { eventSlot: { sportEventId: eventId } },
+      select: { id: true, sportLeagueId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, status: true },
+    });
+    const [waitingSettle] = await settleFinishedSlotContestsHandler.jobs({
+      type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
+      sportEventId: eventId,
+      sportLeagueId: slot.sportLeagueId,
+      isTestSlot: slot.isTestData,
+      seasonSlotId: slot.id,
+      seasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
+      from: slot.status,
+      to: SeasonSlotStatus.COMPLETED,
+      changedAt: new Date(),
+    }, { queue: systemJobRequests(db), sportEventChanged: NOBODY_TOLD });
+    await seedUnit(db, async () => adaptersOver(db).backgroundJobs.enqueueReturning({ ...expectDefined(waitingSettle), runAt: new Date(Date.now() + 3_000) }));
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const board = expectMatchesSchema(pickEmLeaderboardSchema, (await getPickEmLeaderboard({ client: bob.client, path: { contestId } })).data);

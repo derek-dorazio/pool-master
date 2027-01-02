@@ -2,6 +2,8 @@ import { displayString } from "@poolmaster/contract/display-strings";
 import { Check, ChevronDown, Minus } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { cn, type Unstyled } from "./class-names";
+import { EnumBadge, type EnumBadgeProps } from "./enum-badge";
+import type { TonedEnum } from "./enum-tones";
 import { IconFrame } from "./icon";
 
 /**
@@ -42,7 +44,7 @@ const LABEL_EDGE: Record<Density, string> = {
 const HEADER_TONE: Record<HeaderTone, string> = {
   default: "bg-[var(--table-header-surface)] text-xs uppercase text-muted-foreground",
   /** A leaderboard's navy header with gold column names, as `DataGrid` draws it. */
-  scoreboard: "bg-surface-inverse text-xs uppercase text-primary",
+  scoreboard: "bg-surface-inverse text-xs uppercase text-accent",
   /** On a navy panel: no fill of its own, and the panel's muted text. */
   inverse: "text-xs uppercase text-on-inverse-muted",
   /** Column names that are the content (plan names, a board's digits): the cells style them. */
@@ -75,7 +77,7 @@ const FIRST_CELL_HIGHLIGHTED: Record<Surface, string> = {
 };
 
 // On a phone a column still grows to its heading, such as "Total", so none is cut at the edge.
-const LABEL_THEN_EVEN = "sm:table-fixed [&_tr>*]:w-[12%] [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:wrap-anywhere";
+const LABEL_THEN_EVEN = "sm:table-fixed [&_tr>*]:w-[12%] [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:[overflow-wrap:anywhere]";
 
 const ALIGN: Record<Align, string> = {
   left: "text-left",
@@ -184,7 +186,7 @@ export type SimpleTableProps = Unstyled<Omit<TableFrameProps, "isBoard">>;
  *     More than two values is a `StatusBadge` in a `TableCell`.
  *   - `note` is one short line under a cell's value ("You use 34"), shown when the API says so.
  *   - `TableGroupRow` heads a group and folds it with the `ExpandableRow` chevron; `summary` is a
- *     folded group's figure per column, a fact from the API.
+ *     folded group's figure per column, a fact from the API; `status` is the group's own status, as a badge.
  */
 export function SimpleTable(props: SimpleTableProps) {
   return <TableFrame {...props} />;
@@ -197,7 +199,7 @@ export type TableHeadProps = Unstyled<ComponentProps<"thead">> & {
 export function TableHead({ tone, ...props }: TableHeadProps) {
   const { firstColumn, surface } = useContext(TableContext);
   const headerTone = tone ?? (surface === "inverse" ? "inverse" : "default");
-  return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null)} {...props} />;
+  return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null)} data-surface={headerTone === "scoreboard" ? "inverse" : undefined} {...props} />;
 }
 
 /**
@@ -339,23 +341,28 @@ export function TableCheckCell({ included, isHighlighted, note }: {
 }) {
   return (
     <TableCell align="center" isHighlighted={isHighlighted} note={note}>
-      <IconFrame className="mx-auto" icon={included ? Check : Minus} size={16} tone={included ? "primary" : "muted"} />
+      <IconFrame className="mx-auto" icon={included ? Check : Minus} size={16} tone={included ? "accent" : "muted"} />
       <span className="sr-only">{included ? displayString("page.shared.tableCheckIncluded") : displayString("page.shared.tableCheckNotIncluded")}</span>
     </TableCell>
   );
 }
 
+/** A group's status: the enum's name and its value, and no colour or words of the page's own. */
+type GroupStatus = { [E in TonedEnum]: Pick<EnumBadgeProps<E>, "enum" | "value"> }[TonedEnum];
+
 /**
  * A row that heads a group of body rows: its label, in small capitals on the muted fill. With
  * `onToggle` the label is the button that folds the group, with the `ExpandableRow` chevron,
  * which turns while the group is open. While it is folded, `summary` shows one muted figure per
- * remaining column; without it the label spans `colSpan` columns.
+ * remaining column; without it the label spans `colSpan` columns. `status` is the group's own
+ * status (a season's phase under way), a badge after the label and no part of the button's name.
  */
 export function TableGroupRow({
   colSpan,
   isOpen = true,
   label,
   onToggle,
+  status,
   summary,
   testId,
   toggleTestId,
@@ -365,6 +372,8 @@ export function TableGroupRow({
   isOpen?: boolean;
   label: string;
   onToggle?: () => void;
+  /** The group's own status, as the API sent it: an `EnumBadge` after the label. */
+  status?: GroupStatus;
   /** A folded group's figures, one per column after the first, null for none: facts from the API, never totals the page works out. */
   summary?: readonly (string | null)[];
   testId?: string;
@@ -380,10 +389,11 @@ export function TableGroupRow({
         colSpan={summary ? undefined : colSpan}
         scope="rowgroup"
       >
+        <div className={cn("flex items-center gap-2", labelClassName)}>
         {onToggle ? (
           <button
             aria-expanded={isOpen}
-            className={cn("flex items-center gap-1 rounded-sm uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", labelClassName)}
+            className="flex min-w-0 items-center gap-1 rounded-sm text-left uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             data-testid={toggleTestId}
             onClick={onToggle}
             type="button"
@@ -391,7 +401,9 @@ export function TableGroupRow({
             {label}
             <ChevronDown aria-hidden className={cn("size-4 flex-none transition-transform", isOpen ? "rotate-180" : undefined)} />
           </button>
-        ) : <div className={labelClassName}>{label}</div>}
+        ) : <div className="min-w-0">{label}</div>}
+        {status === undefined ? null : <span className="flex-none normal-case tracking-normal"><EnumBadge enum={status.enum} testId={testId === undefined ? undefined : `${testId}-status`} value={status.value} /></span>}
+        </div>
       </th>
       {summary?.map((figure, index) => (
         <CellFrame align="center" className="text-xs font-semibold text-muted-foreground" key={index} numeric>{figure}</CellFrame>

@@ -19,6 +19,8 @@
 import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderPlace, ProviderSeasonType, ProviderTimedStart, ProviderWeekPoll, SeasonScheduleState, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
+import type { FailedSyncRow, FeedRows } from './sync-write-diagnostics';
+import type { UnreadGame } from './short-game-list';
 
 // --- Provider Interface ---
 
@@ -37,9 +39,10 @@ export interface SportDataProvider {
    * Fetch one league's events/schedule. With a `dateRange`, only events starting inside it;
    * without one, every event the provider has for the league (#402). Called by the league events
    * sync for one Season at a time (#2003). The league is the `providerLeague` asked for
-   * (#1797, #1997, #2005).
+   * (#1797, #1997, #2005). An event, or a game of a Season's slate, that could not be read is
+   * answered beside the rest (#4602); a list of which nothing reads throws.
    */
-  getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]>;
+  getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<ProviderSeasonEvents>;
 
   /**
    * Fetch details for a specific event: by the provider's own id for it, or, for a game league's
@@ -55,8 +58,9 @@ export interface SportDataProvider {
    * provider's plan `ProviderLeagueRefusedError`, as the events read does. A provider with no
    * `getLeagueParticipants` writes no Season teams from the league sync. The Season is the one the
    * league sync is running for (#3282): a provider whose list is the same every Season ignores it.
+   * A team that could not be read is answered beside the rest (#4602).
    */
-  getLeagueParticipants?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]>;
+  getLeagueParticipants?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderParticipant>>;
 
   /**
    * Whether one of a provider league's seasons is its whole schedule (#2644): COMPLETE when the
@@ -85,7 +89,7 @@ export interface SportDataProvider {
    * throws `ProviderLeagueUnknownError`, and a refusal by the provider's plan
    * `ProviderLeagueRefusedError`, as the events read does.
    */
-  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]>;
+  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<FeedRows<ProviderRosterPlayer>>;
 
   /**
    * One provider league's regular-season games starting in a span of one of its seasons (#2142,
@@ -121,7 +125,7 @@ export interface SportDataProvider {
    */
   getWeekPolls?(sport: Sport, places: readonly ProviderPlace[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderWeekPoll[]>;
 
-  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
+  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderRegularSeasonGame>>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -130,13 +134,13 @@ export interface SportDataProvider {
    * no `getBoxScores` does; a code the provider does not read throws `ProviderLeagueUnknownError`,
    * and a refusal by the provider's plan `ProviderLeagueRefusedError`.
    */
-  getBoxScores?(sport: Sport, options: ProviderBoxScoreOptions): Promise<ProviderPlayerGameStats[]>;
+  getBoxScores?(sport: Sport, options: ProviderBoxScoreOptions): Promise<FeedRows<ProviderPlayerGameStats>>;
 
   /**
    * Fetch live/current scores for an event. Returns a typed
-   * `LiveScoreResult` discriminated by sport category.
+   * `LiveScoreResult` discriminated by sport category, with the rows that could not be read beside it.
    */
-  getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<LiveScoreResult>;
+  getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<ProviderLiveScores>;
 }
 
 export interface ProviderPayloadCapture {
@@ -175,6 +179,40 @@ export function supportsProviderPayloadDiagnostics(
 }
 
 // --- Shared types ---
+
+/**
+ * What a provider's live scores read answers: the scores, and for a golf event, whose competitors
+ * a provider reads one by one (#4494), each golfer it could not read beside them. A provider that
+ * checks a whole document as it is loaded answers none failed.
+ */
+export type ProviderLiveScores =
+  | (Extract<LiveScoreResult, { category: 'GOLF' }> & {
+    /** The golfers read who have no round yet: read rows too, though `rounds` holds none of theirs. */
+    notStartedExternalIds: string[];
+    failedRows: FailedSyncRow[];
+  })
+  | (Extract<LiveScoreResult, { category: 'GAME' }> & {
+    /** The games the provider sent that could not be read (#4602): still listed, so none is taken as dropped. */
+    unreadGames: readonly UnreadGame[];
+  })
+  | Extract<LiveScoreResult, { category: 'RACE' }>;
+
+/**
+ * A game of a Season's slate that could not be read (#4602): its FAILED row, and the place the
+ * provider puts it in where that much of it read, so only that place's slot waits for it.
+ */
+export interface UnreadSlateGame {
+  failedRow: FailedSyncRow;
+  place: ProviderPlace | null;
+}
+
+/**
+ * One Season's events as the provider lists them (#4602): those that read, each event that could
+ * not be as its FAILED row, and each game of a Season's slate that could not be.
+ */
+export interface ProviderSeasonEvents extends FeedRows<SportEvent> {
+  unreadGames: readonly UnreadSlateGame[];
+}
 
 /** Which league's events a caller of `getUpcomingEvents` wants (#1797, #2005). */
 export interface ProviderEventListOptions {
@@ -306,7 +344,12 @@ export type {
 export type SportEvent = ProviderEvent;
 
 /** One event with its field and, where the provider lists them up front, its games (#1728). */
-export type SportEventDetail = ProviderEventDetail;
+export type SportEventDetail = ProviderEventDetail & {
+  /** The competitors the provider sent that could not be read (#4494): not among `participants`, and never read as off the field. */
+  failedRows: FailedSyncRow[];
+  /** The games the provider sent for the event that could not be read (#4602): not among `games`, and never read as dropped from its list. */
+  unreadGames: readonly UnreadGame[];
+};
 
 /**
  * One game of a provider league's Season, for a provider switch's re-map (#2032): its id, the id of

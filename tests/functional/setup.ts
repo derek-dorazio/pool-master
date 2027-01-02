@@ -125,7 +125,6 @@ export function getFunctionalBaseUrl(): string {
  * result, late quarter score or cancellation (its squares contests settle in a job, #1460).
  */
 const EVENT_WRITE_PATH = /\/api\/v1\/events\/([^/]+)\//;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_WAIT_MS = 30_000;
 const JOB_POLL_MS = 50;
 
@@ -256,33 +255,23 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
         // waits and once claimed (a claim takes the key away) while it runs. A go-live job waiting
         // for a later lock carries that time in its key and is not waited for until it runs.
         { dedupeKey: activateEventContestsJob(systemJobRequests(getFunctionalPrisma()), sportEventId).dedupeKey },
+        // A slot's settle job is deduplicated while it waits too, so a write that finds one an earlier
+        // write queued joins it, and that job is older than this write (#2874): it is waited for
+        // whenever it was created. It stays RUNNING until the last contest covering the slot, each
+        // an item of it, has settled (#4552).
+        { type: 'SETTLE_SLOT_CONTESTS', status: 'QUEUED' },
         { status: 'RUNNING' },
         // A claimed job that failed and waits for its retry has no key either: matched, so its error fails the write.
         { status: 'QUEUED', attempts: { gt: 0 } },
       ],
     }],
   });
-  // A finished slot's job queues one settle job per contest covering it (18.A), which names no event.
-  // A contest's settle job is deduplicated while it waits, so a write that finds one an earlier write
-  // queued joins it, and that job is older than this write (#2874): the jobs of the contests the
-  // event covers are waited for whenever they were created.
-  // A path under /events/ that names no event (a Season's, say) covers no contest.
-  const covering = UUID.test(sportEventId)
-    ? await getFunctionalPrisma().contestSeasonSlot.findMany({
-      where: { seasonSlot: { eventSlot: { sportEventId } } },
-      select: { contestId: true },
-      distinct: ['contestId'],
-    })
-    : [];
-  await awaitJobs(`Event ${sportEventId}'s contest settle jobs`, {
-    type: 'SETTLE_CONTEST',
-    AND: [{
-      OR: [
-        { createdAt: { gte: since } },
-        ...covering.map(({ contestId }) => ({ payload: { path: ['contestId'], equals: contestId } })),
-      ],
-    }],
+  // A contest whose item of a slot's settle job failed leaves its job Done with item errors: it fails the write here.
+  const failedItem = await getFunctionalPrisma().jobItem.findFirst({
+    where: { status: 'FAILED', job: { type: 'SETTLE_SLOT_CONTESTS', payload: { path: ['sportEventId'], equals: sportEventId }, createdAt: { gte: since } } },
+    select: { name: true, lastError: true },
   });
+  if (failedItem) throw new Error(`Event ${sportEventId}'s settle of contest ${failedItem.name} failed: ${failedItem.lastError ?? 'no error recorded'}`);
   // A contest gone final or a slot finished can crown its cups (#2036). No event closes a championship year (#2666).
   await awaitJobs(`Event ${sportEventId}'s cup crowning jobs`, { type: 'CROWN_DUE_CUPS', createdAt: { gte: since } });
 }
@@ -332,6 +321,13 @@ export function createAuthenticatedClient(accessToken: string): Client {
   });
 
   return waitingForQueuedJobs(client);
+}
+
+/** The refresh token an answer set as a cookie: no answer's body carries it. */
+export function refreshCookieOf(response: Response): string {
+  const value = response.headers.getSetCookie().map((cookie) => /^poolmaster_refresh=([^;]+)/.exec(cookie)?.[1]).find((found) => found !== undefined);
+  if (value === undefined) throw new Error('The answer set no refresh cookie');
+  return decodeURIComponent(value);
 }
 
 export function createCookieSessionClient(session: {

@@ -151,8 +151,8 @@ export function isTypedName(typed: string, expected: string): boolean {
 
 type AsksCommon<TRequest, TShown> = {
   title: (request: TRequest, shown: TShown) => string;
-  /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". */
-  confirmLabel: string;
+  /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". Worded from the request only where one write has several outcomes ("Move to Free"). */
+  confirmLabel: string | ((request: TRequest, shown: TShown) => string);
   /** `danger` for a write that destroys or removes. */
   tone?: 'default' | 'danger';
   /** The word on the way out, only where "Cancel" would read as the action itself ("Keep it" beside "Cancel invite"). */
@@ -298,6 +298,15 @@ export function apiWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
 ): ApiWrite<TAnswer, TRequest, TShown> {
   const { asks, refused = {}, saved = savedByDefault, ...effects } = does;
   return { mutationOf, effects, saved, refused, asks };
+}
+
+/**
+ * The definition a form holds when it saves nothing and only goes to an address (`FormDialog`'s
+ * `goes`). It is never run: running it is a mistake, and rejects.
+ */
+export function nothingWritten<TAnswer, TRequest extends WriteRequest>(): ApiWrite<TAnswer, TRequest> {
+  const mutationOf: GeneratedMutation<TAnswer, TRequest> = () => ({ mutationFn: () => Promise.reject(new Error('A form that only goes writes nothing.')) });
+  return { mutationOf, effects: { invalidates: () => [], log: { feature: 'shared-form', action: 'form.goes' } }, saved: null, refused: {} };
 }
 
 /**

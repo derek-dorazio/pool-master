@@ -40,6 +40,9 @@ export const NON_ID_PATH_PARAMETERS = [
   { parameter: 'code', reason: 'A league invite link\'s code.' },
   { parameter: 'inviteCode', reason: 'An invitation\'s emailed code.' },
   { parameter: 'leagueCode', reason: 'A league\'s public code.' },
+  { parameter: 'sportUrlSegment', reason: 'The sport in an address a visitor can type.' },
+  { parameter: 'sportLeagueUrlSegment', reason: 'The sport league in an address a visitor can type.' },
+  { parameter: 'urlSegment', reason: 'The page in an address a visitor can type.' },
   { parameter: 'key', reason: 'A platform setting\'s key.' },
 ];
 

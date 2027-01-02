@@ -39,7 +39,7 @@ import type { Clock } from '../../../../core/clock';
 import type { Credential } from '../../../../core/config';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type ProviderTimedStart, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
-import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
+import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import { eventReadSelectionOf } from '../../core/event-read-selection';
 import {
   enabledLeagueOf,
@@ -48,18 +48,21 @@ import {
   ProviderSeasonNotNamedError,
   type DateRange,
   type ProviderEventListOptions,
+  type ProviderLiveScores,
   type ProviderParticipant,
   type ProviderBoxScoreOptions,
   type ProviderPlayerGameStats,
   type ProviderRegularSeasonGame,
   type ProviderPlayoffSeed,
   type ProviderRosterPlayer,
+  type ProviderSeasonEvents,
   type ProviderPayloadCaptureSession,
   type ProviderPayloadDiagnostics,
   type SportDataProvider,
-  type SportEvent,
   type SportEventDetail,
 } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import { unreadGame, usableRows } from './vendor-row';
 import { ProviderPayloadRecorder } from '../provider-payload-recorder';
 import { NCAA_MEN, NCAA_WOMEN } from './ncaa-tournament-contract';
 import { NcaaTournamentReader } from './ncaa-tournament-reader';
@@ -80,7 +83,7 @@ import { toCfpGameScoreUpdates } from './ncaaf-mapping';
 import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
 import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
-import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient } from './balldontlie-client';
+import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient, type VendorRows } from './balldontlie-client';
 import type { ProviderCallTuning, ProviderRateLimitObserver } from '../../core/provider-call-policy';
 import { PgaReader } from './pga-reader';
 import { F1Reader } from './f1-reader';
@@ -109,7 +112,7 @@ export interface BalldontlieAdapterOptions {
  */
 interface LeagueEventReads {
   details(): Promise<SportEventDetail | null>;
-  liveScores(): Promise<LiveScoreResult>;
+  liveScores(): Promise<ProviderLiveScores>;
 }
 
 /**
@@ -123,20 +126,20 @@ interface LeagueReader {
    * (#2003), of the season types its slot mappings name (#2442), and its games no place names in
    * the Season's date windows (`dateWindow`, #2155).
    */
-  events(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
-  participants(): Promise<ProviderParticipant[]>;
+  events(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<ProviderSeasonEvents>;
+  participants(): Promise<FeedRows<ProviderParticipant>>;
   /** The league's roster for a season (#2025); absent for a league whose roster is not read. */
-  roster?(season: number | undefined): Promise<ProviderRosterPlayer[]>;
+  roster?(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>>;
   /** The league's playoff seeds for a season (#2182); absent for a league whose feed sends none. */
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's regular-season games starting in a span of a season (#2142); absent for a league whose regular season is not read. */
-  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
+  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<FeedRows<ProviderRegularSeasonGame>>;
   /** The first timed start of each of its events the codes name (#2781); absent for a league whose feed times none. */
   timedStarts?(codes: readonly string[]): Promise<ProviderTimedStart[]>;
   /** The season's poll for each week the places name (#2165); absent for a league whose feed sends none. */
   weekPolls?(season: number, places: readonly ProviderPlace[]): Promise<ProviderWeekPoll[]>;
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
-  boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
+  boxScores?(providerGameIds: readonly string[]): Promise<FeedRows<ProviderPlayerGameStats>>;
   /**
    * One of its events by the vendor's own id for it (a tournament, a Grand Prix weekend); absent
    * for a league whose events are read by their Season. Null when the id is not one of the vendor's.
@@ -171,32 +174,36 @@ function slotGameReads<Row>(
   client: BalldontlieClient,
   endpoint: GamesEndpoint<Row>,
   mapping: {
-    details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
+    details(eventId: string, season: number, games: VendorRows<Row>): Promise<SportEventDetail>;
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
 ): NonNullable<LeagueReader['slotReads']> {
   return (eventId, season, places, seasonTypes, span) => ({
     details: async () => {
       const games = await readSlotGames(client, endpoint, season, places, seasonTypes, span);
-      return games.length === 0 ? null : mapping.details(eventId, season, games);
+      // A list in which no game reads is a failed read (#4494); one the vendor leaves empty is no event.
+      return games.rows.length === 0 && games.unread.length === 0 ? null : mapping.details(eventId, season, games);
     },
-    liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, places, seasonTypes, span)) }),
+    liveScores: async () => {
+      const { rows, unread } = usableRows(await readSlotGames(client, endpoint, season, places, seasonTypes, span), (game) => mapping.scores([game]));
+      return { category: 'GAME', games: mapping.scores(rows), unreadGames: unread.map((row) => unreadGame(row)) };
+    },
   });
 }
 
 /** The reads of a league whose every event is one whole Season's slate, read by its Season (10h.3b). */
 interface SeasonSlateSource {
-  seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
+  seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<ProviderSeasonEvents>;
   eventDetails(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<SportEventDetail | null>;
-  liveScores(season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<LiveScoreResult>;
-  teams(): Promise<ProviderParticipant[]>;
+  liveScores(season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<ProviderLiveScores>;
+  teams(): Promise<FeedRows<ProviderParticipant>>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's roster (#2777); absent for a league whose roster is not read. */
-  roster?: ((season: number | undefined) => Promise<ProviderRosterPlayer[]>) | undefined;
-  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
+  roster?: ((season: number | undefined) => Promise<FeedRows<ProviderRosterPlayer>>) | undefined;
+  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<FeedRows<ProviderRegularSeasonGame>>;
   /** A rating window's week event and its scores (26.4d); absent, with `regularSeasonGames`, for a league whose regular season is not read. */
   weekDetails?(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null>;
-  weekScores?(season: number, weeks: readonly ProviderDateSpan[]): Promise<LiveScoreResult>;
+  weekScores?(season: number, weeks: readonly ProviderDateSpan[]): Promise<ProviderLiveScores>;
 }
 
 /** A season-slate league's week reads (26.4d), where its source reads a week's games and their scores. */
@@ -432,13 +439,13 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * and reads nothing (#2005); a refusal of the league by the plan throws
    * `ProviderLeagueRefusedError` (#1797).
    */
-  async getUpcomingEvents(sport: Sport, _dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]> {
+  async getUpcomingEvents(sport: Sport, _dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<ProviderSeasonEvents> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
     // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
     if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
       const events = await reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow ?? null);
-      return events.map((event) => ({ ...event, providerLeagueCode: league.code }));
+      return { ...events, rows: events.rows.map((event) => ({ ...event, providerLeagueCode: league.code })) };
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -465,7 +472,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * by the plan throws `ProviderLeagueRefusedError`. The vendor lists a league's teams once, not
    * by Season, so the Season asked for is not read.
    */
-  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
+  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderParticipant>> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
     try {
       return await reader.participants();
@@ -530,9 +537,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * league the code names, of the sport; none for a league whose regular season the adapter does
    * not read. Errors as `getPlayoffSeeds`.
    */
-  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]> {
+  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderRegularSeasonGame>> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
-    if (reader.regularSeasonGames === undefined) return [];
+    if (reader.regularSeasonGames === undefined) return { rows: [], failedRows: [] };
     try {
       return await reader.regularSeasonGames(seasonOfId(options.providerSeasonId), span);
     } catch (error) {
@@ -547,9 +554,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * throws `ProviderLeagueUnknownError` and reads nothing; a refusal by the plan throws
    * `ProviderLeagueRefusedError`.
    */
-  async getRoster(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]> {
+  async getRoster(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<FeedRows<ProviderRosterPlayer>> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
-    if (reader.roster === undefined) return [];
+    if (reader.roster === undefined) return { rows: [], failedRows: [] };
     try {
       return await reader.roster(options.providerSeasonId === undefined ? undefined : seasonOfId(options.providerSeasonId));
     } catch (error) {
@@ -564,9 +571,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * no enabled league of the sport throws `ProviderLeagueUnknownError` and reads nothing; a refusal
    * by the plan (every box score endpoint needs a paid one) throws `ProviderLeagueRefusedError`.
    */
-  async getBoxScores(sport: Sport, options: ProviderBoxScoreOptions): Promise<ProviderPlayerGameStats[]> {
+  async getBoxScores(sport: Sport, options: ProviderBoxScoreOptions): Promise<FeedRows<ProviderPlayerGameStats>> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
-    if (reader.boxScores === undefined || options.providerGameIds.length === 0) return [];
+    if (reader.boxScores === undefined || options.providerGameIds.length === 0) return { rows: [], failedRows: [] };
     try {
       return await reader.boxScores(options.providerGameIds);
     } catch (error) {
@@ -581,7 +588,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * enabled league knows, a tournament id the vendor does not know, or a tournament of another
    * format fails the sync rather than returning nothing.
    */
-  async getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<LiveScoreResult> {
+  async getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<ProviderLiveScores> {
     const event = this.eventReads(eventId, scope);
     if (event === null) throw new Error(`BALLDONTLIE reads no enabled league with an event ${eventId}.`);
     return event.liveScores();

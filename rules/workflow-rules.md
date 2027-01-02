@@ -153,14 +153,14 @@ What a plan does **not** contain:
      `rules/domain-model-concepts.md` (or one of the other layers in the first bullet).
   3. Its retired names and its "used to mean" lines are removed. `node
      scripts/check-retired-names.mjs --close-epic <n>` removes the epic's entries from
-     `scripts/retired-names.json` and refuses while any of them still has a use, so a name must
+     the retired names files and refuses while any of them still has a use, so a name must
      have no use left in production source before the epic can close. It also refuses while a
      "Used to mean …; now … (#<n>)" line naming the epic is left in `schema.prisma` or the
      concepts doc, and lists each one: delete them in the same PR.
   4. The plan comment on the epic is final: it says what was built, not what was planned.
   5. The working folder is deleted through the close card (*Working files*, below).
-- **Retired names and changed meanings last as long as their epic.** Each entry in
-  `scripts/retired-names.json` names its epic first (`"epic #1917: #2006 (9): …"`; a ticket with
+- **Retired names and changed meanings last as long as their epic.** Each retired name's
+  owner line names its epic first (`"epic #1917: #2006 (9): …"`; a ticket with
   no epic is its own epic), and each changed meaning is one line in exactly the form "Used to
   mean …; now … (#<epic>)", so the close check can find it. While the epic runs they stop old
   names and old meanings coming back; once it closes, the code and the docs say only what is
@@ -222,9 +222,12 @@ ticket that adds, changes, moves or retires a fact:
 - **This comes before the plan reviews.** Reviewers get the plan, the tickets and the reader
   lists, and check each list against the code, not the plan against itself. A plan review
   that cites no code has not done this.
-- **Register each retired name in `scripts/retired-names.json`** with its epic and owner ticket
-  under `$owners` (`"epic #E: #T: <its model home>"`) and today's count, and declare the new entry in `scripts/baseline-raises.json`
-  (reason "retired by #N"), which `rules:check:baseline-ratchet` asks of any new key. From then
+- **Register each retired name in its ticket's own file, `scripts/retired-names/<ticket number>.json`**,
+  with its epic and owner ticket under `$owners` (`"epic #E: #T: <its model home>"`) and `null` for its count, then run
+  `node scripts/check-retired-names.mjs --update`, which measures the count and writes it; a count is never typed. One file per
+  ticket, so two PRs do not edit the same lines. A name new to the whole set, listed there, needs no entry in
+  `scripts/baseline-raises.json`: the ticket's file in the diff is the declaration. The old single file,
+  `scripts/retired-names.json`, is still read and takes no new names; its entries leave as their epics close. From then
   on `rules:check:retired-names` stops new readers appearing while the slices are built, and the
   entry goes when the epic closes (*When an epic closes*). This file is a countdown of work an
   open ticket owns, not an exception list: every entry names its ticket, only counts down and

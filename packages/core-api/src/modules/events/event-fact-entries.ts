@@ -13,7 +13,7 @@
 import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository, SportEventRow } from '@poolmaster/shared/db';
 import { CodedError, AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type AdminFactEntryOffer, type AdminFactEntryRefusalCode, type EnterableFactsWrite, type EventFactEntryOffers, type EventNameSource, type FactSource } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, editChangesNothing, requireNoteRecorded, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
 
@@ -74,7 +74,10 @@ export class EventFactEntries {
    */
   async enter(sportEventId: string, entry: EventFactEntry, admin: EventFactAdmin, beside: AdminEditBeside): Promise<void> {
     // An edit of neither fact takes no lock and enters nothing.
-    if (entry.name === undefined && entry.venue === undefined && entry.location === undefined) return;
+    if (entry.name === undefined && entry.venue === undefined && entry.location === undefined) {
+      requireNoteRecorded(admin.note, 0);
+      return;
+    }
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION], { sportEventId });
     const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (event === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
@@ -84,6 +87,7 @@ export class EventFactEntries {
     if (nameSource.setBy === EventNameSetBy.ADMIN) {
       // A test event is no feed's: its name and venue are the admin's alone, written as sent, with
       // no note and no override, which nothing could ever close.
+      requireNoteRecorded(admin.note, 0);
       const values = changedValuesOf(event, entry);
       if (Object.keys(values).length > 0) await this.writeFacts(sportEventId, values, { kind: 'UNFED', userId: admin.userId }, at);
       return;
@@ -92,10 +96,13 @@ export class EventFactEntries {
     const offers = eventFactEntryOffersOf(nameSource, { yearClosed: false });
     const sent = enteredOf(sportEventId, event, entry, nameSource, offers);
     if (editChangesNothing(sent.length, beside)) throw new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `Sport event ${sportEventId} already holds every name, venue and location sent.`);
-    if (sent.length === 0) return;
+    if (sent.length === 0) {
+      requireNoteRecorded(admin.note, 0);
+      return;
+    }
     if (admin.note === null) {
       // Each fact a fed event's edit changes is a correction, which says why (`eventFactEntryOffersOf`).
-      if (sent.some(({ fact }) => offers[OFFER_OF[fact]].noteRequired)) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of an event\'s name, venue or location needs a note saying why.');
+      if (sent.some(({ fact }) => offers[OFFER_OF[fact]].noteRequired)) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of an event\'s name, venue or location needs a note saying why.', { field: 'note' });
       // Not reached: a fed event's offers all need a note (noteRequired is !owned, and an owned
       // event returned above). An asserted invariant, not a live 500.
       throw new Error(`Sport event ${sportEventId}'s correction is recorded with a note, and none was sent.`);

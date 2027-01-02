@@ -77,6 +77,6 @@ test('a root admin who signs in after a member signed out on a league page lands
     await page.getByTestId('auth-login-password').fill(credentials.password);
     await page.getByTestId('auth-login-submit').click();
     await expect(page).toHaveURL(/\/manage\/findings(\?.*)?$/);
-    await expect(page.getByTestId('root-admin-sync-findings-page')).toBeVisible();
+    await expect(page.getByTestId('root-admin-sync-findings')).toBeVisible();
   });
 });

@@ -855,7 +855,7 @@ describe('unit of work for a job that lost its claim', () => {
     const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
-      jobs,
+      jobs: integrationOwners(refusing).jobQueue.jobDelivery,
       logger,
       handlers: jobHandlers({
         RELEASE_SPORT_EVENT: async (_payload, { jobId }) => {

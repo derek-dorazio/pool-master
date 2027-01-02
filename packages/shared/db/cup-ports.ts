@@ -149,7 +149,7 @@ export interface CupRepository {
 export interface CrownedCupContestFinishRecord {
   squadId: string;
   place: number;
-  /** Entries sharing the place, the squad's own included. */
+  /** Squads tied at the place, this one included; a squad's own entries never count twice (#4624). */
   tiedCount: number;
   /** Tenths of a point under the profile the cup is crowned on. */
   points: number;

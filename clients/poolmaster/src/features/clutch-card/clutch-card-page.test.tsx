@@ -1,25 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import type { EventPageScoringProfileDto } from '@/lib/api';
-import { championshipWeekendFixture, offerFixture } from '@/features/event-pages/event-page-test-fixtures';
+import { championshipWeekendFixture, offerFixture } from '@/features/event-pages/test/event-page-fixtures';
 import { ClutchCardPage } from './clutch-card-page';
 
-const { getEventPageScoringProfilesMock, listEventPagesMock, mockLogger } = vi.hoisted(() => {
-  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
-  logger.child.mockImplementation(() => logger);
-  return { getEventPageScoringProfilesMock: vi.fn(), listEventPagesMock: vi.fn(), mockLogger: logger };
+const { getEventPageScoringProfilesMock, listEventPagesMock } = vi.hoisted(() => {
+  return { getEventPageScoringProfilesMock: vi.fn(), listEventPagesMock: vi.fn() };
 });
 
 bindApiMocks({ getEventPageScoringProfiles: getEventPageScoringProfilesMock, listEventPages: listEventPagesMock });
-
-vi.mock('@/lib/logger', () => ({
-  getOrCreateClientTraceId: () => 'test-trace-id',
-  logger: mockLogger,
-  getLogger: () => mockLogger,
-}));
 
 const REDZONE: EventPageScoringProfileDto = {
   code: 'REDZONE',
@@ -65,21 +57,27 @@ describe('Clutch Card page', () => {
     expect(screen.getByTestId('clutch-card-type-REDZONE')).toHaveTextContent('NFL');
     expect(screen.getByTestId('clutch-card-calendar-championship-weekend-state')).toHaveTextContent('Open now');
     expect(screen.getByTestId('clutch-card-calendar-super-bowl-state')).toHaveTextContent('Opens soon');
-    expect(screen.getByTestId('clutch-card-calendar-championship-weekend-closes')).toHaveTextContent('Picks close');
+    expect(screen.getByTestId('clutch-card-calendar-championship-weekend-closes')).toHaveTextContent('Picks close Jan 24, 2027, 8:00 PM UTC');
+    expect(screen.getByTestId('clutch-card-calendar-championship-weekend')).toHaveTextContent('NFL · Jan 9, 2027');
+    // The card that can be started now is the one to look at first.
+    expect(screen.getByTestId('clutch-card-calendar-championship-weekend')).toHaveAttribute('data-emphasis', 'featured');
+    expect(screen.getByTestId('clutch-card-calendar-super-bowl')).not.toHaveAttribute('data-emphasis');
+    // The button at the end goes where the one at the top goes.
+    expect(screen.getByTestId('clutch-card-closing-start')).toHaveAttribute('href', screen.getByTestId('clutch-card-start').getAttribute('href') ?? '');
     expect(screen.getByTestId('clutch-card-start')).toHaveAttribute('href', expect.stringContaining('template-nfl-clutch'));
     expect(screen.getByRole('link', { name: 'See the cards' })).toHaveAttribute('href', '/play/clutch-card#card-types');
     expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { contestType: 'CLUTCH_CARD' } }));
     expect(getEventPageScoringProfilesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { contestType: 'CLUTCH_CARD' } }));
   });
 
-  it('keeps its calendar and leaves the card types out when only they cannot be read', async () => {
+  it('keeps its calendar and says the card types could not be read when only they cannot', async () => {
     listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture({ offers: [clutchOffer('nfl-clutch', 'OPEN')] })] } });
     getEventPageScoringProfilesMock.mockResolvedValue({ error: { error: { code: 'FST_ERR_VALIDATION', kind: 'VALIDATION', message: 'Refused.' } }, status: 400 });
     renderPage();
 
     expect(await screen.findByTestId('clutch-card-calendar-championship-weekend-state')).toHaveTextContent('Open now');
     expect(screen.queryByTestId('clutch-card-types')).not.toBeInTheDocument();
-    await waitFor(() => { expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'clutchCardPage.cardTypes.failed' }), expect.any(String)); });
+    expect(await screen.findByTestId('clutch-card-types-read-error')).toBeInTheDocument();
   });
 
   it('tells the story without card types or a calendar when no Clutch Card is coming, and points to How to Play', async () => {

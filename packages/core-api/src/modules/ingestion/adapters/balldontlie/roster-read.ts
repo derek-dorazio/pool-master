@@ -7,9 +7,12 @@
  */
 
 import type { z } from 'zod';
+import { SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer } from '../../core/provider-interface';
-import { BalldontlieContractError, type BalldontlieClient, type BalldontliePage, type BalldontlieQuery } from './balldontlie-client';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import { BalldontlieContractError, type BalldontlieClient, type BalldontlieQuery, type VendorRows } from './balldontlie-client';
 import { participantFeedId } from './participant-feed-id';
+import { failedPlayerRow, readEachRow } from './vendor-row';
 
 /** A vendor player as every league's endpoint states it, in the vendor's own field for each fact. */
 export interface VendorRosterRow {
@@ -24,8 +27,8 @@ export interface VendorRosterRow {
 }
 
 /**
- * A vendor player as a roster row: an id and a name are required (a row missing either is a broken
- * reply, refused naming the endpoint); a missing team or position code is null, and so is the team
+ * A vendor player as a roster row: an id and a name are required (a row missing either cannot be read,
+ * #4494); a missing team or position code is null, and so is the team
  * of a player listed on several with none stated.
  */
 function toProviderRosterPlayer(row: VendorRosterRow, path: string): ProviderRosterPlayer {
@@ -43,21 +46,38 @@ function toProviderRosterPlayer(row: VendorRosterRow, path: string): ProviderRos
   };
 }
 
+/** A league's players endpoint's list, by the schema of one of its rows. */
+interface PlayerListSchema<Player> {
+  readonly shape: { readonly data: { readonly element: z.ZodType<Player> } };
+}
+
+/** Each player read on their own: those a roster holds, and a FAILED row for each that could not be read. */
+function toRoster<Player>(players: VendorRows<Player>, path: string, toRow: (player: Player) => VendorRosterRow | null): FeedRows<ProviderRosterPlayer> {
+  const read = readEachRow(players, (player) => {
+    const row = toRow(player);
+    return row === null ? null : toProviderRosterPlayer(row, path);
+  });
+  return {
+    rows: read.rows.filter((player) => player !== null),
+    // A players endpoint's row is the player; a roster endpoint's nests them.
+    failedRows: read.unread.map((unread) => failedPlayerRow(SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, unread, ({ player, ...row }) => player ?? row)),
+  };
+}
+
 /**
  * A league's roster: every page of its players endpoint (`path`, asked with `query`), each player
- * through `toRow` and the one shared mapping. An active players endpoint takes no season: it lists
- * the vendor's current players, so it answers for the league's current Season, the only one the
- * roster sync reads.
+ * through `toRow` and the one shared mapping, and each that could not be read beside them (#4494).
+ * An active players endpoint takes no season: it lists the vendor's current players, so it answers
+ * for the league's current Season, the only one the roster sync reads.
  */
 export async function readRoster<Player>(
   client: BalldontlieClient,
   path: string,
   query: BalldontlieQuery,
-  schema: z.ZodType<BalldontliePage<Player>>,
+  schema: PlayerListSchema<Player>,
   toRow: (player: Player) => VendorRosterRow,
-): Promise<ProviderRosterPlayer[]> {
-  const players = await client.getAllPages(path, query, schema);
-  return players.map((player) => toProviderRosterPlayer(toRow(player), path));
+): Promise<FeedRows<ProviderRosterPlayer>> {
+  return toRoster(await client.getAllRows(path, query, schema.shape.data.element), path, toRow);
 }
 
 /**
@@ -71,16 +91,14 @@ export async function readTeamRosters<Player>(
   path: string,
   teamIds: readonly number[],
   season: number | undefined,
-  schema: z.ZodType<{ data: Player[] }>,
+  schema: PlayerListSchema<Player>,
   toRow: (player: Player) => VendorRosterRow | null,
-): Promise<ProviderRosterPlayer[]> {
-  const players: ProviderRosterPlayer[] = [];
+): Promise<FeedRows<ProviderRosterPlayer>> {
+  const players: VendorRows<Player> = { rows: [], unread: [] };
   for (const teamId of teamIds) {
-    const page = await client.get(path, { team_id: teamId, season }, schema);
-    for (const player of page.data) {
-      const row = toRow(player);
-      if (row !== null) players.push(toProviderRosterPlayer(row, path));
-    }
+    const team = await client.getRows(path, { team_id: teamId, season }, schema.shape.data.element);
+    players.rows.push(...team.rows);
+    players.unread.push(...team.unread);
   }
-  return players;
+  return toRoster(players, path, toRow);
 }

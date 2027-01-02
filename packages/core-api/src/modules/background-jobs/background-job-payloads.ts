@@ -14,16 +14,14 @@ import {
   ContestSettledEmailsJobPayloadSchema,
   ContestStartedEmailsJobPayloadSchema,
 } from '../notifications/contest-email-job-requests';
-import { SettleContestJobPayloadSchema, SettleSlotContestsJobPayloadSchema } from '../contests/settle-slot-job-requests';
+import { SettleSlotContestsJobPayloadSchema } from '../contests/settle-slot-job-requests';
 import { SettleGameContestJobPayloadSchema, SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
 import { CloseResettledSlotFindingsJobPayloadSchema, ResettleContestJobPayloadSchema, ResettleSlotContestsJobPayloadSchema } from '../events/slot-resettle-job-requests';
 import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event-job';
 import { ValueSyncedFieldJobPayloadSchema } from '../events/value-synced-field-job';
 import { EventContestsJobPayloadSchema } from '../events/event-contests-job-requests';
 import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/findings/mapped-participant-findings-job';
-import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
-import { RefreshEventLocksJobPayloadSchema } from '../events/lock-time-job';
-import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
+import { RefreshEventDerivationsJobPayloadSchema } from '../events/event-derivations-job-requests';
 import { RecheckRemindersJobPayloadSchema, RecheckRemindersOf } from '../notifications/recheck-reminders-job';
 import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { TellSettledEventStartJobPayloadSchema } from '../events/settled-start-job';
@@ -60,7 +58,6 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: ContestSettledEmailsJobPayloadSchema,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: ContestEventChangedEmailsJobPayloadSchema,
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: SettleSlotContestsJobPayloadSchema,
-  [BackgroundJobType.SETTLE_CONTEST]: SettleContestJobPayloadSchema,
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: ResettleSlotContestsJobPayloadSchema,
   [BackgroundJobType.RESETTLE_CONTEST]: ResettleContestJobPayloadSchema,
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: CloseResettledSlotFindingsJobPayloadSchema,
@@ -72,9 +69,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.VALUE_SYNCED_FIELD]: ValueSyncedFieldJobPayloadSchema,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: ResolveMappedParticipantFindingsJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: RefreshSlotTiebreakersJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: RefreshSeasonSlotDatesJobPayloadSchema,
-  [BackgroundJobType.REFRESH_EVENT_LOCKS]: RefreshEventLocksJobPayloadSchema,
+  [BackgroundJobType.REFRESH_EVENT_DERIVATIONS]: RefreshEventDerivationsJobPayloadSchema,
   [BackgroundJobType.RECHECK_REMINDERS]: RecheckRemindersJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: SyncLeagueRosterJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
@@ -141,7 +136,6 @@ export const BACKGROUND_JOB_SCOPES: {
   // A slot no event plays (#2644) names no event.
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: (payload) => ('sportEventId' in payload ? { sportEventId: payload.sportEventId } : {}),
   // A contest may cover several events, so the job names none.
-  [BackgroundJobType.SETTLE_CONTEST]: () => ({}),
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RESETTLE_CONTEST]: () => ({}),
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: ({ sportEventId }) => ({ sportEventId }),
@@ -153,9 +147,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.VALUE_SYNCED_FIELD]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: ({ sportLeagueId }) => ({ sportLeagueId }),
-  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_EVENT_LOCKS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.REFRESH_EVENT_DERIVATIONS]: ({ sportEventId }) => ({ sportEventId }),
   // Every contest's recheck names no event.
   [BackgroundJobType.RECHECK_REMINDERS]: (payload) => (payload.of === RecheckRemindersOf.EVENT ? { sportEventId: payload.sportEventId } : {}),
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
@@ -256,7 +248,6 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: nothing,
   // A settle reads the slot, contest or Game as it stands when it runs, so a later one does it all.
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ seasonSlotId }) => ofSlot(seasonSlotId) },
-  [BackgroundJobType.SETTLE_CONTEST]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ seasonSlotId }) => ofSlot(seasonSlotId) },
   // A later Re-settle of the contest settles it again from the slot as it stands.
   [BackgroundJobType.RESETTLE_CONTEST]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
@@ -273,9 +264,7 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
   // Each carries its own mapped ids, and no other run resolves those findings.
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: nothing,
-  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
-  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
-  [BackgroundJobType.REFRESH_EVENT_LOCKS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.REFRESH_EVENT_DERIVATIONS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
   // The recheck of every contest is about no one event, so its failure stands alone.
   [BackgroundJobType.RECHECK_REMINDERS]: { replacedBy: NEWER_SUCCESS, subjectOf: (payload) => (payload.of === RecheckRemindersOf.EVENT ? ofEvent(payload.sportEventId) : undefined) },
   // One office league's championship year: two things, so no one subject.

@@ -7,14 +7,23 @@
 import { z } from 'zod';
 import { PlanFeature, RefusalOffer, SyncProviderChangeBlocker, SyncProviderChangeState } from '@poolmaster/contract';
 import type { RegisterRequest } from './auth.dto';
+import type { EnterGameStatusRequest, SaveGameSideLineRequest } from './bracket.dto';
 import type { UpdateContestEntryRequest } from './contests.dto';
-import type { AcceptInvitationRequest, CreateLeagueRequest } from './leagues.dto';
+import type { AcceptInvitationRequest, CreateLeagueRequest, UpdateLeagueChampionshipSettingsRequest } from './leagues.dto';
+import type { UpdateCustomerLeaguePlanRequest } from './plans.dto';
+import type { ReplaceSportEventTierAssignmentsRequest, SetFieldRowStatusRequest, UpdateSportEventParticipantsRequest, UpdateSportEventRequest } from './events.dto';
+import type { PlayerGameStatsRequest } from './game-box-score.dto';
+import type { UpdateGolfRoundScoreRequest } from './golf-scores.dto';
+import type { UpdateParticipantRequest } from './participants.dto';
 import type { SaveGamePicksRequest } from './predictions.dto';
+import type { EnterRaceResultRequest } from './race-results.dto';
+import type { CallOffEventRoundRequest } from './round-call-off.dto';
 import { registerSchema } from './schema-registry';
 import type { SubmitContestEntryRequest } from './selections.dto';
 import type { PlatformTierProfileWriteRequest } from './profiles.dto';
 import { StrandedClutchCardsShape, type UpdateSportLeagueRequest } from './sport-catalog.dto';
 import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
+import type { ChangeProviderSyncFindingStatusRequest } from './sync-findings.dto';
 import type { RegisterWithTeamOwnerInvitationRequest } from './team-owner-invitations.dto';
 import type { UserPreferencesUpdateRequest, UserProfileUpdateRequest } from './users.dto';
 
@@ -59,6 +68,21 @@ const LeagueCodeRefusalDetailsSchema = z.object({
   ...refusedFieldShape('leagueCode' satisfies keyof CreateLeagueRequest),
 }).describe('The details of 409 LEAGUE_CODE_CONFLICT and 422 LEAGUE_CODE_RESERVED.');
 
+/** 422 LEAGUE_PLAN_BELOW_PREVIEW, on a root admin's save of a league's plan with a preview extension (#4617). */
+const LeaguePlanRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('plan' satisfies keyof UpdateCustomerLeaguePlanRequest),
+}).describe('The details of 422 LEAGUE_PLAN_BELOW_PREVIEW.');
+
+/** 422 CUP_CUSTOM_POINTS_INVALID, on a save of the championship settings with the league's own points (#4267). */
+const CustomPointsRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('customPoints' satisfies keyof Extract<UpdateLeagueChampionshipSettingsRequest, { pointsSource: 'CUSTOM' }>),
+}).describe('The details of 422 CUP_CUSTOM_POINTS_INVALID.');
+
+/** 422 POINTS_PROFILE_NOT_ALLOWED, on a save of the championship settings that picks a points profile (#4267). */
+const PointsProfileRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('platformPointsProfileId' satisfies keyof Extract<UpdateLeagueChampionshipSettingsRequest, { pointsSource: 'PROFILE' }>),
+}).describe('The details of 422 POINTS_PROFILE_NOT_ALLOWED.');
+
 /** 409 ACCOUNT_EMAIL_TAKEN, on signing up and on a profile save. A sign-up from a team invitation takes the invitation's email, so its request has no such field and its form says the words at its top. */
 const AccountEmailRefusalDetailsSchema = z.object({
   ...refusedFieldShape('email' satisfies keyof (RegisterRequest | UserProfileUpdateRequest)),
@@ -84,6 +108,19 @@ const EntryTiebreakerRefusalDetailsSchema = z.object({
   ...refusedFieldShape('tiebreakerValue' satisfies keyof (UpdateContestEntryRequest | SubmitContestEntryRequest | SaveGamePicksRequest)),
 }).describe('The details of CONTEST_TIEBREAKER_MISSING, CONTEST_TIEBREAKER_NOT_TAKEN and CONTEST_TIEBREAKER_OUT_OF_RANGE.');
 
+/** 422 ADMIN_OVERRIDE_NOTE_REQUIRED, on every write of a root admin's value over a fed one (#4637), and ADMIN_OVERRIDE_NOTE_UNUSED, on a write that records no override (#4653). */
+const AdminOverrideNoteRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('note' satisfies keyof (
+    | CallOffEventRoundRequest | EnterGameStatusRequest | EnterRaceResultRequest | PlayerGameStatsRequest | ReplaceSportEventTierAssignmentsRequest | SaveGameSideLineRequest
+    | SetFieldRowStatusRequest | UpdateGolfRoundScoreRequest | UpdateParticipantRequest | UpdateSportEventParticipantsRequest | UpdateSportEventRequest
+  )),
+}).describe('The details of 422 ADMIN_OVERRIDE_NOTE_REQUIRED and ADMIN_OVERRIDE_NOTE_UNUSED.');
+
+/** 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, on a finding's status change (#4637). */
+const SyncFindingWaiveNoteRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('waiveNote' satisfies keyof ChangeProviderSyncFindingStatusRequest),
+}).describe('The details of 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED.');
+
 /** 422 TIME_ZONE_UNKNOWN, on signing up and on a display preferences save. */
 const TimeZoneRefusalDetailsSchema = z.object({
   ...refusedFieldShape('timezone' satisfies keyof (RegisterRequest | RegisterWithTeamOwnerInvitationRequest | UserPreferencesUpdateRequest)),
@@ -99,16 +136,15 @@ const ProfileFirstSourcesRefusalDetailsSchema = z.object({
   ...refusedFieldShape('pricingProfile' satisfies keyof UpdateSportLeagueRequest),
 }).describe('The details of 422 PROFILE_FIRST_SOURCES_DIFFER: always the pricing profile, the second of the pair that disagrees.');
 
-type TierProfileWriteOf<T extends PlatformTierProfileWriteRequest['type']> = Extract<PlatformTierProfileWriteRequest, { type: T }>;
+type RangesProfileWrite = Extract<PlatformTierProfileWriteRequest, { type: 'RANGES' }>;
 
-/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the cap of an equal-groups layout, or the ranges or sources of a ranges one. */
+/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the ranges or sources of a ranges layout. */
 const TierProfileLayoutRefusalDetailsSchema = z.object({
   ...refusedFieldShape(
-    'lastTierMax' satisfies keyof TierProfileWriteOf<'EQUAL_GROUPS'>,
-    'ranges' satisfies keyof TierProfileWriteOf<'RANGES'>,
-    'sources' satisfies keyof TierProfileWriteOf<'RANGES'>,
+    'ranges' satisfies keyof RangesProfileWrite,
+    'sources' satisfies keyof RangesProfileWrite,
   ),
-}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `lastTierMax` on an EQUAL_GROUPS layout, `ranges` or `sources` on a RANGES one.');
+}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `ranges` or `sources`, on a RANGES layout.');
 
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({
@@ -124,6 +160,7 @@ const ProviderSwitchNotReadyDetailsSchema = z.object({
 
 /** 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: the playoff tier the refused profile would leave short (#4367). */
 const PlayoffTierTooSmallDetailsSchema = z.object({
+  ...refusedFieldShape('platformTierProfileId' satisfies keyof UpdateSportLeagueRequest),
   tierNumber: z.number().int().min(1).describe('The first tier the profile would leave with too few teams, from 1.'),
   teamCount: z.number().int().min(0).describe('How many teams the tier would hold with every place in the playoff field filled.'),
   minTeamCount: z.number().int().min(1).describe('The fewest teams a team playoff\'s tier holds.'),
@@ -133,11 +170,16 @@ registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
 registerSchema('LeagueMemberRefusalDetails', LeagueMemberRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
+registerSchema('LeaguePlanRefusalDetails', LeaguePlanRefusalDetailsSchema);
+registerSchema('CustomPointsRefusalDetails', CustomPointsRefusalDetailsSchema);
+registerSchema('PointsProfileRefusalDetails', PointsProfileRefusalDetailsSchema);
 registerSchema('AccountEmailRefusalDetails', AccountEmailRefusalDetailsSchema);
 registerSchema('AccountUsernameRefusalDetails', AccountUsernameRefusalDetailsSchema);
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
 registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
 registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSchema);
+registerSchema('AdminOverrideNoteRefusalDetails', AdminOverrideNoteRefusalDetailsSchema);
+registerSchema('SyncFindingWaiveNoteRefusalDetails', SyncFindingWaiveNoteRefusalDetailsSchema);
 registerSchema('TimeZoneRefusalDetails', TimeZoneRefusalDetailsSchema);
 registerSchema('LocaleRefusalDetails', LocaleRefusalDetailsSchema);
 registerSchema('ProfileFirstSourcesRefusalDetails', ProfileFirstSourcesRefusalDetailsSchema);
@@ -150,11 +192,16 @@ export type PlanFeatureRefusalDetails = z.infer<typeof PlanFeatureRefusalDetails
 export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSchema>;
 export type LeagueMemberRefusalDetails = z.infer<typeof LeagueMemberRefusalDetailsSchema>;
 export type LeagueCodeRefusalDetails = z.infer<typeof LeagueCodeRefusalDetailsSchema>;
+export type LeaguePlanRefusalDetails = z.infer<typeof LeaguePlanRefusalDetailsSchema>;
+export type CustomPointsRefusalDetails = z.infer<typeof CustomPointsRefusalDetailsSchema>;
+export type PointsProfileRefusalDetails = z.infer<typeof PointsProfileRefusalDetailsSchema>;
 export type AccountEmailRefusalDetails = z.infer<typeof AccountEmailRefusalDetailsSchema>;
 export type AccountUsernameRefusalDetails = z.infer<typeof AccountUsernameRefusalDetailsSchema>;
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;
 export type EntryNameRefusalDetails = z.infer<typeof EntryNameRefusalDetailsSchema>;
 export type EntryTiebreakerRefusalDetails = z.infer<typeof EntryTiebreakerRefusalDetailsSchema>;
+export type AdminOverrideNoteRefusalDetails = z.infer<typeof AdminOverrideNoteRefusalDetailsSchema>;
+export type SyncFindingWaiveNoteRefusalDetails = z.infer<typeof SyncFindingWaiveNoteRefusalDetailsSchema>;
 export type TimeZoneRefusalDetails = z.infer<typeof TimeZoneRefusalDetailsSchema>;
 export type LocaleRefusalDetails = z.infer<typeof LocaleRefusalDetailsSchema>;
 export type ProfileFirstSourcesRefusalDetails = z.infer<typeof ProfileFirstSourcesRefusalDetailsSchema>;

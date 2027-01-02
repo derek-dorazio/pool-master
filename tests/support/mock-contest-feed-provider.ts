@@ -1,10 +1,12 @@
+import { allReadSlate } from './feed-rows';
 import { SportEventParticipantStatus, ProviderCode, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
-import type { LiveScoreResult, GolfRoundUpdate } from '@poolmaster/shared/dto';
+import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
   DateRange,
   ProviderParticipant,
   ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -26,6 +28,7 @@ import {
   scenarioListResponseSchema,
   type MockEventStateKind,
 } from '../../packages/mock-contest-feed-provider/src/contracts';
+import type { ProviderLiveScores } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 type ScenarioSummaryResponse = ListMockContestFeedScenariosResponse;
 type EventListResponse = ListMockContestFeedScenarioEventsResponse;
@@ -113,13 +116,13 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     return this.payloads.beginProviderPayloadCapture();
   }
 
-  async getUpcomingEvents(sport: Sport, dateRange?: DateRange): Promise<SportEvent[]> {
+  async getUpcomingEvents(sport: Sport, dateRange?: DateRange): Promise<ProviderSeasonEvents> {
     const events = await this.mapScenarioEventDetails(sport, dateRange, (scenarioId, detail) => {
       const event = toSportEvent(this.providerCode, detail);
       this.scenarioIdByExternalId.set(event.externalId, scenarioId);
       return event;
     });
-    return events.filter((event) => isEventWithinDateRange(event.startDate.toISOString(), dateRange));
+    return allReadSlate(events.filter((event) => isEventWithinDateRange(event.startDate.toISOString(), dateRange)));
   }
 
   async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
@@ -136,6 +139,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     const participants = resolveParticipants(detail);
 
     return {
+      failedRows: [], unreadGames: [],
       ...toSportEvent(this.providerCode, detail),
       participants: participants.map((contestant) =>
         toProviderParticipant(this.providerCode, detail.sport, contestant, detail.event.eventId),
@@ -152,8 +156,8 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   // requirements/product-requirements/features/contest-event-feed-integration/overview.md
   // — an earlier attempt put per-state scoring logic here and got it
   // backwards.
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    const empty: LiveScoreResult = { category: 'GOLF', externalEventId: eventId, rounds: [] };
+  async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
+    const empty: ProviderLiveScores = { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] };
     const match = await this.findEventById(eventId);
     if (!match) {
       return empty;
@@ -182,7 +186,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
         }));
       });
 
-    return { category: 'GOLF', externalEventId: eventId, rounds };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds };
   }
 
   /**

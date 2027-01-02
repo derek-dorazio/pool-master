@@ -24,6 +24,7 @@ import {
   type EventPageNextSlot,
   type EventPageOffer,
   eventPagesChangeAt,
+  NEXT_EVENT_PAGES,
 } from '@poolmaster/shared/domain';
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { EventPageService, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
@@ -118,9 +119,12 @@ function build(options: {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
   const repo: EventPageServiceDeps['pages'] = {
-    findByUrlSegments: (lookup) => Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
-      && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
-      && page.urlSegment === lookup.urlSegment) ?? null),
+    findByUrlSegments: (lookup) => {
+      reads.pages += 1;
+      return Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
+        && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
+        && page.urlSegment === lookup.urlSegment) ?? null);
+    },
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
     findActiveOfEvents: (sportEventIds) => Promise.resolve(pages.filter((page) => page.isActive
       && (options.slots?.[page.sportLeagueCompetitionSlotId] ?? []).some((slot) => sportEventIds.includes(slot.sportEventId)))),
@@ -133,7 +137,8 @@ function build(options: {
     },
   };
   const asked: Array<{ sportEventId: string; setup: ContestOpeningSetup }> = [];
-  const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
+  const polledLeagues: string[][] = [];
+  const reads = { pages: 0, slots: 0, openings: 0, offering: 0, profiles: 0 };
   const service = new EventPageService({ contestTypeDefinitions, now: () => new Date(),
     pages: repo,
     sportEvents,
@@ -143,7 +148,12 @@ function build(options: {
         return Promise.resolve(new Set(ids.filter((id) => options.offeringLeagueIds === undefined || options.offeringLeagueIds.includes(id))));
       },
     },
-    pollSizes: NO_POLL_SIZES,
+    pollSizes: {
+      ofLeagues: (ids) => {
+        polledLeagues.push([...ids]);
+        return NO_POLL_SIZES.ofLeagues(ids);
+      },
+    },
     scoringProfiles: {
       findBySportLeague: (ids) => {
         reads.profiles += 1;
@@ -165,7 +175,7 @@ function build(options: {
       };
     },
   });
-  return { service, asked, reads };
+  return { service, asked, reads, polledLeagues };
 }
 
 describe('EventPageService', () => {
@@ -215,7 +225,7 @@ describe('EventPageService', () => {
       [second.id, ['bracket']],
       [PAGE.id, ['tiered', 'squares']],
     ]);
-    expect(reads).toEqual({ slots: 1, openings: 1, offering: 1, profiles: 0 });
+    expect(reads).toEqual({ pages: 0, slots: 1, openings: 1, offering: 1, profiles: 0 });
     expect(asked).toHaveLength(3);
   });
 
@@ -410,6 +420,18 @@ describe('EventPageService', () => {
     await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
   });
 
+  it.each([
+    { sportUrlSegment: 'Football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: 'NFL', urlSegment: 'championship-weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship\u0000weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: null, urlSegment: 'Championship.Weekend' },
+  ])('refuses an address no page could have ($sportUrlSegment, $sportLeagueUrlSegment, $urlSegment) with EVENT_PAGE_NOT_FOUND, reading nothing (#4657)', async (lookup) => {
+    const { service, reads } = build({});
+
+    await expect(service.getPage(lookup)).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
+    expect(reads.pages).toBe(0);
+  });
+
   it('refuses an address naming another league than the page\'s with EVENT_PAGE_NOT_FOUND', async () => {
     const { service } = build({});
 
@@ -463,6 +485,37 @@ describe('EventPageService', () => {
 
     expect(upcoming.map((view) => view.page.urlSegment)).toEqual(['championship-weekend', 'super-bowl']);
   });
+
+  it('lists as next only the soonest pages of every sport, as many as the owner shows and as the full list orders them, and reads the polls of their leagues alone (#4674)', async () => {
+    const starts = ['2027-04-01', '2027-02-01', '2027-05-01', '2027-03-01', '2027-01-20'];
+    const pages = starts.map((_, index): EventPage => ({ ...PAGE, id: `page-${index}`, urlSegment: `event-${index}`, displayOrder: index, sport: index % 2 === 0 ? Sport.FOOTBALL : Sport.GOLF, sportLeagueId: `league-${index}`, sportLeagueCompetitionSlotId: `slot-${index}` }));
+    const { service, reads, polledLeagues } = build({
+      pages,
+      offers: pages.flatMap((page) => {
+        const primary = onPage(page, { ...TIERED, id: `card-${page.id}` });
+        return [{ ...primary, template: { ...primary.template, sportLeagueId: page.sportLeagueId } }];
+      }),
+      slots: Object.fromEntries(starts.map((start, index) => [`slot-${index}`, [nextSlot(`event-${index}`, `${start}T18:00:00.000Z`)]])),
+      // The soonest page's own slot is past its cutoff, so the page is not coming up at all.
+      openings: { 'event-4': ContestOpening.CLOSED },
+    });
+
+    const next = await service.listNextPages();
+
+    expect(next).toHaveLength(NEXT_EVENT_PAGES);
+    expect(next.map(({ page }) => page.urlSegment)).toEqual(['event-1', 'event-3', 'event-0']);
+    expect(reads.slots).toBe(1);
+    expect(polledLeagues).toEqual([['league-1', 'league-3', 'league-0']]);
+    expect(next).toEqual((await service.listUpcomingPages()).slice(0, NEXT_EVENT_PAGES));
+  });
+
+  it('lists every coming page as next when fewer are coming than the owner shows, and none when none is (#4674)', async () => {
+    const coming = build({ slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] } });
+
+    expect((await coming.service.listNextPages()).map(({ page }) => page.id)).toEqual([PAGE.id]);
+    expect(await build({}).service.listNextPages()).toEqual([]);
+  });
+
   it('lists a page whose slot has no date yet after every dated one never dating it by its event (#2623)', async () => {
     const superBowl: EventPage = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', displayOrder: 10, sportLeagueCompetitionSlotId: 'super-bowl' };
     const { service } = build({

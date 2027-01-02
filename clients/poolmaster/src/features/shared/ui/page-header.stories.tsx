@@ -6,7 +6,8 @@ import { Button } from "./button";
 import { Input } from "./form-field";
 import { PageHeader, Breadcrumbs } from "./page-header";
 import { Chip } from "./status-badge";
-import { YearPicker } from "./year-picker";
+import { FilterPicker } from "./filter-picker";
+import { yearPickerProps } from "./year-picker-props";
 import { FormPage } from "./form-page";
 import { Page } from "./page";
 import { SectionCard } from "./section-card";
@@ -39,7 +40,20 @@ type Story = StoryObj<typeof meta>;
 
 /** Title and fact line: the shape almost every page uses. */
 export const WithFacts: Story = {
-  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }] },
+  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }, { kind: "date", value: "2027-01-09" }] },
+};
+
+/** A time counted down among the facts, and beside it one that has passed: it takes no room and no dot. */
+export const WithTimeLeft: Story = {
+  args: {
+    title: "Masters Pick 6",
+    facts: [
+      { kind: "text", text: "Tiered" },
+      { kind: "timeUntil", asOf: { answeredAt: "2027-04-05T22:35:00.000Z", receivedAt: Date.now() }, label: "Entries close in", until: "2027-04-08T12:35:30.000Z" },
+      { kind: "timeUntil", asOf: { answeredAt: "2027-04-05T22:35:00.000Z", receivedAt: Date.now() }, label: "Opens in", until: "2027-04-01T12:00:00.000Z" },
+      { kind: "text", text: "12 entered" },
+    ],
+  },
 };
 
 /** The status slot at the far right of the first line: Live, Final or a count. */
@@ -59,7 +73,7 @@ export const WithIconAndActions: Story = {
     facts: [{ kind: "text", text: "Every season's winners" }],
     actions: <Button size="sm" variant="secondary">Edit</Button>,
     status: <Chip tone="brandTint">3 seasons</Chip>,
-    tabsEnd: <YearPicker onChange={() => undefined} value={2026} years={[{ year: 2026 }, { year: 2025 }, { year: 2024 }]} />,
+    tabsEnd: <FilterPicker {...yearPickerProps({ onChange: () => undefined, value: 2026, years: [{ year: 2026 }, { year: 2025 }, { year: 2024 }] })} />,
   },
 };
 

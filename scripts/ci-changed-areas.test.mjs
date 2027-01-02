@@ -189,6 +189,7 @@ describe('ci-changed-areas: what a rebuilt page carries beside its web-app files
       'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
       'scripts/page-sections-baseline.json',
       'scripts/retired-names.json',
+      'scripts/retired-names/4705.json',
       'scripts/dead-exports.json',
       'scripts/baseline-raises.json',
     ]);
@@ -223,6 +224,12 @@ describe('ci-changed-areas: what a rebuilt page carries beside its web-app files
       const r = classifyChanges(['clients/poolmaster/src/main.tsx', `packages/contract/display-strings/${file}`]);
       assert.deepEqual({ service: r.service, season: r.season }, { service: true, season: true }, file);
     }
+  });
+
+  it('runs every suite when the documentation page a unit test reads changes alone', () => {
+    const r = classifyChanges(['docs/PROVIDER-DOCUMENT-LOADING.md']);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: true, client: true, season: true });
   });
 
   it('still refuses display strings in a UI batch pull request, whose quick check runs no service job', () => {

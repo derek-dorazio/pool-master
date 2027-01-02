@@ -17,7 +17,7 @@ import {
   buildLeagueSquadMember,
   getLeagueByCodeData,
 } from '@/features/leagues/test/fixtures';
-import { ContestLeaderboardPage } from './contest-leaderboard-page';
+import { ContestPage } from './contest-page';
 
 const {
   getContestMock,
@@ -99,7 +99,7 @@ function renderLeaderboard(search = '', queryClient = new QueryClient({ defaultO
       >
         <Routes>
           <Route
-            element={<><ContestLeaderboardPage /><AddressProbe /></>}
+            element={<><ContestPage /><AddressProbe /></>}
             path="/league/:leagueCode/contests/:contestId"
           />
           <Route
@@ -134,10 +134,13 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
         status,
         contestType: 'TIERED',
         board: 'ROSTER',
+        // The API says the contest's page shows its board.
+        resultsShown: true,
         leagueId: 'league-1',
         sport: 'GOLF',
         entryCount: 1,
         myEntryIds,
+        myFinishes: [],
         endsAt: '2026-04-14T23:00:00.000Z',
         updatedAt: '2026-04-01T00:00:00.000Z',
         sportEvents,
@@ -189,7 +192,9 @@ function leaderboardResponse(totalText = '-5', contestStatus?: ContestStatusFixt
     data: {
       ...(contestStatus ? { contestStatus } : {}),
       contestId: 'contest-1',
+      entryCount: 1,
       sportEventId: 'event-1',
+      contestSeasonSlotId: 'contest-slot-event-1',
       events: contestResponse(contestStatus ?? 'ACTIVE').data.contest.sportEvents.map((event) => boardEvent(event)),
       standsLevel: false,
       countingRule: { type: 'BEST_N', count: 4, pickCount: 6 as number | null },
@@ -222,8 +227,7 @@ function primeMocks(opts?: {
   contestStatus?: ContestStatusFixture;
   leaderboard?: Record<string, unknown>;
   leaderboardError?: ErrorEnvelope['error'];
-  /** The viewer's team (Birdie Hunters, which holds entry-1, unless a test says otherwise), and its entries in this contest. */
-  mySquadId?: string | null;
+  /** The viewer's own entries in this contest: entry-1, unless a test says otherwise. */
   myEntryIds?: string[];
 }) {
   getContestMock.mockReset();
@@ -231,14 +235,13 @@ function primeMocks(opts?: {
   listEventRoundsMock.mockReset();
   getContestEntryStandingMock.mockReset().mockImplementation(({ path }: { path: { entryId: string } }) => Promise.resolve(openedRow(path.entryId)));
   contestStatusOnBoard = opts?.contestStatus ?? 'ACTIVE';
-  getContestMock.mockResolvedValue(contestResponse(contestStatusOnBoard, opts?.myEntryIds));
+  getContestMock.mockResolvedValue(contestResponse(contestStatusOnBoard, opts?.myEntryIds ?? ['entry-1']));
   getContestStatusMock.mockReset().mockResolvedValue(contestStatusResponse(contestStatusOnBoard));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
-  const mySquadId = opts?.mySquadId === undefined ? 'squad-1' : opts.mySquadId;
   getLeagueMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague(), {
     membership: buildLeagueMembership({ role: 'MEMBER' }),
-    squadMembership: mySquadId ? buildLeagueSquadMember({ squadId: mySquadId }) : null,
+    squadMembership: buildLeagueSquadMember({ squadId: 'squad-1' }),
   })));
 
   if (opts?.leaderboardError) {
@@ -261,8 +264,8 @@ describe('ContestLeaderboardPage', () => {
 
     renderLeaderboard();
 
-    expect(await screen.findByTestId('contest-leaderboard-pending-header')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByTestId('contest-leaderboard-pending-header-tabs')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('contest-page-header')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('contest-page-header-tabs')).not.toBeInTheDocument();
   });
 
   it('says so in the row alone when its picks cannot be read, and reads them again from Try again', async () => {
@@ -511,11 +514,10 @@ describe('ContestLeaderboardPage', () => {
 
   it('asks the API for the viewer\'s entries with My entries on and shows them as answered, each at its real place, and writes ?mine=1', async () => {
     const board = boardWithMyEntriesAt([3, 17, 28]);
-    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeMocks({ leaderboard: board, myEntryIds: ['entry-3', 'entry-17', 'entry-28'] });
     primeNarrowedAnswers(board, () => ['entry-3', 'entry-17', 'entry-28']);
 
     renderLeaderboard();
-    // The switch needs the viewer's team, which the league context read brings after the contest.
     fireEvent.click(await screen.findByTestId('contest-leaderboard-my-entries'));
 
     expect(screen.getByTestId('contest-leaderboard-my-entries')).toBeChecked();
@@ -529,7 +531,7 @@ describe('ContestLeaderboardPage', () => {
 
   it('keeps My entries on across a reload, asking the API for the viewer\'s entries from ?mine=1 in the address', async () => {
     const board = boardWithMyEntriesAt([3, 17, 28]);
-    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeMocks({ leaderboard: board, myEntryIds: ['entry-3', 'entry-17', 'entry-28'] });
     primeNarrowedAnswers(board, () => ['entry-3', 'entry-17', 'entry-28']);
 
     renderLeaderboard('?mine=1');
@@ -542,7 +544,7 @@ describe('ContestLeaderboardPage', () => {
 
   it('asks for both while My entries is on and a search is typed, and shows the whole board, theirs marked, once both are off', async () => {
     const board = boardWithMyEntriesAt([3, 17, 28]);
-    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeMocks({ leaderboard: board, myEntryIds: ['entry-3', 'entry-17', 'entry-28'] });
     primeNarrowedAnswers(board, ({ search }) => (search ? ['entry-17'] : ['entry-3', 'entry-17', 'entry-28']));
 
     renderLeaderboard('?mine=1');
@@ -561,7 +563,7 @@ describe('ContestLeaderboardPage', () => {
   });
 
   it('offers no My entries switch when the viewer has no entry on the leaderboard, and shows the whole board even with ?mine=1', async () => {
-    primeMocks({ mySquadId: 'squad-elsewhere' });
+    primeMocks({ myEntryIds: [] });
 
     renderLeaderboard('?mine=1');
 
@@ -598,7 +600,7 @@ describe('ContestLeaderboardPage', () => {
   it('ignores a linked entry the board doesn\'t show, another team\'s under My entries', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     const board = boardWithMyEntriesAt([3, 17, 28]);
-    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeMocks({ leaderboard: board, myEntryIds: ['entry-3', 'entry-17', 'entry-28'] });
     primeNarrowedAnswers(board, () => ['entry-3', 'entry-17', 'entry-28']);
 
     renderLeaderboard('?mine=1&entry=entry-2');
@@ -649,7 +651,7 @@ describe('ContestLeaderboardPage', () => {
   it('says the contest could not load when the contest read fails even though the leaderboard loaded', async () => {
     primeMocks();
     getContestMock.mockReset();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest not found' } }, response: { status: 404 } });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, response: { status: 500 } });
 
     renderLeaderboard();
 
@@ -663,9 +665,9 @@ describe('ContestLeaderboardPage — a contest of two events', () => {
   const PGA = { sportEventId: 'event-2', name: 'PGA Championship', weekName: null, startDate: '2026-05-14T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'IN_PROGRESS' as const, tierSetSeasonSlotId: null };
 
   function primeTwoEventMocks() {
-    const leaderboard = { ...leaderboardResponse('-3').data, sportEventId: 'event-2', events: [boardEvent(MASTERS), boardEvent(PGA)] };
+    const leaderboard = { ...leaderboardResponse('-3').data, sportEventId: 'event-2', contestSeasonSlotId: 'contest-slot-event-2', events: [boardEvent(MASTERS), boardEvent(PGA)] };
     primeMocks({ leaderboard });
-    getContestLeaderboardMock.mockImplementation(({ query }: { query?: { sportEventId?: string } }) => Promise.resolve({ data: { ...leaderboard, sportEventId: query?.sportEventId ?? 'event-2' } }));
+    getContestLeaderboardMock.mockImplementation(({ query: { sportEventId = 'event-2' } = {} }: { query?: { sportEventId?: string } }) => Promise.resolve({ data: { ...leaderboard, sportEventId, contestSeasonSlotId: `contest-slot-${sportEventId}` } }));
     const contest = contestResponse('ACTIVE');
     getContestMock.mockResolvedValue({
       data: { contest: { ...contest.data.contest, sportEvents: [MASTERS, PGA], ...coverageOfEvents({ sportEvents: [MASTERS, PGA] }, new Date('2026-04-01T00:00:00.000Z')) } },

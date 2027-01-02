@@ -6,6 +6,7 @@
  * Some read a provider, so the case registers one whose participants and events it sets
  * per seed. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
+import { allReadSlate } from '../../support/feed-rows';
 import { createMatches } from '../../../packages/core-api/src/adapters/match-status';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
@@ -31,7 +32,6 @@ import {
   SportLeagueParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
-  ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   ProviderSyncRunDetailDtoSchema,
@@ -52,9 +52,9 @@ import {
   SportLeagueStructureResponseSchema,
   SeasonSeedGroupListResponseSchema,
 } from '@poolmaster/shared/dto';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type {
   ProviderParticipant,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -91,6 +91,8 @@ import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -105,16 +107,16 @@ class ScalingProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return this.events;
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate(this.events);
   }
 
   async getEventDetails(): Promise<SportEventDetail | null> {
     return null;
   }
 
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    return { category: 'GOLF', externalEventId: eventId, rounds: [] };
+  async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] };
   }
 }
 
@@ -344,6 +346,20 @@ async function seedQueuedResettleFindings(findings: number) {
   return createTestUser({ isRootAdmin: true });
 }
 
+/** `each` failed emails of two kinds, every one with an error of its own, after a sent one of each: one Findings row a kind. */
+async function seedFailedEmails(each: number) {
+  const email = { subjectKind: 'NONE', fromName: 'Scaling', fromAddress: 'scaling@integration.test' } as const;
+  await getPrisma().emailMessage.createMany({
+    data: (['EMAIL_TEST', 'PASSWORD_CHANGED'] as const).flatMap((templateKey) => {
+      const recipient = () => { const address = `failed-${randomUUID()}@integration.test`; return { recipientEmail: address, recipientKey: address }; };
+      return [
+        { ...email, ...recipient(), templateKey, status: 'SENT' as const, sentAt: new Date(), createdAt: new Date(Date.now() - DAY) },
+        ...Array.from({ length: each }, (_, index) => ({ ...email, ...recipient(), templateKey, status: 'FAILED' as const, lastError: `Refused ${String(index)}` })),
+      ];
+    }),
+  });
+}
+
 /**
  * `rows` sync findings (as `seedSyncFindings`) and, for each of their leagues, a rating job that
  * failed for good and is open, and one a newer success of its league's rating did, which Findings
@@ -351,6 +367,7 @@ async function seedQueuedResettleFindings(findings: number) {
  */
 async function seedFindingsRows(rows: number) {
   const rootAdmin = await seedSyncFindings(rows);
+  await seedFailedEmails(rows);
   const leagues = await getPrisma().providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT }, select: { sportLeagueId: true }, orderBy: { createdAt: 'desc' }, take: rows });
   for (const { sportLeagueId } of leagues) {
     const request = rateLeaguePlayersRequest(systemJobRequests(getAppPrisma()), sportLeagueId);
@@ -427,6 +444,7 @@ async function seedSetupCheckFindings(findings: number) {
 
 async function seedSportLeagueOverviews(leagues: number) {
   const prisma = getPrisma();
+  await seedFailedEmails(leagues);
   const sport = await golf();
   const suffix = randomUUID().slice(0, 8);
   for (let index = 0; index < leagues; index += 1) {
@@ -874,32 +892,36 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
 
   it('GET the sync findings: the same statements for 2 findings as for 20, each with its league and sport, event, Provider and the admin who set its status', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedSyncFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).length,
     });
   });
 
   it('GET the sync findings: the same statements for 2 Re-settle findings as for 20, each saying when its slot\'s waiting Re-settle is due (#3088)', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedQueuedResettleFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.filter((finding) => finding.resettleQueuedAt !== null).length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).filter((finding) => finding.resettleQueuedAt !== null).length,
     });
   });
 
-  it('GET every Findings row: the same statements for 2 sync findings and 2 open failed jobs, one a newer success did, as for 20 of each (#3309)', async () => {
+  it('GET every Findings row: the same statements for 2 sync findings and 2 open failed jobs, one a newer success did, and 2 failed emails of each of two kinds, as for 20 of each (#3309, #4595)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/findings/',
       seed: seedFindingsRows,
       call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, zFindingsListResponse).rows.filter((row) => row.failedJob !== null).length,
+      rowsShown: (response) => {
+        const { rows } = okBody(response, zFindingsListResponse);
+        expect(rows.flatMap((row) => (row.failedEmail === null ? [] : [row.failedEmail.templateKey])).sort()).toEqual(['EMAIL_TEST', 'PASSWORD_CHANGED']);
+        return rows.filter((row) => row.failedJob !== null).length;
+      },
     });
   });
 
-  it('GET the count of findings needing action: the same statements for 2 leagues, each with an overdue game, a failed sync and a failed job, as for 20 (#3308, #3303, #3309)', async () => {
+  it('GET the count of findings needing action: the same statements for 2 leagues, each with an overdue game, a failed sync and a failed job, and 2 failed emails, as for 20 (#3308, #3303, #3309, #4595)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/sync-findings/counts',
       seed: seedSportLeagueOverviews,

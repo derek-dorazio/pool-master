@@ -8,30 +8,36 @@
 import type { ZodType } from 'zod';
 import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
+import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zCustomPointsRefusalDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLeaguePlanRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zPointsProfileRefusalDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
   ACCOUNT_EMAIL_TAKEN: zAccountEmailRefusalDetails,
   ACCOUNT_USERNAME_TAKEN: zAccountUsernameRefusalDetails,
+  ADMIN_OVERRIDE_NOTE_REQUIRED: zAdminOverrideNoteRefusalDetails,
+  ADMIN_OVERRIDE_NOTE_UNUSED: zAdminOverrideNoteRefusalDetails,
   CONTEST_ENTRY_NAME_DUPLICATE: zEntryNameRefusalDetails,
   CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: zEntryTiebreakerRefusalDetails,
+  CUP_CUSTOM_POINTS_INVALID: zCustomPointsRefusalDetails,
   LEAGUE_ALREADY_MEMBER: zLeagueMemberRefusalDetails,
   LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
   LEAGUE_CODE_RESERVED: zLeagueCodeRefusalDetails,
   LEAGUE_FEATURE_SWITCHED_OFF: zPlanFeatureRefusalDetails,
+  LEAGUE_PLAN_BELOW_PREVIEW: zLeaguePlanRefusalDetails,
   LOCALE_UNKNOWN: zLocaleRefusalDetails,
   PLAN_FEATURE_NOT_INCLUDED: zPlanFeatureRefusalDetails,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: zPlanLimitRefusalDetails,
   PLATFORM_TIER_PROFILE_INVALID: zTierProfileLayoutRefusalDetails,
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: zPlayoffTierTooSmallDetails,
+  POINTS_PROFILE_NOT_ALLOWED: zPointsProfileRefusalDetails,
   PROFILE_FIRST_SOURCES_DIFFER: zProfileFirstSourcesRefusalDetails,
   PROVIDER_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
   PROVIDER_SWITCH_NOT_READY: zProviderSwitchNotReadyDetails,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
   SQUAD_NAME_TAKEN: zSquadNameRefusalDetails,
+  SYNC_FINDING_WAIVE_NOTE_REQUIRED: zSyncFindingWaiveNoteRefusalDetails,
   TIME_ZONE_UNKNOWN: zTimeZoneRefusalDetails,
 };
 

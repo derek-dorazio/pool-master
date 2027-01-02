@@ -7,7 +7,8 @@ COPY packages/contract/ ./packages/contract/
 COPY packages/shared/ ./packages/shared/
 COPY packages/core-api/ ./packages/core-api/
 
-RUN npm ci --ignore-scripts 2>/dev/null || npm install --ignore-scripts
+# The locked versions or nothing: a lockfile that does not match the package files fails the build (#4686).
+RUN npm ci --ignore-scripts
 
 # Symlink the contract and shared workspace packages into node_modules for resolution.
 RUN mkdir -p node_modules/@poolmaster \

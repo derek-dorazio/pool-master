@@ -22,7 +22,6 @@ type LeagueFixture = Pick<
   | 'iconKey'
   | 'createdAt'
   | 'cupName'
-  | 'platformPointsProfileId'
   | 'platformChampionshipProfileId'
   | 'hallOfLameVisible'
   | 'planEntitlements'
@@ -110,7 +109,7 @@ type GeneratedInviteLinkFixture = Pick<
   | 'canResend'
   | 'canRevoke'
   | 'currentUses'
-  | 'invitedBy'
+  | 'sentBy'
   | 'emailStatus'
   | 'emailSkipReason'
   | 'hasEmailProblem'
@@ -145,7 +144,6 @@ const baseLeague: LeagueFixture = {
   iconKey: LeagueIconKey.TROPHY,
   createdAt: '2026-04-15T00:00:00.000Z',
   cupName: 'Big Dawgs Cup',
-  platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
   platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
   hallOfLameVisible: true,
   planEntitlements: buildPlanEntitlements(),
@@ -216,7 +214,7 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   canResend: false,
   canRevoke: true,
   currentUses: 0,
-  invitedBy: 'user-1',
+  sentBy: { id: 'user-1', name: 'Casey Commissioner' },
   emailStatus: null,
   emailSkipReason: null,
   hasEmailProblem: false,

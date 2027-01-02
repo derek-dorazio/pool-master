@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { setDeviceWidth } from '@/test/device-color-scheme';
-import { TEAMS, beforeStart, byeBracketGames, emptyBracketGames, type BracketFacts } from '../test/bracket-fixtures';
+import { TEAMS, beforeStart, byeBracketGames, emptyBracketGames, filledBracketGames, type BracketFacts } from '../test/bracket-fixtures';
 import { seatBracketGames } from '../test/bracket-seat-fixture';
 import { midTournamentBracket, tournamentBracket } from '../test/bracket-tournament-fixture';
 import { BracketView, type BracketMode } from './bracket-view';
@@ -16,20 +16,25 @@ const trialMode = (choose: (holderId: string) => void, isHeld = false): BracketM
   pressOf: (_game, team) => ({ trial: { choose: () => choose(team.holderId), isHeld } }),
 });
 
-/** Radix tabs switch on the press, as a tap does. */
-function openTab(name: string) {
-  fireEvent.mouseDown(screen.getByRole('tab', { name }));
+/** A bracket of more than four parts is chosen from the region picker. */
+const regionPicker = () => screen.getByRole('combobox', { name: 'Region' });
+
+function openPart(name: string) {
+  const option = within(regionPicker()).getByRole<HTMLOptionElement>('option', { name });
+  fireEvent.change(regionPicker(), { target: { value: option.value } });
 }
 
 const shownRounds = () => screen.getAllByTestId('bracket-round-nav-shown').map((label) => label.textContent);
 
 describe('BracketView on a phone', () => {
-  it('shows one region at a time under region tabs, the regions in bracket order then the Final Four', () => {
+  it('shows one region at a time, picked from a list of the regions in bracket order then the Final Four when there are more than four parts', () => {
     renderView();
 
     expect(screen.getByTestId('bracket-board')).toHaveAttribute('data-layout', 'phone');
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['South', 'East', 'West', 'Midwest', 'Final Four']);
-    expect(screen.getByRole('tab', { name: 'South' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(regionPicker()).getAllByRole('option').map((option) => option.textContent)).toEqual(['South', 'East', 'West', 'Midwest', 'Final Four']);
+    expect(regionPicker()).toHaveDisplayValue('South');
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-game-4-1')).toBeInTheDocument();
     expect(screen.queryByTestId('bracket-game-4-2')).not.toBeInTheDocument();
   });
@@ -80,6 +85,17 @@ describe('BracketView on a phone', () => {
     expect(shownRounds()).toEqual(['Sweet 16', 'Elite Eight']);
   });
 
+  it('switches between up to four parts with the section switch, not a picker', () => {
+    renderView({ games: filledBracketGames(), currentRoundNumber: 1, champion: null });
+
+    const parts = within(screen.getByRole('radiogroup', { name: 'Region' }));
+    expect(parts.getAllByRole('radio').map((part) => part.textContent)).toEqual(['East', 'West', 'National Championship']);
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    fireEvent.click(parts.getByRole('radio', { name: 'National Championship' }));
+    expect(screen.getByTestId('bracket-middle')).toBeInTheDocument();
+    expect(screen.queryByTestId('bracket-round-nav')).not.toBeInTheDocument();
+  });
+
   it('opens before the tournament at the first round', () => {
     renderView(tournamentBracket({ playedRounds: 0 }));
 
@@ -87,9 +103,9 @@ describe('BracketView on a phone', () => {
     expect(screen.getByTestId('bracket-round-nav-next')).toHaveTextContent('Sweet 16');
   });
 
-  it('lays the Final Four tab out like the desktop middle, with no round row: semifinals either side, the final with the champion, then the tiebreaker', () => {
+  it('lays the Final Four part out like the desktop middle, with no round row: semifinals either side, the final with the champion, then the tiebreaker', () => {
     renderView();
-    openTab('Final Four');
+    openPart('Final Four');
 
     const middle = screen.getByTestId('bracket-middle');
     expect(screen.queryByTestId('bracket-round-nav')).not.toBeInTheDocument();
@@ -106,7 +122,7 @@ describe('BracketView on a phone', () => {
 
   it('greys the champion card and strikes the name once the champion is out', () => {
     renderView(tournamentBracket({ playedRounds: 5, realUpsets: [[5, 'Duke']] }));
-    openTab('Final Four');
+    openPart('Final Four');
 
     expect(screen.getByTestId('bracket-champion')).toHaveAttribute('data-out', 'true');
     expect(screen.getByLabelText('Out')).toBeInTheDocument();
@@ -135,6 +151,24 @@ describe('BracketView on a phone', () => {
     expect(within(screen.getByTestId('bracket-game-1-1')).queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-game-1-1')).toHaveTextContent('Duke');
     expect(within(screen.getByTestId('bracket-game-1-2')).getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('says on the line why the API refuses a team, and takes no press on it', () => {
+    const games = emptyBracketGames().map((game) => ({
+      ...game,
+      sides: game.sides.map((side) => (side.predictedTeam?.sportEventParticipantId === TEAMS.vermont.sportEventParticipantId
+        ? { ...side, pickRefusal: 'TEAM_WITHDRAWN' as const }
+        : side)),
+    }));
+    const choose = vi.fn();
+    renderView(beforeStart(games), trialMode(choose));
+
+    const vermont = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`);
+    // The line itself draws the reason, marked unread since the choice around it speaks it.
+    expect(within(vermont).getByText('Withdrawn', { selector: '[aria-hidden="true"]' })).toBeInTheDocument();
+    expect(vermont).toHaveAccessibleDescription('Withdrawn');
+    fireEvent.click(vermont);
+    expect(choose).not.toHaveBeenCalled();
   });
 
   it('holds every pick while the page says a press cannot be taken', () => {
@@ -178,7 +212,7 @@ describe('BracketView on a phone', () => {
     expect(within(screen.getByTestId('bracket-game-2-1')).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('draws a bracket with no regions as its middle alone, with no tabs', () => {
+  it('draws a bracket with no regions as its middle alone, with nothing to pick a part by', () => {
     renderView(beforeStart(emptyBracketGames().map((game) => ({ ...game, seedGroupId: null, seedGroupName: null }))));
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
@@ -193,6 +227,16 @@ describe('what a bracket is told of itself', () => {
     expect(shownRounds()).toEqual(['Round of 32', 'Sweet 16']);
   });
 
+  it('opens a region switched to at its own round, not at the one the last region was moved to', () => {
+    renderView();
+    fireEvent.click(screen.getByTestId('bracket-round-nav-back'));
+    expect(shownRounds()).toEqual(['Round of 32', 'Sweet 16']);
+
+    openPart('East');
+
+    expect(shownRounds()).toEqual(['Sweet 16', 'Elite Eight']);
+  });
+
   it('opens a region at its last rounds once the bracket has moved past it, or is over', () => {
     for (const currentRoundNumber of [5, null]) {
       const { unmount } = render(<BracketView {...midTournamentBracket()} currentRoundNumber={currentRoundNumber} isOwnEntry />);
@@ -203,7 +247,7 @@ describe('what a bracket is told of itself', () => {
 
   it('draws no champion where it is given none, even with the final picked', () => {
     renderView({ ...midTournamentBracket(), champion: null });
-    openTab('Final Four');
+    openPart('Final Four');
 
     expect(screen.queryByTestId('bracket-champion')).not.toBeInTheDocument();
   });
@@ -211,21 +255,21 @@ describe('what a bracket is told of itself', () => {
   it('names a champion picked as a play-in\'s seat by the teams that may come through it, as its line does', () => {
     const fedSeat = { seasonSeatId: 'seat-16', seedNumber: 16, candidates: [TEAMS.vermont, TEAMS.akron] };
     renderView({ ...midTournamentBracket(), champion: { team: null, fedSeat, isOut: false } });
-    openTab('Final Four');
+    openPart('Final Four');
 
     expect(screen.getByTestId('bracket-champion-name')).toHaveTextContent('Vermont / Akron');
   });
 
   it('says no tiebreaker was saved where the entry gave none', () => {
     render(<BracketView {...midTournamentBracket()} isOwnEntry tiebreaker={{ value: null, unit: 'points' }} />);
-    openTab('Final Four');
+    openPart('Final Four');
 
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('No tiebreaker was saved.');
   });
 });
 
 describe('BracketView on a desktop', () => {
-  it('draws every region and the middle at once, with no tabs or round row', () => {
+  it('draws every region and the middle at once, with no part switch or round row', () => {
     setDeviceWidth(1280);
     renderView();
 

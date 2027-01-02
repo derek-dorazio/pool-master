@@ -1,3 +1,6 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
+import { allRead, allReadSlate } from '../../support/feed-rows';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inPartsWithItems } from '../../support/fetch-then-write';
@@ -7,10 +10,10 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { JobStartedAs, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, JobTrigger, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
-import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
+import { zRaceResultEntryResponse, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
-import { ProviderSyncFindingListResponseSchema, type RaceSessionUpdate } from '@poolmaster/shared/dto';
+import { type RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -44,6 +47,8 @@ import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { expectDefined } from '../../support/expect-defined';
 import { beginClosingYearOf } from '../../support/championship-years';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 // Formula 1 from the feed (#2045) against real Postgres: a Grand Prix weekend lands on its Season
 // slot with only the sessions its league plays as Rounds, and the feed's race results land on the
@@ -99,12 +104,12 @@ function monaco(sessions = [
 async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventDetailSummary & { externalId: string }>) {
   const prisma = getAppPrisma();
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma));
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
+    seasonSchedule: { listSeasonEvents: async () => allReadSlate(events), listLeagueTeams: async () => allRead([]), listRegularSeasonGames: async () => allRead([]), listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
@@ -212,7 +217,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
-    ], SYNCED_PROVIDER_CODE);
+    ], [], SYNCED_PROVIDER_CODE);
 
     const sides = await prisma.sportEventRoundMatchGameSideResult.findMany({
       where: { game: { match: { sportEventRound: { sportEventId: event.id } } } },
@@ -236,7 +241,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
 
     const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
-    ], SYNCED_PROVIDER_CODE);
+    ], [], SYNCED_PROVIDER_CODE);
 
     // Its results are the publisher's derivation's to record, with the event's new results version (#3113).
     expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
@@ -284,6 +289,7 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
 
     const unnoted = await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: null });
     expect([unnoted.statusCode, unnoted.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
     const entered = await enter(norris.id, { status: GameSideStatus.DISQUALIFIED, position: null, note: 'Disqualified after the race for a fuel breach.' });
     expect(entered.statusCode).toBe(200);
     expect(zRaceResultEntryResponse.parse(entered.json()).entry).toBeDefined();
@@ -385,8 +391,8 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await beginClosingYearOf(getPrisma(), event.id);
     const admin = await createTestUser({ isRootAdmin: true });
     const findings = async () => {
-      const response = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: admin.headers });
-      return ProviderSyncFindingListResponseSchema.parse(response.json()).findings.filter((finding) => finding.sportEvent?.id === event.id && finding.kind === ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED);
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers });
+      return syncFindingsIn(zFindingsListResponse.parse(response.json())).filter((finding) => finding.sportEvent?.id === event.id && finding.kind === ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED);
     };
 
     await tick(2, 1);

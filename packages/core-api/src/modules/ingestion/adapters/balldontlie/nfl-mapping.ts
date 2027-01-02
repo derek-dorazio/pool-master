@@ -13,6 +13,7 @@
 import { latestStart, ProviderEventIdKind, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { UnreadGame } from '../../core/short-game-list';
 import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflStanding, type NflTeam } from './nfl-contract';
@@ -136,11 +137,13 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
  * A week event read by its slots' codes (#2182): its games, read by `NFL_GAMES_ENDPOINT`'s row,
  * with their teams as its field, under the id it was asked by. The row's mapper, beside its row.
  */
-export function toNflSlotDetail(sport: Sport, eventId: string, games: readonly NflGame[]): SportEventDetail {
+export function toNflSlotDetail(sport: Sport, eventId: string, games: readonly NflGame[], unreadGames: readonly UnreadGame[]): SportEventDetail {
   return {
     ...toNflGamesEvent(sport, eventId, games),
     participants: toNflFieldParticipants(sport, games),
     games: toNflScheduledGames(games),
+    failedRows: [],
+    unreadGames,
   };
 }
 
@@ -149,11 +152,13 @@ export function toNflSlotDetail(sport: Sport, eventId: string, games: readonly N
  * given teams (its games' NFL teams); its rounds are its slots. A team on a bye, which plays no game
  * yet, joins the field from its Season seat (#1926).
  */
-export function toNflPostseasonDetail(sport: Sport, eventId: string, games: readonly NflGame[], participants: ProviderParticipant[]): SportEventDetail {
+export function toNflPostseasonDetail(sport: Sport, eventId: string, games: readonly NflGame[], participants: ProviderParticipant[], unreadGames: readonly UnreadGame[]): SportEventDetail {
   return {
     ...toNflGamesEvent(sport, eventId, games),
     participants,
     games: toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId))),
+    failedRows: [],
+    unreadGames,
   };
 }
 

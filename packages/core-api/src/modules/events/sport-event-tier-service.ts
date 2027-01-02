@@ -90,7 +90,7 @@ import {
   type ContestTypeDefinition,
 } from '@poolmaster/shared/domain';
 import { notInFieldError } from './errors';
-import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries, requireNoteRecorded } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
@@ -901,6 +901,7 @@ export class SportEventTierService {
     if (movedOut.length > 0) throw notInFieldError(input.sportEventId, movedOut);
     const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, input.admin, 'Moving a participant to another tier needs a note saying why.');
     const entered = source === null ? [] : await this.decideTierEntries(slot, moved, storedKeyOf, valuations);
+    requireNoteRecorded(input.admin.note, entered.length);
 
     await this.deps.valuations.assignTiers(slot, input.assignments.map((assignment) => ({
       sportEventParticipantId: assignment.sportEventParticipantId,

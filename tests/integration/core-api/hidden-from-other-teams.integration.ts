@@ -131,7 +131,7 @@ describe('another team\'s entry that has not entered is a 404 by its id, as its 
 
     const { entry } = okBody(await get(entryUrl(contestId, theirs.id), myHeaders), ContestEntryDetailResponseSchema);
 
-    expect(entry.participants.map(({ participantId }) => participantId)).toEqual([started.participantId]);
+    expect(entry.lineups.flatMap(({ picks }) => picks).map(({ participantId }) => participantId)).toEqual([started.participantId]);
   });
 
   it('getContestEntry answers a squares entry to someone else only once it holds a box', async () => {

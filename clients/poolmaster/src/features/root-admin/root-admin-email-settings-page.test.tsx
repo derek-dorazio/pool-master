@@ -161,6 +161,16 @@ describe('RootAdminEmailSettingsPage', () => {
     expect(screen.getByText(/No system email is sent:/)).toBeInTheDocument();
   });
 
+  it('quotes the "Only send to" line that is not an address or @domain, and counts the others, sending nothing', async () => {
+    renderPage();
+
+    await type('allowedRecipients', 'ok@example.com{Enter}not an address{Enter}gmail.com');
+    await save();
+
+    expect(await within(screen.getByTestId(`${ID}-form`)).findByText('"not an address" and 1 more are not valid.')).toBeInTheDocument();
+    expect(mocks.updateSettingsGroup).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['sendRatePerSecond', '0', /Emails a second must be at least 1/],
     ['standingsBufferMinutes', '300', /Standings email delay must be at most 240/],

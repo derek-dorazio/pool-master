@@ -5,7 +5,7 @@
  * `helpers.ts` builds its clients, the tests' and the app's, with query events on and has
  * `statementLog` watch both. A test reads what one call cost with `recordStatements`. The events
  * carry no async context, so the record is every statement the clients reported while the call
- * ran, which in this serial suite (`maxWorkers: 1`) is the call's own.
+ * ran, which is the call's own: a Jest worker runs one file at a time, and its clients are its own.
  *
  * Prisma reports a statement some time after the query that sent it has resolved, so a record
  * that simply stopped when the call resolved would miss its last statements, a different number

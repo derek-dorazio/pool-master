@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { executeFeedRun } from '../../support/fetch-then-write';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
@@ -32,12 +34,11 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   ProviderSyncFindingCountsResponseSchema,
-  ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   SportLeagueOverviewListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { zErrorEnvelope, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { syncRunOutcome } from '../../support/sync-run-payload';
@@ -47,7 +48,7 @@ import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nig
 import { heldHere } from '../../support/job-locks';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
 import { indexCheck } from '../index-check';
-import { SYNC_FINDINGS_READ_WHOLE } from '../../../packages/core-api/src/modules/ingestion/findings/findings-reads-whole';
+import { FINDINGS_PAGE_READ_WHOLE } from '../../../packages/core-api/src/modules/ingestion/findings/findings-reads-whole';
 import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -65,6 +66,8 @@ import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -424,8 +427,8 @@ describe('the sync findings table', () => {
       { participantId: kept.id, providerValue: null, status: ProviderSyncFindingStatus.OPEN },
       { participantId: cleared.id, providerValue: null, status: ProviderSyncFindingStatus.RESOLVED },
     ]));
-    // The Findings grid's whole read, run under its route's own declaration (#2825).
-    const found = (await indexCheck.readingWholeAs(SYNC_FINDINGS_READ_WHOLE, () => repository().findAll())).find((finding) => finding.participant?.id === kept.id);
+    // The Findings page's whole read, run under its route's own declaration (#2825).
+    const found = (await indexCheck.readingWholeAs(FINDINGS_PAGE_READ_WHOLE, () => repository().findAll())).find((finding) => finding.participant?.id === kept.id);
     expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
@@ -778,13 +781,13 @@ describe('the sync findings routes (contract)', () => {
     const member = await createTestUser({});
     const { league, provider, findingId } = await seedUnmappedFinding();
 
-    const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
+    const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: rootAdmin.headers });
     const oneRes = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-findings/${findingId}`, headers: rootAdmin.headers });
     const missingRes = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-findings/${randomUUID()}`, headers: rootAdmin.headers });
-    const memberRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: member.headers });
+    const memberRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: member.headers });
 
     expect(listRes.statusCode).toBe(200);
-    const listed = ProviderSyncFindingListResponseSchema.parse(listRes.json()).findings.find((finding) => finding.id === findingId);
+    const listed = syncFindingsIn(zFindingsListResponse.parse(listRes.json())).find((finding) => finding.id === findingId);
     expect(listed).toMatchObject({
       kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
       status: ProviderSyncFindingStatus.OPEN,
@@ -819,7 +822,7 @@ describe('the sync findings routes (contract)', () => {
     await repository.setStatus(waived.id, { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores', changedAt: NOW, changedByUserId: rootAdmin.user.id });
 
     const countRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: rootAdmin.headers });
-    const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
+    const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: rootAdmin.headers });
     const memberRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: member.headers });
     const overviewRes = await getApp().inject({ method: 'GET', url: '/api/v1/sport-leagues/overview', headers: rootAdmin.headers });
 
@@ -832,7 +835,7 @@ describe('the sync findings routes (contract)', () => {
     // The Sports page's Issues number is the same read's entry for its league (#3303): never counted apart.
     const issueCounts = new Map(SportLeagueOverviewListResponseSchema.parse(overviewRes.json()).sportLeagues.map((row) => [row.id, row.issueCount]));
     expect([issueCounts.get(league.id), issueCounts.get(otherLeague.id)]).toEqual([1, 1]);
-    const listed = ProviderSyncFindingListResponseSchema.parse(listRes.json()).findings;
+    const listed = syncFindingsIn(zFindingsListResponse.parse(listRes.json()));
     const needsAction = new Map(listed.map((finding) => [finding.id, finding.needsAction]));
     expect(Object.fromEntries([error, warning, info, resolved, waived].map((finding) => [finding.id, needsAction.get(finding.id)]))).toEqual({
       [error.id]: true, [warning.id]: true, [info.id]: false, [resolved.id]: false, [waived.id]: false,
@@ -857,6 +860,7 @@ describe('the sync findings routes (contract)', () => {
 
     expect(noNoteRes.statusCode).toBe(422);
     expect(zErrorEnvelope.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
+    expect(refusedFieldOf(noNoteRes.json<ErrorEnvelope>().error)).toBe('waiveNote');
     expect(ProviderSyncFindingResponseSchema.parse(waivedRes.json()).finding).toMatchObject({
       status: ProviderSyncFindingStatus.WAIVED,
       waiveNote: 'An amateur the feed lists; never scored',
@@ -1046,14 +1050,14 @@ describe('the failed sync finding (#2092)', () => {
       now: () => NOW,
     });
     // Each mark of a run commits alone, as a fetching job's marks do (#3697).
-    const ledger = asWriteRouteCalls(new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings));
+    const ledger = asWriteRouteCalls(new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings));
     const submitted = (kind: 'FIELD' | 'SCORES') => asWriteRoute(() => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId: null, status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...syncRunOutcome(),
     }));
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'failing-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, usedRows: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
@@ -1089,7 +1093,7 @@ describe('the failed sync finding (#2092)', () => {
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
     const syncRuns = integrationOwners().ingestion.providerSyncRuns;
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, new ProviderSyncFindingService({
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, new ProviderSyncFindingService({
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
@@ -1144,7 +1148,7 @@ describe('the failed sync finding (#2092)', () => {
 
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, usedRows: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     await executeFeedRun(asWriteRouteCalls(ledger), await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 

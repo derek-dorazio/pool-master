@@ -405,7 +405,7 @@ export function fakeLeagueInvitationRepo(
     findOutstandingByLeague: many(),
     findByCode: one(),
     findPendingByEmails: many(),
-    create: echoCreate('league-invitation'),
+    create: echoCreateIn('league-invitation', { sender: null }),
     createMany: echoCreateMany('league-invitation'),
     // A status move applies to the invitation `findById` answers, only while it reads PENDING.
     revokePending: jest.fn(async (id: string) => {
@@ -414,7 +414,7 @@ export function fakeLeagueInvitationRepo(
     }),
     renewPending: jest.fn(async (id: string, terms: { inviteCode: string; expiresAt: Date }) => {
       const invitation = await repo.findById(id);
-      return invitation?.status === InvitationStatus.PENDING ? { ...invitation, ...terms } : null;
+      return invitation?.status === InvitationStatus.PENDING ? { ...invitation, ...terms, sender: null } : null;
     }),
     recordUse: jest.fn(async (seen: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }) => {
       const invitation = await repo.findById(seen.id);
@@ -480,6 +480,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findAddresses: jest.fn().mockResolvedValue(new Map()),
     findMappingIdsSyncing: many(),
     findExistingIds: many(),
+    findActiveNames: many(),
     ...overrides,
   };
 }
@@ -678,7 +679,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findLiveIdsOnEvent: many(),
     findSquaresOnGames: many(),
     countCancellationReach: jest.fn().mockResolvedValue({ pickContestCount: 0, pickCount: 0, squaresContestCount: 0 }),
-    findIdsCoveringSeasonSlot: many(),
+    findCoveringSeasonSlot: many(),
     countCoveringSeasonSlot: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
     countOnEvent: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
     countFinishingWithSeasonSlot: jest.fn().mockResolvedValue({ settles: { contests: 0, leagues: 0 }, finishes: { contests: 0, leagues: 0 } }),
@@ -867,6 +868,7 @@ export function fakeContestEntryStandingRepo(
     findWinnersByContests: many(),
     findSettledChampions: many(),
     findOfEntry: one(),
+    findPlacesOfEntries: many(),
     findSettledChampionOfEntry: one(),
     findSettledSurvivorSeasonOfEntry: one(),
     findSettledSurvivorStandings: many(),

@@ -163,6 +163,8 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     ...overrides,
     games,
     canEdit,
+    // As the API answers it (#4613): no tiebreaker, or picks the caller cannot change, take no guess.
+    tiebreakerRefusal: overrides.tiebreakerRefusal !== undefined ? overrides.tiebreakerRefusal : overrides.tiebreaker === null ? 'NO_TIEBREAKER' : canEdit ? null : 'PICKS_CLOSED',
     missedWeek: overrides.missedWeek ?? ((overrides.ownEntry ?? true) && (overrides.status ?? 'DRAFT') === ContestEntryStatus.DRAFT && games.some((each) => each.locked)),
   };
 }
@@ -216,6 +218,7 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     contestId: 'contest-1',
     squad: { id: squadId, name: squadName },
     currentPick: null,
+    currentSlotStatus: null,
     name,
     slots: [
       { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, editRefusal: null },
@@ -225,9 +228,8 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     resultSlotIds: [],
     tiebreakerValue: null,
     picksCount: 0,
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     createdAt: '2099-09-01T12:00:00.000Z',
     updatedAt: '2099-09-01T12:00:00.000Z',
   });
@@ -249,6 +251,7 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    entryCount: overrides.entries?.length ?? 2,
     standsLevel: false,
     answeredAt: '2099-09-20T18:00:00.000Z',
     checkAgainAt: '2099-09-20T18:00:30.000Z',
@@ -313,10 +316,12 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    entryCount: overrides.entries?.length ?? 2,
     standsLevel: false,
     answeredAt: '2099-09-20T18:00:00.000Z',
     checkAgainAt: '2099-09-20T18:00:30.000Z',
     rules: { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true },
+    stillInCount: 1,
     currentWeekId: 'slot-week-2',
     weeks: [
       { contestSeasonSlotId: 'slot-week-1', name: 'Week 1', status: 'COMPLETED', started: true },

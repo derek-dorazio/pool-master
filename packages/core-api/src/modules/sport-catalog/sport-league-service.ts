@@ -346,7 +346,7 @@ export class SportLeagueService {
     }
     const { slot } = created;
     this.deps.logger?.info({ sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId, seasonSlotId: slot.id, label: input.label }, 'Created test slot');
-    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { yearClosed: false }) };
+    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { playedByEvent: false, yearClosed: false }) };
   }
 
   /**
@@ -800,7 +800,7 @@ export class SportLeagueService {
   /**
    * 404 PLATFORM_TIER_PROFILE_NOT_FOUND for a named tier profile
    * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
-   * profiles, as they would be after the update, start with different sources (#2160); 422
+   * profiles, as they would be after the update, start with different sources (#2160); 409
    * PLATFORM_TIER_PROFILE_TIER_TOO_SMALL for a tier profile `assertPlayoffTiersFilled` refuses.
    */
   private async assertProfilesFit(sportLeague: Pick<SportLeague, 'id' | 'name' | 'pricingProfile'>, named: Partial<SportLeagueProfiles>): Promise<void> {
@@ -833,7 +833,7 @@ export class SportLeagueService {
       const thin = findThinPlayoffTier(platformTierProfile, seats);
       if (thin === null) continue;
       this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, ...thin }, 'Refused a tier profile that leaves a playoff tier with too few teams');
-      throw new CodedError('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`, { ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN });
+      throw new CodedError('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`, { field: 'platformTierProfileId', ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN });
     }
   }
 

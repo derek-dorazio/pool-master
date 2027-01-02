@@ -5,6 +5,7 @@ import { CodedError, AdminOverrideFact, providerRowOf, syncMappingsOf, syncProvi
 import type { OwnRequestJobs } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../core/provider-interface';
+import type { FeedRows } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { ProviderIdentityMappingService } from '../provider-identity-mapping-service';
 import type { SportLeagueService } from '../../sport-catalog/sport-league-service';
@@ -120,6 +121,16 @@ function remapRaisesOf(payload: RemapProviderJobPayload, from: RemapProviderMapp
 /** The league changed between the plan and a part's write: the part writes nothing, and the job's retry plans again. */
 function changedSinceFetch(payload: RemapProviderJobPayload, what: string): ServerBusyError {
   return new ServerBusyError(new Error(`Sport league ${payload.sportLeagueId}'s ${what} changed between the re-map's plan and its write.`));
+}
+
+/**
+ * The new provider's roster, whole: a player of ours is matched when exactly one of its players is
+ * his, so a row that could not be read fails the part rather than leaving him unmatched for it.
+ */
+function wholeRosterOf({ rows, failedRows }: FeedRows<ProviderRosterPlayer>): ProviderRosterPlayer[] {
+  const [first] = failedRows;
+  if (first !== undefined) throw new Error(`The new provider's roster has ${String(failedRows.length)} rows that could not be read, the first: ${first.error}`);
+  return rows;
 }
 
 /** Why a Game found no single game at the new provider (#2677), as a typed reason and its count. */
@@ -269,7 +280,7 @@ export class ProviderRemapService {
       name: 'roster',
       fetch: async () => {
         const rosterSeasonId = players.providerSeasonIdAtTarget;
-        const roster = rosterSeasonId === null ? null : { providerSeasonId: rosterSeasonId, players: await this.deps.schedule.listSeasonRosterAt(to.sportLeague, to, rosterSeasonId) };
+        const roster = rosterSeasonId === null ? null : { providerSeasonId: rosterSeasonId, players: wholeRosterOf(await this.deps.schedule.listSeasonRosterAt(to.sportLeague, to, rosterSeasonId)) };
         return () => this.writeRoster(payload, pair, lockedPlayers, roster, (tally) => committed.set('roster', tally));
       },
     }];

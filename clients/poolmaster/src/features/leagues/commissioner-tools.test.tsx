@@ -15,10 +15,10 @@ import { cupReads } from '@/features/championships/use-cups-query';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { EditChampionshipSettingsPage } from '@/features/championships/edit-championship-settings-page';
 import { OPENED_FROM_SETUP_GUIDE_STATE } from './league-routing';
-import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan-page';
+import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan/league-plan-page';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
-import { buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/championships/test/fixtures';
+import { buildChampionshipProfiles } from '@/features/championships/test/fixtures';
 import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { EditEventEmailsPage } from './edit-event-emails-page';
 import { LeagueSettingsPage } from './league-settings-page';
@@ -144,7 +144,7 @@ function primeMocks({
   favorites?: { favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
+  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, choosableSportLeagues: [], favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -626,7 +626,7 @@ describe('League settings General form', () => {
 describe('Championship settings', () => {
   it('saves a renamed championship on custom points in one request, previewing what each place earns, and returns to League settings', async () => {
     primeMocks();
-    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl', platformPointsProfileId: 'custom-profile-1' }))));
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl' }))));
     const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -646,8 +646,8 @@ describe('Championship settings', () => {
         championshipSwitch: 'ON',
         cupsSwitch: 'ON',
         cupName: 'Dawg Bowl',
-        platformPointsProfileId: null,
-        customPoints: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }],
+        pointsSource: 'CUSTOM',
+        customPoints: [10, 6, 3],
         platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
         hallOfLameVisible: true,
       },
@@ -676,10 +676,8 @@ describe('Championship settings', () => {
   });
 
   it('starts on the league\'s own custom points, sends none when switched to Top ten, and previews the profile\'s points the API sent', async () => {
-    const own = buildCustomPointsProfile([5, 2]);
-    const profiles = buildChampionshipProfiles();
-    primeMocks({ league: { platformPointsProfileId: own.id }, profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] } });
-    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' }))));
+    primeMocks({ profiles: buildChampionshipProfiles({ currentPoints: { pointsSource: 'CUSTOM', customPoints: [5, 2] } }) });
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
@@ -691,7 +689,32 @@ describe('Championship settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
-    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002', customPoints: null } });
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { pointsSource: 'PROFILE', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' } });
+  });
+
+  it('opens again on the points just saved, however late the API answers, never on the ones it showed before', async () => {
+    primeMocks();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
+    const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
+    fireEvent.click(await screen.findByTestId('edit-championships-points-TOP_TEN'));
+    // From the save on, the profiles are read late.
+    let answer: (() => void) | undefined;
+    listChampionshipProfilesMock.mockReturnValue(new Promise((resolve) => {
+      answer = () => resolve(apiSuccess(buildChampionshipProfiles({ currentPoints: { pointsSource: 'PROFILE', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' } })));
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('commissioner-tools-settings-championships'));
+    expect(await screen.findByText('Loading the championship settings...')).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-championships-points-TOP_TEN')).not.toBeInTheDocument();
+    act(() => answer?.());
+
+    expect(await screen.findByTestId('edit-championships-points-TOP_TEN')).toBeChecked();
+    // Once open, a read in the background takes away neither the form nor what was typed.
+    fireEvent.change(screen.getByLabelText('Championship name'), { target: { value: 'Half typed' } });
+    await act(() => queryClient.invalidateQueries());
+    expect(screen.getByLabelText('Championship name')).toHaveValue('Half typed');
   });
 
   it('says how many of the year\'s final contests each counting choice counts, warns when Cup contests counts none, and saves the choice', async () => {
@@ -728,8 +751,8 @@ describe('Championship settings', () => {
         championshipSwitch: 'ON',
         cupsSwitch: 'ON',
         cupName: 'Big Dawgs Cup',
+        pointsSource: 'PROFILE',
         platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
-        customPoints: null,
         platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
         hallOfLameVisible: false,
       },
@@ -754,14 +777,14 @@ describe('Championship settings', () => {
   it('stays on the form with the reason when saving fails', async () => {
     primeMocks();
     updateLeagueChampionshipSettingsMock.mockResolvedValue({
-      error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', kind: 'VALIDATION', message: 'A place never earns more than the place above it.' } },
+      error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', kind: 'VALIDATION', message: 'A place never earns more than the place above it.', details: { field: 'customPoints' } } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Save settings' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The custom points are not valid.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('A place can never earn more points than the place above it.');
     expect(screen.getByTestId('edit-championships-page')).toBeInTheDocument();
   });
 
@@ -786,11 +809,8 @@ describe('Championship settings', () => {
   });
 
   it('opens on a plan with no championship features with every setting shown greyed beside the lowest plan that has it, and saves them as they stand', async () => {
-    const own = buildCustomPointsProfile([5, 2]);
-    const profiles = buildChampionshipProfiles();
     primeMocks({
       league: {
-        platformPointsProfileId: own.id,
         planEntitlements: buildPlanEntitlements({
           features: ['EMAIL_CONTEST_OPENED'],
           lockedFeatures: [
@@ -801,7 +821,7 @@ describe('Championship settings', () => {
           ],
         }),
       },
-      profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] },
+      profiles: buildChampionshipProfiles({ currentPoints: { pointsSource: 'CUSTOM', customPoints: [5, 2] } }),
     });
     updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
@@ -826,7 +846,7 @@ describe('Championship settings', () => {
 
     await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
     expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({
-      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Big Dawgs Cup', platformPointsProfileId: own.id, customPoints: null, hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Big Dawgs Cup', pointsSource: 'CUSTOM', customPoints: [5, 2], hallOfLameVisible: true },
     });
   });
 
@@ -842,7 +862,7 @@ describe('Championship settings', () => {
     expect(screen.getByLabelText('Championship name')).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
-    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { cupName: 'Big Dawgs Cup', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001', customPoints: null, hallOfLameVisible: false } });
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { cupName: 'Big Dawgs Cup', pointsSource: 'PROFILE', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001', hallOfLameVisible: false } });
   });
 
   it('turns cups off with the page\'s one save, saying nothing is deleted, with the championship kept on', async () => {
@@ -953,6 +973,13 @@ function primePlanList(overrides: Parameters<typeof buildPlanListResponse>[1] = 
   ], overrides)));
 }
 
+/** The move question's button that goes ahead, once the question has read what the move would do. */
+async function confirmMove(plan: PlanChangeDto['plan']) {
+  const button = await screen.findByTestId(`league-plan-card-${plan}-move-confirm`);
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+}
+
 describe('League plan', () => {
   it('shows on the Plan page when the league\'s preview period ends, with no way to extend it there even for a root admin', async () => {
     primeMocks({ isRootAdmin: true, league: { planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
@@ -961,8 +988,7 @@ describe('League plan', () => {
 
     renderCommissionerTools(PLAN_PATH);
 
-    expect(await screen.findByTestId('league-plan-renews'))
-      .toHaveTextContent(new Date('2027-04-24T12:00:00.000Z').toLocaleDateString());
+    expect(await screen.findByText(/gifted for your preview period, until/)).toHaveTextContent(/2027/);
     expect(screen.queryByRole('button', { name: 'Extend' })).not.toBeInTheDocument();
   });
 
@@ -971,13 +997,12 @@ describe('League plan', () => {
     primePlanList({ previewPlan: 'PRO' });
     primeUsage(NO_OPEN_CONTESTS);
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     expect(await screen.findByTestId('league-plan-card-PLATINUM-coming-soon')).toHaveTextContent('Coming soon');
     expect(screen.queryByTestId('league-plan-card-PLATINUM-move')).not.toBeInTheDocument();
     expect(screen.getByTestId('league-plan-card-PREMIUM-move')).toBeEnabled();
-    expect(screen.getByTestId('league-plan-renews'))
-      .toHaveTextContent(`Pro gifted for your preview period, until ${new Date('2027-04-24T12:00:00.000Z').toLocaleDateString()}.`);
+    expect(screen.getByText(/Pro gifted for your preview period, until/)).toHaveTextContent(/2027/);
   });
 
   it('says the preview period has ended, not that it is gifted, when the API answers no gift running, though the renewal date is ahead', async () => {
@@ -985,10 +1010,20 @@ describe('League plan', () => {
     primePlanList();
     primeUsage(NO_OPEN_CONTESTS);
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
-    expect(await screen.findByTestId('league-plan-renews'))
-      .toHaveTextContent('Your Premium preview period has ended.');
+    expect(await screen.findByText('Your Premium preview period has ended.')).toBeInTheDocument();
+  });
+
+  it('says nothing of a preview period when the API names no preview plan', async () => {
+    primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: null } });
+    primePlanList({ previewPlan: null });
+    primeUsage(NO_OPEN_CONTESTS);
+
+    renderCommissionerTools(PLAN_PATH);
+
+    expect(await screen.findByTestId('league-plan-card-PREMIUM-move')).toBeInTheDocument();
+    expect(screen.queryByText(/preview period/)).not.toBeInTheDocument();
   });
 
   it('lets a root admin move a league to Platinum when the API says this viewer may pick it', async () => {
@@ -997,10 +1032,10 @@ describe('League plan', () => {
     primeUsage({ ...NO_OPEN_CONTESTS, planChanges: [planChange('PRO', { isUpgrade: true }), planChange('PLATINUM', { isUpgrade: true })] });
     updateLeaguePlanMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-PLATINUM-move'));
-    fireEvent.click(await screen.findByTestId('league-plan-confirm-save'));
+    fireEvent.click(await confirmMove('PLATINUM'));
 
     await waitFor(() => expect(updateLeaguePlanMock).toHaveBeenCalledWith(expect.objectContaining({ body: { plan: 'PLATINUM' } })));
   });
@@ -1010,7 +1045,7 @@ describe('League plan', () => {
     primePlanList();
     primeUsage(NO_OPEN_CONTESTS);
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     const table = within(await screen.findByTestId('plan-comparison-table'));
     const [head, ...sections] = table.getAllByRole('rowgroup');
@@ -1027,7 +1062,7 @@ describe('League plan', () => {
     primePlanList();
     getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     const error = await screen.findByTestId('league-plan-now-error');
     expect(error).toHaveTextContent("We couldn't load what the league uses now.");
@@ -1044,11 +1079,11 @@ describe('League plan', () => {
     primePlanList();
     primeUsage();
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     const now = within(await screen.findByTestId('league-plan-now'));
-    expect(now.getByTestId('league-plan-now-plan')).toHaveTextContent('Pro');
-    expect(await now.findByTestId('league-plan-now-sport-leagues-2025')).toHaveTextContent('1 of 3NBA');
+    expect(await now.findByTestId('league-plan-now-plan')).toHaveTextContent('Pro');
+    expect(now.getByTestId('league-plan-now-sport-leagues-2025')).toHaveTextContent('1 of 3NBA');
     expect(now.getByTestId('league-plan-now-sport-leagues-2026')).toHaveTextContent('2 of 3PGA Tour, NBA');
     expect(now.getByText('Sports leagues in 2025')).toBeInTheDocument();
     expect(now.getByTestId('league-plan-now-entries')).toHaveTextContent('34 of 50 entriesMasters Tiers Pool');
@@ -1062,7 +1097,7 @@ describe('League plan', () => {
     primePlanList();
     primeUsage({ fullestOpenContest: { contestId: 'c-2', name: 'Masters Tiers Pool', entryCount: 1 } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     expect(await screen.findByTestId('league-plan-now-entries')).toHaveTextContent('1 of 50 entries');
   });
@@ -1072,7 +1107,7 @@ describe('League plan', () => {
     primePlanList();
     primeUsage();
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     expect(await screen.findByTestId('plan-comparison-over-ENTRIES_PER_CONTEST-FREE')).toHaveTextContent('You use 34');
     expect(screen.getByTestId('plan-comparison-over-SPORTS_LEAGUES_PER_YEAR-FREE')).toHaveTextContent('You use 2');
@@ -1084,13 +1119,38 @@ describe('League plan', () => {
     primePlanList();
     primeUsage({ plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     expect(await screen.findByTestId('league-plan-now-entries')).toHaveTextContent('34 of 50 entries');
     expect(screen.getByTestId('plan-comparison-row-ENTRIES_PER_CONTEST')).not.toHaveTextContent('You use');
   });
 
-  it('confirms a move down first, naming the first three contests the API lists over its entry limit and how many more, the sports leagues and the features it hides', async () => {
+  it('makes a move up the yellow button and a move down a plain one, and shades the league\'s own plan alone in the comparison', async () => {
+    primeMocks({ league: { planEntitlements: PRO_PLAN } });
+    primePlanList();
+    primeUsage();
+
+    renderCommissionerTools(PLAN_PATH);
+
+    expect(await screen.findByTestId('league-plan-card-PREMIUM-move')).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByTestId('league-plan-card-FREE-move')).toHaveAttribute('data-variant', 'secondary');
+    expect(screen.getByTestId('plan-comparison-column-PRO')).toHaveAttribute('data-highlighted', 'true');
+    for (const plan of ['FREE', 'PREMIUM', 'PLATINUM']) {
+      expect(screen.getByTestId(`plan-comparison-column-${plan}`)).not.toHaveAttribute('data-highlighted');
+    }
+  });
+
+  it('says none of the plan\'s sports leagues are used when the league has no contest in an open championship year', async () => {
+    primeMocks({ league: { planEntitlements: PRO_PLAN } });
+    primePlanList();
+    primeUsage({ years: [] });
+
+    renderCommissionerTools(PLAN_PATH);
+
+    expect(await screen.findByTestId('league-plan-now-sport-leagues')).toHaveTextContent('0 of 3');
+  });
+
+  it('asks before a move down, naming every contest the API lists over its entry limit, the sports leagues over and the features it locks', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
     primeUsage({
@@ -1101,53 +1161,41 @@ describe('League plan', () => {
           contestsOverEntries: [
             { contestId: 'c-1', name: 'Masters Tiers Pool', entryCount: 34 },
             { contestId: 'c-3', name: 'Open Draft', entryCount: 25 },
-            { contestId: 'c-4', name: 'Derby Draw', entryCount: 22 },
-            { contestId: 'c-2', name: 'Finals Picks', entryCount: 21 },
           ],
           sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: [PGA.id, NBA.id], limit: 1 },
-          hiddenFeatures: ['CHAMPIONSHIP'],
+          hiddenFeatures: ['CHAMPIONSHIP', 'PAST_YEARS'],
         }),
         planChange('PREMIUM', { isUpgrade: true }),
       ],
     });
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
-    await screen.findByTestId('league-plan-now-entries');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
 
-    const confirm = within(screen.getByTestId('league-plan-confirm'));
-    expect(confirm.getByText('Move to Free?')).toBeInTheDocument();
-    expect(confirm.getByTestId('league-plan-confirm-entries')).toHaveTextContent(
+    expect(await confirmMove('FREE')).toHaveAccessibleName('Move to Free');
+    const question = within(screen.getByRole('dialog', { name: 'Move to Free?' }));
+    expect(question.getByText('Plan changes are free for now, so this takes effect at once and costs nothing.')).toBeInTheDocument();
+    expect(question.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'On Free these contests keep their entries, but each takes no new entries past 20.',
-    );
-    const overLimit = within(confirm.getByRole('region', { name: 'Over 20 entries' }));
-    expect(overLimit.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Masters Tiers Pool34 entries', 'Open Draft25 entries', 'Derby Draw22 entries',
+      'Masters Tiers Pool: 34 entries',
+      'Open Draft: 25 entries',
+      "2026's contests use 2 sports leagues. Free allows 1 a year, so new contests in 2026 can use only the ones in use now.",
+      'Locked on Free: League championship and Past years.',
+      'They come back as they were when you move up again.',
     ]);
-    expect(confirm.getByTestId('league-plan-confirm-contests-more')).toHaveTextContent('And 1 more.');
-    expect(confirm.getByTestId('league-plan-confirm-locked')).toHaveTextContent('Locked on Free');
-    // Why they are locked, not lost, sits behind the label's (?), not on the page.
-    expect(confirm.queryByText('They come back as they were when you move up again.')).not.toBeInTheDocument();
-    expect(confirm.getByTestId('league-plan-confirm-locked-help')).toBeInTheDocument();
-    expect(confirm.getByTestId('league-plan-confirm-sport-leagues')).toHaveTextContent('2026\'s contests use 2 sports leagues: PGA Tour, NBA. Free allows 1 a year, so new contests in 2026 can use only these.');
-    expect(within(confirm.getByTestId('league-plan-confirm-locked')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['League championship']);
     expect(updateLeaguePlanMock).not.toHaveBeenCalled();
   });
 
-  it('moves up with no warnings, since a higher plan stops and hides nothing', async () => {
+  it('asks before a move up with no warnings, since a higher plan stops and locks nothing', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
     primeUsage();
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
-    await screen.findByTestId('league-plan-now-entries');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-PREMIUM-move'));
 
-    const confirm = within(screen.getByTestId('league-plan-confirm'));
-    expect(confirm.getByText('Move to Premium?')).toBeInTheDocument();
-    expect(confirm.queryByTestId('league-plan-confirm-entries')).not.toBeInTheDocument();
-    expect(confirm.queryByTestId('league-plan-confirm-sport-leagues')).not.toBeInTheDocument();
-    expect(confirm.queryByTestId('league-plan-confirm-locked')).not.toBeInTheDocument();
+    expect(await confirmMove('PREMIUM')).toHaveAccessibleName('Move to Premium');
+    expect(within(screen.getByRole('dialog', { name: 'Move to Premium?' })).queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('moves the league to the confirmed plan in one request and shows it as Your plan', async () => {
@@ -1155,15 +1203,15 @@ describe('League plan', () => {
     primePlanList();
     primeUsage();
     updateLeaguePlanMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ planEntitlements: FREE_PLAN }))));
-    const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    const { queryClient } = renderCommissionerTools(PLAN_PATH);
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
     getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ planEntitlements: FREE_PLAN }))));
-    fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
+    fireEvent.click(await confirmMove('FREE'));
 
     expect(await screen.findByTestId('league-plan-card-FREE-current')).toHaveTextContent('Your plan');
-    expect(screen.queryByTestId('league-plan-confirm')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(updateLeaguePlanMock).toHaveBeenCalledTimes(1);
     expect(updateLeaguePlanMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { plan: 'FREE' } }));
     expect(screen.getByTestId('app-toast')).toHaveTextContent('Big Dawgs is now on Free');
@@ -1176,28 +1224,29 @@ describe('League plan', () => {
     primePlanList();
     primeUsage();
     updateLeaguePlanMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ planEntitlements: FREE_PLAN }))));
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
     getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ planEntitlements: FREE_PLAN }))));
+    const confirm = await confirmMove('FREE');
     // From Free the API offers no move to Free, and states what each of the others would do.
     primeUsage({ planChanges: [planChange('PRO', { isUpgrade: true }), planChange('PREMIUM', { isUpgrade: true }), planChange('PLATINUM', { isUpgrade: true })] });
-    fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
+    fireEvent.click(confirm);
 
     expect(await screen.findByTestId('league-plan-card-PLATINUM-move')).toHaveTextContent('Move up to Platinum');
     expect(screen.getByTestId('league-plan-card-FREE-current')).toBeInTheDocument();
   });
 
-  it('closes the confirm on Keep, changing nothing', async () => {
+  it('closes the question on Cancel, changing nothing', async () => {
     primeMocks();
     primePlanList();
     primeUsage();
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
-    fireEvent.click(screen.getByRole('button', { name: 'Keep Platinum' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
 
-    expect(screen.queryByTestId('league-plan-confirm')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(updateLeaguePlanMock).not.toHaveBeenCalled();
   });
 
@@ -1207,15 +1256,15 @@ describe('League plan', () => {
     primeUsage();
     updateLeaguePlanMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ planEntitlements: FREE_PLAN }))));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
-    fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
+    fireEvent.click(await confirmMove('FREE'));
 
     await waitFor(() => expect(updateLeaguePlanMock).toHaveBeenCalledWith(expect.objectContaining({ body: { plan: 'FREE' } })));
   });
 
-  it('keeps the confirm open with the reason when the change fails', async () => {
+  it('keeps the question open with the reason when the change fails', async () => {
     primeMocks();
     primePlanList();
     primeUsage();
@@ -1223,13 +1272,13 @@ describe('League plan', () => {
       error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', kind: 'CONFLICT', message: 'Inactive leagues are read-only outside lifecycle actions' } },
     });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
-    fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
+    fireEvent.click(await confirmMove('FREE'));
 
-    expect(await screen.findByTestId('league-plan-confirm-error')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
-    expect(screen.getByTestId('league-plan-confirm')).toBeInTheDocument();
+    const question = screen.getByRole('dialog', { name: 'Move to Free?' });
+    expect(await within(question).findByText('This league is inactive, so it takes no changes until a commissioner activates it again.')).toBeInTheDocument();
   });
 
   it('says the plans are unavailable, offering no move, when they cannot be loaded', async () => {
@@ -1237,7 +1286,7 @@ describe('League plan', () => {
     primeUsage();
     listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
     expect(await screen.findByText("We couldn't load the plans.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
@@ -1254,19 +1303,21 @@ describe('League plan', () => {
     expect(await screen.findByTestId('league-plan-page')).toBeInTheDocument();
   });
 
-  it('opens the Plan page on an inactive league, saying why no plan can be changed, keeping its payments in reach and holding the move', async () => {
+  it('opens the Plan page on an inactive league with its payments in reach and each move held with the API\'s reason, asking and sending nothing', async () => {
     primeMocks({ isActive: false, league: { planEntitlements: PRO_PLAN } });
     primePlanList();
     primeUsage();
 
     renderCommissionerTools(PLAN_PATH);
 
-    expect(await screen.findByTestId('league-plan-inactive')).toHaveTextContent(/inactive/);
     expect(await screen.findByTestId('league-payments')).toBeInTheDocument();
-    fireEvent.click(await screen.findByTestId('league-plan-card-PREMIUM-move'));
-    const move = await screen.findByTestId('league-plan-confirm-save');
-    expect(move).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(move);
+    for (const plan of ['FREE', 'PREMIUM']) {
+      const move = await screen.findByTestId(`league-plan-card-${plan}-move`);
+      expect(move).toHaveAttribute('aria-disabled', 'true');
+      expect(move).toHaveAccessibleDescription(/inactive/);
+      fireEvent.click(move);
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(updateLeaguePlanMock).not.toHaveBeenCalled();
   });
 });

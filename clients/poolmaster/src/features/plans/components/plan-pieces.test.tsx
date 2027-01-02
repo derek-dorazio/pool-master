@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { LeagueChangeRefusal, LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { buildLeague, updateLeagueDetailsData } from '@/features/leagues/test/fixtures';
+import { refusalOf } from '@/features/shared/ui';
+import { apiWrite } from '@/lib/api-writes';
 import { buildPlanEntitlements, buildPlanFeatureGroups } from '../test/fixtures';
 import { PlanCards, PlanComparisonTable, PlanLockedNotice, PlanNote, type PlanCard } from './index';
 
@@ -71,22 +75,67 @@ describe('PlanCards', () => {
     expect(linesOn(LeaguePlan.PRO)).toEqual(['3 more emails']);
   });
 
-  it('draws each kind of action: a mark with no button, a link to its page, and a button that opens what the page holds', () => {
-    const opens = vi.fn();
+  it('draws each kind of action: a mark with no button, and a link to its page', () => {
     inApp(<PlanCards cards={[
       on(LeaguePlan.FREE, { kind: 'mark', words: 'Your plan', isCurrent: true, testId: 'mark' }),
       on(LeaguePlan.PRO, { kind: 'goes', label: 'Start free', to: '/start', testId: 'goes' }),
-      on(LeaguePlan.PREMIUM, { kind: 'opens', label: 'Move up to Premium', isMain: true, isHeld: false, opens, testId: 'opens' }),
-      on(LeaguePlan.PLATINUM, { kind: 'opens', label: 'Move to Platinum', isMain: false, isHeld: true, opens, testId: 'held' }),
     ]} featureGroups={groups} />);
 
     expect(within(screen.getByTestId('plan-card-FREE')).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByTestId('mark')).toHaveTextContent('Your plan');
     expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/start');
-    fireEvent.click(screen.getByTestId('held'));
-    expect(opens).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('opens'));
-    expect(opens).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PlanCards, a card that moves the league', () => {
+  /** Two cards, the move to Premium the main one, both held when a refusal is given. */
+  function drawMoves(refusal: ReturnType<typeof refusalOf<'LeagueChangeRefusal'>>) {
+    const send = vi.fn(() => Promise.resolve(updateLeagueDetailsData(buildLeague())));
+    const write = apiWrite(() => ({ mutationFn: send }), {
+      invalidates: () => [],
+      asks: { title: () => 'Move?', confirmLabel: (request: { path: { id: string }; body: { plan: LeaguePlan } }) => `Move to ${request.body.plan}` },
+      log: { feature: 'plan-pieces-test', action: 'league.plan.move' },
+    });
+    const moves = (plan: LeaguePlan): PlanCard['action'] => ({
+      kind: 'moves', label: `To ${plan}`, action: { write, request: { path: { id: 'league-1' }, body: { plan } } }, isMain: plan === LeaguePlan.PREMIUM, refusal, testId: `to-${plan}`,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PlanCards cards={[on(LeaguePlan.PRO, moves(LeaguePlan.PRO)), on(LeaguePlan.PREMIUM, moves(LeaguePlan.PREMIUM))]} featureGroups={groups} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return send;
+  }
+
+  it('asks first, naming its own plan on the button that goes ahead, then sends its one request', async () => {
+    const send = drawMoves(null);
+
+    fireEvent.click(screen.getByTestId('to-PREMIUM'));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move to PREMIUM' }));
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenCalledWith({ path: { id: 'league-1' }, body: { plan: 'PREMIUM' } }, expect.anything());
+  });
+
+  it('has the yellow button only where its page says it is the main move', () => {
+    drawMoves(null);
+
+    expect(screen.getByTestId('to-PREMIUM')).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByTestId('to-PRO')).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('is held with the API\'s reason under it, and then asks nothing and sends nothing', () => {
+    const send = drawMoves(refusalOf('LeagueChangeRefusal', LeagueChangeRefusal.LEAGUE_INACTIVE));
+
+    const held = screen.getByTestId('to-PRO');
+    expect(held).toHaveAccessibleDescription(/inactive/);
+    fireEvent.click(held);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

@@ -1,206 +1,146 @@
-import { formText } from '@/features/shared/ui';
 import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ScoringDefinition, describeKnockoutRoundPoints, type GamePickBasis, type SportVocabulary } from '@poolmaster/contract';
-import type { ContestScoringDto, ContestScoringRequest, ParticipantScoringDefinitionId, ContestScoringBoundsDto } from '@/lib/api';
-import type { ReactElement } from 'react';
+import { ContestFormat, ScoringDefinition, assertNever, describeKnockoutRoundPoints, type SportVocabulary } from '@poolmaster/contract';
 import { z } from 'zod';
-import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
-import { errorIssuePaths } from '@/lib/errors';
+import type { ContestScoringDto, ContestScoringRequest } from '@/lib/api';
+import { contestFormPart, type ContestFormPart } from './contest-form-part';
 
-/**
- * A contest's scoring settings as Create contest holds them: the inputs' text for each setting the
- * API bounds, by the API's own setting names, so a renamed setting fails to compile here. Only the
- * fields of the contest's scoring definition are read; a definition that takes no settings reads
- * none of them. `placePoints` is the points by place, winner first ("5, 3, 1"); `roundMultiplier`
- * 1 keeps a later round's points and 2 doubles them; `upsetBonusPerSeed` 0 is no upset bonus.
- */
-export type ScoringSettingsValues = {
-  [Setting in keyof Pick<ContestScoringBoundsDto, 'placePoints' | 'didNotFinishPoints' | 'pointsPerWin' | 'roundMultiplier' | 'upsetBonusPerSeed'>]: string;
-};
-
-/** The scoring settings' form fields, as Create and Edit contest hold them. */
-export const SCORING_SETTINGS_FORM_SHAPE = {
-  placePoints: z.string(),
-  didNotFinishPoints: z.string(),
-  pointsPerWin: z.string(),
-  roundMultiplier: z.string(),
-  upsetBonusPerSeed: z.string(),
-} satisfies Record<keyof ScoringSettingsValues, z.ZodString>;
-
-/** Before a preset fills them: blank, so nothing is sent that the commissioner did not see. */
-export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
-  placePoints: '',
-  didNotFinishPoints: '',
-  pointsPerWin: '',
-  roundMultiplier: '',
-  upsetBonusPerSeed: '',
+/** What the scoring fields' words are written with. */
+export type ScoringFacts = {
+  /** What an entry of the contest is made of, the API's. */
+  contestFormat: ContestFormat;
+  vocabulary: SportVocabulary;
 };
 
 /**
  * The settings to send (null: none, so the contest takes its setup's), and the scoring the contest
- * will have (`draft`: the form's settings, or the setup's where it takes none), or the first thing
- * wrong with them.
+ * will have (`draft`: the form's settings, or the setup's where it takes none).
  */
-type ScoringSettingsResult =
-  | { scoring: ContestScoringRequest | null; draft: ContestScoringDto; error: null }
-  | { scoring: null; draft: null; error: string };
+export type ScoringSaid = { scoring: ContestScoringRequest | null; draft: ContestScoringDto };
 
-export type ScoringSettingsFieldsProps = {
-  /** The range of each setting, as the API checks it (`scoringBounds` on the chosen template). */
-  bounds: ContestScoringBoundsDto | null;
-  onChange: (next: Partial<ScoringSettingsValues>) => void;
-  /**
-   * Whether the contest type scores an entry's picks rather than the teams it holds (a bracket's
-   * correct picks), from the API's `contestFormat` on the contest type's templates.
-   */
-  scoresPicks: boolean;
-  vocabulary: SportVocabulary;
-  values: ScoringSettingsValues;
-};
-
-/** What Create contest does with one scoring definition's settings. */
-interface ScoringSettingsUi {
-  /** The definition's inputs, or null when it takes no settings and so shows none. */
-  Fields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
-  /** The form's values for a preset's settings; the other definitions' values are kept. */
-  toValues: (scoring: ContestScoringDto, current: ScoringSettingsValues) => ScoringSettingsValues;
-  /**
-   * The settings to send, or the first thing wrong with them. Null `scoring` sends none, and the
-   * contest takes its setup's settings (`setup`, the template's or the contest's), which `draft` then is.
-   */
-  parse: (values: ScoringSettingsValues, setup: ContestScoringDto) => ScoringSettingsResult;
-  /**
-   * The sentence members read about how picks score, or null when the rules sentence says it all.
-   * `byeCountsAsWin` is the API's word on whether a bye scores as a win (#2170).
-   */
-  describe: (scoring: ContestScoringRequest | null, byeCountsAsWin: boolean) => string | null;
-}
+type ScoringOf<Definition extends ScoringDefinition> = Extract<ContestScoringDto, { scoringDefinition: Definition }>;
+type PickEmScoring = Extract<ContestScoringDto, { settings: { pickBasis: unknown } }>;
 
 /**
  * Whether a scoring is a pick'em's, which carries its settings: the API sends a survivor's correct
  * picks with no `settings` member at all (#3379), so the member says which one it is.
  */
-export function isPickEmScoring(scoring: ContestScoringDto): scoring is Extract<ContestScoringDto, { settings: { pickBasis: unknown } }> {
-  return scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && 'settings' in scoring;
-}
-
-/** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a list. */
-function parsePointsList(text: string): number[] | null {
-  const cells = text.split(/[\s,]+/).filter((cell) => cell !== '');
-  if (cells.length === 0) {
-    return null;
+export function isPickEmScoring(scoring: ContestScoringDto): scoring is PickEmScoring {
+  switch (scoring.scoringDefinition) {
+    case ScoringDefinition.CORRECT_PICK:
+      return 'settings' in scoring;
+    case ScoringDefinition.FINISH_POSITION_POINTS:
+    case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
+    case ScoringDefinition.STROKES_TO_PAR_TOTAL:
+    case ScoringDefinition.COMPOSITE_TOTAL:
+    case ScoringDefinition.SQUARES_PERIOD_WIN:
+      return false;
+    default:
+      return assertNever(scoring);
   }
-  const points = cells.map(Number);
-  return points.every((value) => Number.isInteger(value) && value >= 0) ? points : null;
 }
 
-/** A number typed in an input, or NaN for a blank, which the shared schema refuses. */
-function parseNumber(text: string): number {
-  const trimmed = formText().parse(text);
-  return trimmed === '' ? Number.NaN : Number(trimmed);
+const { didNotFinishPoints, places } = zFinishPositionPointsSettings.shape;
+
+/** The points typed for the places, winner first, as the request's list. */
+function placesOf(points: readonly number[]) {
+  return points.map((each, index) => ({ place: index + 1, points: each }));
 }
 
-const finishPositionPointsUi: ScoringSettingsUi = {
-  Fields: FinishPositionPointsFields,
-  toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS
-    ? {
-      ...current,
-      placePoints: scoring.settings.places.map(({ points }) => points).join(', '),
-      didNotFinishPoints: String(scoring.settings.didNotFinishPoints),
-    }
-    : current),
-  parse: (values) => {
-    const points = parsePointsList(values.placePoints);
-    if (points === null) {
-      return { scoring: null, draft: null, error: displayString('page.contests.scoringPlacesFormat') };
-    }
-    // The request schema's own bounds. Whether points never rise from place to place is a check
-    // it cannot carry: the API makes it on save, and `scoringRefusal` shows its answer here.
-    const parsed = zFinishPositionPointsSettings.safeParse({
-      places: points.map((each, index) => ({ place: index + 1, points: each })),
-      didNotFinishPoints: parseNumber(values.didNotFinishPoints),
-    });
-    if (!parsed.success) {
-      const issue = parsed.error.issues.at(0);
-      return {
-        scoring: null,
-        draft: null,
-        error: issue?.path.at(0) === 'didNotFinishPoints'
-          ? displayString('page.contests.scoringDnfRange')
-          : displayString('page.contests.scoringPlacesInvalid'),
-      };
-    }
-    const scoring = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: parsed.data } as const;
-    return { scoring, draft: scoring, error: null };
-  },
-  describe: (scoring) => (scoring?.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS
-    ? displayString('page.contests.scoringByPlace', { points: scoring.settings.places.map(({ points }) => points).join(', ') })
-    : null),
+/** The points by place as they are typed, a number each, under the request's own checks: each place's points, and how many places. */
+const placePoints = z.array(places.element.shape.points).superRefine((points, context) => {
+  for (const issue of places.safeParse(placesOf(points)).error?.issues ?? []) context.addIssue({ ...issue, path: [] });
+});
+
+/** A finish-position contest's points for each place and its "did not finish" value (#622, #2018). */
+function finishPositionPointsPart({ settings }: ScoringOf<typeof ScoringDefinition.FINISH_POSITION_POINTS>, { vocabulary }: ScoringFacts) {
+  return contestFormPart({
+    shape: { placePoints, didNotFinishPoints },
+    values: { placePoints: settings.places.map(({ points }) => points), didNotFinishPoints: settings.didNotFinishPoints },
+    fields: (field) => [
+      field.numbers('placePoints', {
+        label: displayString('page.contests.scoringPlacePoints'),
+        help: vocabulary.topPlaces === undefined
+          ? displayString('page.contests.scoringPlacePointsHelp')
+          : displayString('page.contests.scoringPlacePointsHelpExample', { topPlaces: vocabulary.topPlaces }),
+      }),
+      field.number('didNotFinishPoints', {
+        label: displayString('page.contests.scoringDidNotFinish'),
+        help: displayString('page.contests.scoringDidNotFinishHelp', { participant: vocabulary.participant.one }),
+      }),
+    ],
+    said: (checked): ScoringSaid => {
+      const scoring = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: placesOf(checked.placePoints), didNotFinishPoints: checked.didNotFinishPoints } };
+      return { scoring, draft: scoring };
+    },
+  });
+}
+
+/** The knockout fields' words: an entry that holds teams scores their wins, and one made of picks scores the correct ones. */
+const TEAMS_WIN = { pointsPerWin: 'page.contests.scoringPointsWin', firstRound: 'page.contests.scoringWinFirstRound', upset: 'page.contests.scoringUpsetWinHelp' } as const;
+const PICKS_WIN = { pointsPerWin: 'page.contests.scoringPointsCorrectPick', firstRound: 'page.contests.scoringCorrectPickFirstRound', upset: 'page.contests.scoringUpsetPickHelp' } as const;
+const KNOCKOUT_WORDS: Record<ContestFormat, typeof TEAMS_WIN | typeof PICKS_WIN> = {
+  [ContestFormat.ROSTER]: TEAMS_WIN,
+  [ContestFormat.SQUARES]: TEAMS_WIN,
+  [ContestFormat.PREDICTION]: PICKS_WIN,
 };
 
-/** What the form says of a knockout setting the shared schema refused. */
-const KNOCKOUT_SETTING_ERRORS: Readonly<Record<string, () => string>> = {
-  pointsPerWin: () => displayString('page.contests.scoringWinRange'),
-  roundMultiplier: () => displayString('page.contests.scoringMultiplierRange'),
-  upsetBonusPerSeed: () => displayString('page.contests.scoringUpsetRange'),
-};
+const { pointsPerWin, roundMultiplier, upsetBonusPerSeed } = zKnockoutRoundPointsSettings.shape;
 
-const knockoutRoundPointsUi: ScoringSettingsUi = {
-  Fields: KnockoutRoundPointsFields,
-  toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
-    ? {
-      ...current,
-      pointsPerWin: String(scoring.settings.pointsPerWin),
-      roundMultiplier: String(scoring.settings.roundMultiplier),
-      upsetBonusPerSeed: String(scoring.settings.upsetBonusPerSeed),
-    }
-    : current),
-  parse: (values) => {
-    // The shared schema is the server's own check, with the API's bounds.
-    const parsed = zKnockoutRoundPointsSettings.safeParse({
-      pointsPerWin: parseNumber(values.pointsPerWin),
-      roundMultiplier: parseNumber(values.roundMultiplier),
-      upsetBonusPerSeed: parseNumber(values.upsetBonusPerSeed),
-    });
-    if (!parsed.success) {
-      const field = parsed.error.issues.at(0)?.path.at(0);
-      return {
-        scoring: null,
-        draft: null,
-        error: typeof field === 'string' && field in KNOCKOUT_SETTING_ERRORS ? KNOCKOUT_SETTING_ERRORS[field]() : displayString('page.contests.scoringRoundsInvalid'),
-      };
-    }
-    const scoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: parsed.data } as const;
-    return { scoring, draft: scoring, error: null };
-  },
-  describe: (scoring, byeCountsAsWin) => (scoring?.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
-    ? describeKnockoutRoundPoints(scoring.settings, byeCountsAsWin)
-    : null),
-};
+/**
+ * A knockout contest's points for a win, how each later round multiplies them, and its upset
+ * bonus per seed (#699, #2018). In a bracket (#721) the same settings score the entry's correct
+ * picks rather than the teams it holds. What a win before the knockout rounds scores has no field,
+ * so it is sent back as the setup has it.
+ */
+function knockoutRoundPointsPart({ settings }: ScoringOf<typeof ScoringDefinition.KNOCKOUT_ROUND_POINTS>, { contestFormat, vocabulary }: ScoringFacts) {
+  const team = vocabulary.participant.one;
+  const round = vocabulary.round.one;
+  const words = KNOCKOUT_WORDS[contestFormat];
+  return contestFormPart({
+    shape: { pointsPerWin, roundMultiplier, upsetBonusPerSeed },
+    values: { pointsPerWin: settings.pointsPerWin, roundMultiplier: settings.roundMultiplier, upsetBonusPerSeed: settings.upsetBonusPerSeed },
+    fields: (field) => [
+      field.number('pointsPerWin', {
+        label: displayString(words.pointsPerWin),
+        help: displayString(words.firstRound, { team, round }),
+      }),
+      field.number('roundMultiplier', {
+        label: displayString('page.contests.scoringRoundMultiplier'),
+        help: displayString('page.contests.scoringRoundMultiplierHelp', { round }),
+      }),
+      field.number('upsetBonusPerSeed', {
+        label: displayString('page.contests.scoringUpsetBonus'),
+        help: displayString(words.upset, { team }),
+      }),
+    ],
+    said: (checked): ScoringSaid => {
+      const scoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { ...settings, ...checked } };
+      return { scoring, draft: scoring };
+    },
+  });
+}
 
 /**
  * A pick'em's points for a correct pick (#2452), with the pick basis its setup scores by: the
  * basis is the setup's, never the form's, so a pool is sent against the spread only where its
- * template is (#2378). The rules sentence says the points, so `describe` adds none.
+ * template is (#2378).
  */
-function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
-  return {
-    Fields: CorrectPickPointsFields,
-    toValues: (scoring, current) => (isPickEmScoring(scoring)
-      ? { ...current, pointsPerWin: String(scoring.settings.pointsPerWin) }
-      : current),
-    parse: (values) => {
-      // The shared schema is the server's own check, with the API's bounds.
-      const parsed = zCorrectPickSettings.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
-      if (!parsed.success) {
-        return { scoring: null, draft: null, error: displayString('page.contests.scoringCorrectPickRange') };
-      }
-      const scoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: parsed.data } as const;
-      return { scoring, draft: scoring, error: null };
+function correctPickPart({ settings: { pickBasis, pointsPerWin: points } }: PickEmScoring) {
+  return contestFormPart({
+    shape: { pointsPerWin: zCorrectPickSettings.shape.pointsPerWin },
+    values: { pointsPerWin: points },
+    fields: (field) => [
+      field.number('pointsPerWin', {
+        label: displayString('page.contests.scoringPointsCorrectPick'),
+        help: displayString('page.contests.scoringCorrectPickHelp'),
+      }),
+    ],
+    said: (checked): ScoringSaid => {
+      const scoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: checked.pointsPerWin, pickBasis } };
+      return { scoring, draft: scoring };
     },
-    describe: () => null,
-  };
+  });
 }
 
 /**
@@ -208,55 +148,46 @@ function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
  * template, a composite total's weights are the contest's scoring profile, and a survivor's correct
  * picks and a squares box have none.
  */
-const noSettingsUi: ScoringSettingsUi = {
-  Fields: null,
-  toValues: (_scoring, current) => current,
-  parse: (_values, setup) => ({ scoring: null, draft: setup, error: null }),
-  describe: () => null,
-};
-
-/**
- * Create contest's scoring settings, keyed by the contest's participant scoring definition.
- * Exhaustive over the definition ids, so a definition added to the shared registry fails the web
- * build until Create contest knows whether it takes settings.
- */
-const SCORING_SETTINGS_UI: Readonly<Record<ParticipantScoringDefinitionId, ScoringSettingsUi>> = {
-  STROKES_TO_PAR_TOTAL: noSettingsUi,
-  FINISH_POSITION_POINTS: finishPositionPointsUi,
-  KNOCKOUT_ROUND_POINTS: knockoutRoundPointsUi,
-  COMPOSITE_TOTAL: noSettingsUi,
-};
-
-function isParticipantScoringDefinition(definition: ScoringDefinition): definition is ParticipantScoringDefinitionId {
-  return definition in SCORING_SETTINGS_UI;
+function noSettingsPart(setup: ContestScoringDto) {
+  return contestFormPart({ shape: {}, values: {}, fields: () => [], said: (): ScoringSaid => ({ scoring: null, draft: setup }) });
 }
 
 /**
- * The scoring settings Create and Edit contest offer for a setup's scoring (the chosen
- * template's or the contest's, from the API), or none before a template is chosen. A pick'em
- * offers its points for a correct pick; survivor and squares score by a definition with no
- * settings, so they offer none.
+ * The scoring settings Create and Edit contest offer for a setup's scoring (the chosen template's
+ * or the contest's, from the API). A pick'em offers its points for a correct pick; survivor and
+ * squares score by a definition with no settings, so they offer none. Exhaustive over the
+ * definitions, so a new one fails the web build until the form knows whether it takes settings.
  */
-export function scoringSettingsUiFor(scoring: ContestScoringDto | null): ScoringSettingsUi {
-  if (scoring === null) {
-    return noSettingsUi;
+export function contestScoringPart(scoring: ContestScoringDto, facts: ScoringFacts): ContestFormPart<ScoringSaid> {
+  switch (scoring.scoringDefinition) {
+    case ScoringDefinition.FINISH_POSITION_POINTS:
+      return finishPositionPointsPart(scoring, facts);
+    case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
+      return knockoutRoundPointsPart(scoring, facts);
+    case ScoringDefinition.CORRECT_PICK:
+      return isPickEmScoring(scoring) ? correctPickPart(scoring) : noSettingsPart(scoring);
+    case ScoringDefinition.STROKES_TO_PAR_TOTAL:
+    case ScoringDefinition.COMPOSITE_TOTAL:
+    case ScoringDefinition.SQUARES_PERIOD_WIN:
+      return noSettingsPart(scoring);
+    default:
+      return scoring satisfies never;
   }
-  // A pick'em's correct picks carry settings; a survivor's carry none (the API's `scoring`).
-  if (isPickEmScoring(scoring)) {
-    return correctPickUi(scoring.settings.pickBasis);
-  }
-  return isParticipantScoringDefinition(scoring.scoringDefinition)
-    ? SCORING_SETTINGS_UI[scoring.scoringDefinition]
-    : noSettingsUi;
 }
 
 /**
- * What the scoring settings say of a save the API refused for them: a check the request schema
- * cannot carry (finishing places' points never rising) is made on save, and its 400 names the
- * places in its details. Null for any other refusal, which the page says as its own.
+ * The sentence members read about how picks score, or null when the rules sentence says it all.
+ * `byeCountsAsWin` is the API's word on whether a bye scores as a win (#2170).
  */
-export function scoringRefusal(error: unknown): string | null {
-  return errorIssuePaths(error).some((path) => path.at(-1) === 'places')
-    ? displayString('page.contests.scoringPlacesNeverRise')
-    : null;
+export function describeScoring(scoring: ContestScoringRequest, byeCountsAsWin: boolean): string | null {
+  switch (scoring.scoringDefinition) {
+    case ScoringDefinition.FINISH_POSITION_POINTS:
+      return displayString('page.contests.scoringByPlace', { points: scoring.settings.places.map(({ points }) => points).join(', ') });
+    case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
+      return describeKnockoutRoundPoints(scoring.settings, byeCountsAsWin);
+    case ScoringDefinition.CORRECT_PICK:
+    case ScoringDefinition.STROKES_TO_PAR_TOTAL:
+    case ScoringDefinition.COMPOSITE_TOTAL:
+      return null;
+  }
 }
