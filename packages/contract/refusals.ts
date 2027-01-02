@@ -19,4 +19,6 @@ export type RefusalEnumName = OfSharedEnums<
   | 'ContestEntryRefusal'
   | 'PickPreviewRefusal'
   | 'EntryReminderBlock'
+  | 'EventPageOfferRefusal'
+  | 'LeagueOfferRefusal'
 >;

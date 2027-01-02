@@ -724,7 +724,11 @@ export function modulePorts(owners: Owners) {
     ...owners.playerScores,
     ...owners.profiles,
     ...owners.eventPages,
-    ...owners.email,
+    // The sender's side of the outbox (`emailDelivery`) is not here: only the email sender is handed it.
+    emailMessages: owners.email.emailMessages,
+    emailOptOuts: owners.email.emailOptOuts,
+    emailSuppressions: owners.email.emailSuppressions,
+    emailTemplateDefinitions: owners.email.emailTemplateDefinitions,
     ...owners.platform,
     ...owners.jobQueue,
     ...owners.ingestion,

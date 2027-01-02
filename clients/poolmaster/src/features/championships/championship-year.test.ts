@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
 import type { DisplayPreferences } from '@/features/shared/ui';
 import {
+  championshipYears,
   championshipsTitle,
   describeYearClose,
   championshipsYearTabPaths,
   isChampionshipYearClosed,
-  openChampionshipYears,
   parseChampionshipYearParam,
 } from './championship-year';
 
@@ -74,10 +74,10 @@ describe('championship year', () => {
     expect(describeYearClose(undefined, 2025, US)).toBeNull();
   });
 
-  it('reads a year as closed only when the calendar closed it, and lists the open years the picker marks Open', () => {
+  it('reads a year as closed only when the calendar closed it, and lists every year with whether it is closed for the picker, none before the calendar loads', () => {
     expect([isChampionshipYearClosed(calendar, 2024), isChampionshipYearClosed(calendar, 2025), isChampionshipYearClosed(calendar, 2019), isChampionshipYearClosed(undefined, 2024)]).toEqual([true, false, false, false]);
-    expect(openChampionshipYears(calendar)).toEqual([2026, 2025]);
-    expect(openChampionshipYears(undefined)).toEqual([]);
+    expect(championshipYears(calendar)).toEqual([{ year: 2026, isClosed: false }, { year: 2025, isClosed: false }, { year: 2024, isClosed: true }]);
+    expect(championshipYears(undefined)).toEqual([]);
   });
 
   it('opens each year-based Championships tab at its own address for the year', () => {

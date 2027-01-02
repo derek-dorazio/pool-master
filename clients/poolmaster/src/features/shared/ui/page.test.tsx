@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
 import { Page, PageByRead } from "./page";
+import { yearPickerProps } from "./year-picker-props";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Team = { name: string };
@@ -61,6 +62,23 @@ describe("Page", () => {
 
     expect(screen.getByText("2 owners")).toBeInTheDocument();
     expect(screen.getByText("3 entries")).toBeInTheDocument();
+  });
+
+  it("draws the picker for the whole page under the title, given with the header's facts", () => {
+    const onChange = vi.fn();
+    const picker = yearPickerProps({ onChange, value: 2026, years: [{ year: 2026 }, { year: 2025 }] });
+    render(<Page header={{ title: "Championships", picker }} testId="season">{null}</Page>);
+
+    fireEvent.change(within(screen.getByTestId("season-header")).getByRole("combobox", { name: "Season" }), { target: { value: "2025" } });
+
+    expect(onChange).toHaveBeenCalledWith(2025);
+  });
+
+  it("draws the picker a header worked from its reads gives, once they are there", async () => {
+    inApp(teamPage(there("Sharks"), (team) => ({ title: team.name, picker: yearPickerProps({ onChange: () => undefined, value: 2026, years: [{ year: 2026 }] }) })));
+
+    expect(screen.queryByRole("combobox", { name: "Season" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "Season" })).toHaveValue("2026");
   });
 
   it("holds the header's place over the loading line, asking for no header or sections, while its read waits", () => {
