@@ -480,6 +480,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findAddresses: jest.fn().mockResolvedValue(new Map()),
     findMappingIdsSyncing: many(),
     findExistingIds: many(),
+    findActiveNames: many(),
     ...overrides,
   };
 }

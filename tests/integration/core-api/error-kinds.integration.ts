@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ApiErrorKind, type ApiErrorCode } from '@poolmaster/contract';
-import { EventEmailDelivery, LeaguePlan, LeagueFeatureSwitch } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeaguePlan, LeagueFeatureSwitch, PointsSource } from '@poolmaster/shared/domain';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
@@ -98,7 +98,7 @@ describe('an error answer carries its code\'s kind, and the kind\'s HTTP status'
       select: { championshipSwitch: true, cupsSwitch: true, cupName: true, platformPointsProfileId: true, platformChampionshipProfileId: true, hallOfLameVisible: true },
     });
 
-    const answer = await send('PUT', `/api/v1/leagues/${league.id}/championship-settings`, commissioner, { ...held, customPoints: null, cupsSwitch: LeagueFeatureSwitch.OFF });
+    const answer = await send('PUT', `/api/v1/leagues/${league.id}/championship-settings`, commissioner, { ...held, pointsSource: PointsSource.PROFILE, cupsSwitch: LeagueFeatureSwitch.OFF });
 
     expectAnswer(answer, 403, 'PLAN_FEATURE_NOT_INCLUDED', ApiErrorKind.PLAN_LIMIT);
   });

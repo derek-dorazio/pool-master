@@ -8,15 +8,16 @@ import type { EventEmailDelivery } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import type { ClientFor } from '../composition/model-owners';
 import { updateLeague } from './prisma-league-repository';
+import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
 
 export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavoriteSportLeagueRepository {
   constructor(private readonly prisma: ClientFor<'leagues'>) {}
 
   async findByLeague(leagueId: string): Promise<string[]> {
     const rows = await this.prisma.leagueFavoriteSportLeague.findMany({
-      where: { leagueId },
+      where: { leagueId, sportLeague: { isActive: true } },
       select: { sportLeagueId: true },
-      orderBy: [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { sportLeague: { name: 'asc' } }],
+      orderBy: BY_SPORT_LEAGUE_ORDER,
     });
     return rows.map((row) => row.sportLeagueId);
   }
@@ -25,7 +26,7 @@ export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavorite
     const favorites = new Map<string, Set<string>>();
     if (leagueIds.length === 0) return favorites;
     const rows = await this.prisma.leagueFavoriteSportLeague.findMany({
-      where: { leagueId: { in: [...new Set(leagueIds)] } },
+      where: { leagueId: { in: [...new Set(leagueIds)] }, sportLeague: { isActive: true } },
       select: { leagueId: true, sportLeagueId: true },
     });
     for (const row of rows) {
@@ -40,7 +41,7 @@ export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavorite
   ): Promise<void> {
     // The league row changes, so a league remembered for this request is read again (#1176).
     await forgettingReads(ReadMemoKey.league, () => this.prisma.$transaction([
-      this.prisma.leagueFavoriteSportLeague.deleteMany({ where: { leagueId, sportLeagueId: { notIn: [...settings.favoriteSportLeagueIds] } } }),
+      this.prisma.leagueFavoriteSportLeague.deleteMany({ where: { leagueId, sportLeague: { isActive: true }, sportLeagueId: { notIn: [...settings.favoriteSportLeagueIds] } } }),
       this.prisma.leagueFavoriteSportLeague.createMany({
         data: settings.favoriteSportLeagueIds.map((sportLeagueId) => ({ leagueId, sportLeagueId })),
         skipDuplicates: true,

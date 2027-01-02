@@ -3,11 +3,11 @@ import {
   getEventSchedule,
   proposeEventRoundMatchups,
   getEvent,
-  listProviderSyncFindings,
+  listFindings,
   releaseEvent,
 } from '@poolmaster/contract/sdk';
 import { HomeAway, isAtPlace, MatchSideOutcome, type MatchPlace, MatchStatus, ParticipantStandingStatus, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus } from '@poolmaster/shared/domain';
-import { ProviderSyncFindingListResponseSchema, SportEventScheduleResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventScheduleResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
 import { setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -23,6 +23,8 @@ import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedKnockout } from './loaded-knockout';
+import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { syncFindingsIn } from '../support/findings-rows';
 
 // A reseeded bracket end to end over HTTP (#722), shaped like one NFL conference: seven seeds, the
 // 1 seed on a bye, Wild Card games that link nowhere, a Divisional round placed by seed, and a
@@ -156,7 +158,7 @@ describe('SDK Functional: Reseeded bracket', () => {
     await play([{ place: at(1, 2), seed: 3, winnerScore: 31, loserScore: 10 }]);
     const played = await bracketNow();
     expect([winnerOf(played, at(1, 2)), sidesOf(played, at(2, 2))]).toEqual([6, [6, 5]]);
-    const findings = expectMatchesSchema(ProviderSyncFindingListResponseSchema, (await listProviderSyncFindings({ client: a })).data).findings;
+    const findings = syncFindingsIn(expectMatchesSchema(zFindingsListResponse, (await listFindings({ client: a })).data));
     expect(findings.filter((finding) => finding.sportEvent?.id === eventId && finding.kind === ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED).map((finding) => [finding.status, finding.reason, finding.match?.roundNumber, finding.match?.matchNumber])).toEqual([
       [ProviderSyncFindingStatus.OPEN, ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH, 1, 2],
     ]);

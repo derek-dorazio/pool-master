@@ -972,6 +972,22 @@ describe("PickChoice drawn as a line of a bracket", () => {
     expect(screen.queryByTestId("pick-choice-chosen-mark")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pick-choice-box")).not.toBeInTheDocument();
   });
+
+  it("takes no press on a line the API refuses, keeps it reachable by keyboard, and speaks the reason with it", () => {
+    const choose = vi.fn();
+    render(
+      <PickChoiceSet label="Duke vs Vermont" selects="one">
+        <PickChoice isChosen={false} look="line" refusal={refusalOf("GameSidePickRefusal", "TEAM_WITHDRAWN", { where: null })} testId="gone" trial={{ choose, isHeld: false }}>Duke</PickChoice>
+      </PickChoiceSet>,
+    );
+
+    const gone = screen.getByTestId("gone");
+    fireEvent.click(gone);
+    expect(choose).not.toHaveBeenCalled();
+    expect(gone).toHaveAttribute("aria-disabled", "true");
+    expect(gone).toBeEnabled();
+    expect(gone).toHaveAccessibleDescription("Withdrawn");
+  });
 });
 
 describe("the group's Saved line and the group itself", () => {

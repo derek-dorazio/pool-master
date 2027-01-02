@@ -176,7 +176,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Update the league\'s championship settings',
       description:
-        `Saves everything the Championship settings page holds for an active league, in one write (#4123): whether the league championship and the league's cups show (#2667), the championship's name, points profile and which contests count (#841, #2035), and whether the record book shows its Hall of Lame. Every setting is sent every time, and a refused one changes nothing. A switch set OFF hides its part: its features leave \`planEntitlements.features\` for \`planEntitlements.switchedOff\`, its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF, and the work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Send a setting the league's plan leaves out as it stands: changing it is refused with 403 PLAN_FEATURE_NOT_INCLUDED, its \`details\` a \`PlanFeatureRefusalDetails\` naming the feature (root admins too): CHAMPIONSHIP and CUP_STANDINGS for the switches, CUP_SETTINGS for the name, points and contests counted, RECORD_BOOK for hallOfLameVisible. 422 CUP_CUSTOM_POINTS_INVALID when neither or both kinds of points are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.`,
+        `Saves everything the Championship settings page holds for an active league, in one write (#4123): whether the league championship and the league's cups show (#2667), the championship's name, points profile and which contests count (#841, #2035), and whether the record book shows its Hall of Lame. Every setting is sent every time, and a refused one changes nothing. A switch set OFF hides its part: its features leave \`planEntitlements.features\` for \`planEntitlements.switchedOff\`, its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF, and the work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. \`pointsSource\` says where the points come from: PROFILE with \`platformPointsProfileId\`, a platform profile, or CUSTOM with \`customPoints\`, the league's own points for 1st, 2nd and so on. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Send a setting the league's plan leaves out as it stands: changing it is refused with 403 PLAN_FEATURE_NOT_INCLUDED, its \`details\` a \`PlanFeatureRefusalDetails\` naming the feature (root admins too): CHAMPIONSHIP and CUP_STANDINGS for the switches, CUP_SETTINGS for the name, points and contests counted, RECORD_BOOK for hallOfLameVisible. The name is compared as saved and custom points place by place, so what listChampionshipProfiles answers as \`currentPoints\` can always be sent back. 422 CUP_CUSTOM_POINTS_INVALID when a place earns more than the one above it, its \`details\` a \`CustomPointsRefusalDetails\`; 422 POINTS_PROFILE_NOT_ALLOWED for a profile that is not a platform one, its \`details\` a \`PointsProfileRefusalDetails\`; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.`,
       operationId: 'updateLeagueChampionshipSettings',
       body: schemaRef('UpdateLeagueChampionshipSettingsRequest'),
       response: {
@@ -234,33 +234,13 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
     handler: league.extendRunningPlanRenewals,
   });
 
-  fastify.post('/:id/plan-renewal/extend', {
-    schema: {
-      tags: ['Leagues'],
-      summary: 'Extend the league\'s gifted plan',
-      description:
-        'Root admin only (#986). Moves the league\'s renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league.',
-      operationId: 'extendLeaguePlanRenewal',
-      body: schemaRef('ExtendPlanRenewalRequest'),
-      response: {
-        200: schemaRef('LeagueResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    handler: league.extendLeaguePlanRenewal,
-  });
-
   fastify.put('/:id/customer-plan', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Leagues'],
       summary: 'Save a league\'s plan and gifted plan end as root admin',
       description:
-        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
+        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then moves its renewal date out to `extendRenewalMonths` from now, logged with who made it; a date already later is kept and not logged, and a league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417). Each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league, whose gift can still be extended; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save; 422 LEAGUE_PLAN_BELOW_PREVIEW when a plan below the gifted plan is sent with an extension, which would move the league off it.',
       operationId: 'updateCustomerLeaguePlan',
       body: schemaRef('UpdateCustomerLeaguePlanRequest'),
       response: {
@@ -270,6 +250,10 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'LEAGUE_PLAN_BELOW_PREVIEW: the plan is below the gifted plan and an extension is sent with it (#4617), its `details` a `LeaguePlanRefusalDetails` naming the field `plan`.',
+        },
       },
     },
     handler: league.updateCustomerLeaguePlan,
@@ -280,7 +264,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Read what the League settings pages show',
       description:
-        'What the League settings pages show a commissioner beyond the league itself (#4390): the active commissioners by name, in the order they joined, and the favorite sport leagues (#2709), in the platform\'s sport league order, which the favorites form starts from, with how many days ahead the "Coming up soon" email goes (#4382). Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. `deleteRefusal` says why the league cannot be permanently deleted now, by the rule `deleteLeague` refuses by (#4404). Commissioners only. A field is added here only with the settings screen that shows it. Four statements. Don\'t use for: a fact another page wants about a league (getLeagueByCode), the members (listLeagueMembers), or Create contest\'s menu (getCreateContestMenu).',
+        'What the League settings pages show a commissioner beyond the league itself (#4390): the active commissioners by name, in the order they joined, the sport leagues the favorites are chosen from (`choosableSportLeagues`, every one that is turned on, in the platform\'s sport league order, #4267), which of them are favorites (#2709), which the favorites form starts from, with how many days ahead the "Coming up soon" email goes (#4382). Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. `deleteRefusal` says why the league cannot be permanently deleted now, by the rule `deleteLeague` refuses by (#4404). Commissioners only. A field is added here only with the settings screen that shows it. Five statements. Don\'t use for: a fact another page wants about a league (getLeagueByCode), the members (listLeagueMembers), or Create contest\'s menu (getCreateContestMenu).',
       operationId: 'getLeagueSettings',
       response: {
         200: schemaRef('LeagueSettingsResponse'),
@@ -298,7 +282,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Choose the league\'s favorite sports and how its commissioners hear about upcoming events',
       description:
-        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" ahead of an event (by `comingUpEmailLeadDays`, on getLeagueSettings) and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. Turning the weekly digest on needs the event notice emails (`EMAIL_EVENT_NOTICES`) in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" ahead of an event (by `comingUpEmailLeadDays`, on getLeagueSettings) and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole, except that a favorite whose sport league is turned off is kept whatever is sent (#4267): it is left out of every read and is a favorite again once the sport league is back on. Turning the weekly digest on needs the event notice emails (`EMAIL_EVENT_NOTICES`) in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {

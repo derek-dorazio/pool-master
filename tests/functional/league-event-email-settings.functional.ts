@@ -33,13 +33,13 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
     const sportLeagues = expectDefined((await listSportLeagues({ client: commissioner.client })).data).sportLeagues;
-    // The platform's order: its sport's place, then name.
-    const ordered = [...sportLeagues].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder || left.name.localeCompare(right.name));
-    const first = expectDefined(ordered.at(0));
-    const last = expectDefined(ordered.at(-1));
+    // The sport league list is the platform's order; the favorites are chosen from its active ones.
+    const choosable = sportLeagues.filter((sportLeague) => sportLeague.isActive);
+    const first = expectDefined(choosable.at(0));
+    const last = expectDefined(choosable.at(-1));
 
     const none = LeagueSettingsResponseSchema.parse(expectDefined((await getLeagueSettings({ client: commissioner.client, path: { id: league.id } })).data));
-    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], favoriteSportLeagueIds: [], comingUpEmailLeadDays: emailTemplateOf('EVENT_NOTICE').comingUpDays, deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
+    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], choosableSportLeagues: choosable.map(({ id, name }) => ({ id, name })), favoriteSportLeagueIds: [], comingUpEmailLeadDays: emailTemplateOf('EVENT_NOTICE').comingUpDays, deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,

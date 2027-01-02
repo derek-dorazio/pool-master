@@ -1277,7 +1277,8 @@ model League {
   /// Source: MEMBER (commissioner). Write: UPDATED.
   iconKey                         PrismaLeagueIconKey       @default(TROPHY) @map("icon_key")
   /// The points profile every open cup and the open championship year score with (#2035): a
-  /// platform profile or one of the league's own (`ownerLeagueId`), the service's one guard. The
+  /// platform profile or one of the league's own (`ownerLeagueId`), the service's one guard. The API
+  /// answers and takes it as `LeaguePointsChoice`, never this id for a league's own points (#4267). The
   /// default is the platform's Standard profile, seeded with this id by the reference data.
   /// Source: SYSTEM (Standard at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
   platformPointsProfileId         String                    @default(dbgenerated("'a0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_points_profile_id") @db.Uuid
@@ -1611,6 +1612,7 @@ model SquadMembership {
 /// sport menu and event list, #2722), the first one's sport is where Create contest opens, and the
 /// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
 /// favorites only while the league has any; a league with none hears about every sport league.
+/// A favorite whose sport league is turned off is kept and counts for nothing until it is on again.
 /// Not the plan's sport league cap, which counts the sport leagues the league's contests use.
 /// Definitive for: which sport leagues a league favors.
 model LeagueFavoriteSportLeague {

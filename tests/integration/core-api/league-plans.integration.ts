@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { LeaguePlan, LeaguePlanChangeReason, PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, LeaguePlanChangeReason, LeagueStatus, PlanFeature } from '@poolmaster/shared/domain';
 import {
   ExtendRunningPlanRenewalsResponseSchema,
   LeagueContextResponseSchema,
@@ -14,7 +14,8 @@ import {
   type ErrorEnvelope,
   type LeagueContextResponse,
 } from '@poolmaster/shared/dto';
-import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import { zErrorEnvelope, zUpdateCustomerLeaguePlanRequest } from '@poolmaster/contract/sdk/schemas';
 import { buildCreateLeaguePayload, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, asWriteRoute, integrationAdapters } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { whileTableRefuses } from '../refused-writes';
@@ -231,10 +232,10 @@ describe('League plans', () => {
     const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
 
     const res = await getApp().inject({
-      method: 'POST',
-      url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
       headers: rootAdmin.headers,
-      payload: { months: 12 },
+      payload: { extendRenewalMonths: 12 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -289,17 +290,43 @@ describe('League plans', () => {
     await expect(getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).resolves.toBe(0);
   });
 
-  it('refuses the one-save plan route to a commissioner with 403, changing nothing', async () => {
+  it('refuses a plan below the gift plan sent with a gift extension, which would drop the plan, with 422 LEAGUE_PLAN_BELOW_PREVIEW naming the plan field, changing and logging nothing (#4617)', async () => {
+    const { league } = await createLeague();
+    const rootAdmin = await createTestUser({ displayName: 'Dropped Plan Root Admin', isRootAdmin: true });
+    const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+
+    const res = await getApp().inject({
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
+      headers: rootAdmin.headers,
+      payload: { plan: LeaguePlan.PRO, extendRenewalMonths: 12 },
+    });
+
+    expect(res.statusCode).toBe(422);
+    const { error } = res.json<ErrorEnvelope>();
+    expect([error.code, refusedFieldOf(error)]).toEqual(['LEAGUE_PLAN_BELOW_PREVIEW', 'plan']);
+    expect(zUpdateCustomerLeaguePlanRequest.shape).toHaveProperty('plan');
+    const after = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+    expect([after.plan, after.planRenewsAt]).toEqual([before.plan, before.planRenewsAt]);
+    expect(await getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).toBe(0);
+    expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
+  });
+
+  it('refuses the one-save plan route to a commissioner with 403, changing and logging neither the plan nor the gift end', async () => {
     const { commissioner, league } = await createLeague();
+    const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
 
     const res = await getApp().inject({
       method: 'PUT',
       url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
       headers: commissioner.headers,
-      payload: { plan: LeaguePlan.FREE },
+      payload: { plan: LeaguePlan.FREE, extendRenewalMonths: 12 },
     });
 
     expect(res.statusCode).toBe(403);
+    const after = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+    expect([after.plan, after.planRenewsAt]).toEqual([before.plan, before.planRenewsAt]);
+    await expect(getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).resolves.toBe(0);
     await expect(getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).resolves.toBe(0);
   });
 
@@ -311,10 +338,10 @@ describe('League plans', () => {
     await integrationAdapters().leagues.moveEndedPlansToFree(now);
 
     const res = await getApp().inject({
-      method: 'POST',
-      url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
       headers: rootAdmin.headers,
-      payload: { months: 3 },
+      payload: { extendRenewalMonths: 3 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -341,10 +368,10 @@ describe('League plans', () => {
     });
 
     const res = await getApp().inject({
-      method: 'POST',
-      url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
       headers: rootAdmin.headers,
-      payload: { months: 12 },
+      payload: { extendRenewalMonths: 12 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -384,10 +411,10 @@ describe('League plans', () => {
     });
 
     const res = await getApp().inject({
-      method: 'POST',
-      url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
       headers: rootAdmin.headers,
-      payload: { months: 3 },
+      payload: { extendRenewalMonths: 3 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -400,20 +427,22 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
   });
 
-  it('refuses a commissioner extending their own gift with 403, changing and logging nothing', async () => {
-    const { commissioner, league } = await createLeague();
-    const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+  it('extends the gift of an inactive league too, so the league comes back with it, leaving it inactive', async () => {
+    const { league } = await createLeague();
+    const rootAdmin = await createTestUser({ displayName: 'Inactive Gift Root Admin', isRootAdmin: true });
+    const before = await getPrisma().league.update({ where: { id: league.id }, data: { status: LeagueStatus.INACTIVE } });
 
     const res = await getApp().inject({
-      method: 'POST',
-      url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
-      headers: commissioner.headers,
-      payload: { months: 12 },
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
+      headers: rootAdmin.headers,
+      payload: { extendRenewalMonths: 12 },
     });
 
-    expect(res.statusCode).toBe(403);
-    expect((await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } })).planRenewsAt).toEqual(before.planRenewsAt);
-    expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
+    expect(res.statusCode).toBe(200);
+    const after = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+    expect(after.status).toBe(LeagueStatus.INACTIVE);
+    expect(after.planRenewsAt.getTime()).toBeGreaterThan(before.planRenewsAt.getTime());
   });
 
   it('takes an extension of 24 months and refuses zero or 25 with 400', async () => {
@@ -422,10 +451,10 @@ describe('League plans', () => {
 
     for (const [months, status] of [[0, 400], [25, 400], [24, 200]] as const) {
       const res = await getApp().inject({
-        method: 'POST',
-        url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
+        method: 'PUT',
+        url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
         headers: rootAdmin.headers,
-        payload: { months },
+        payload: { extendRenewalMonths: months },
       });
       expect(res.statusCode).toBe(status);
     }
