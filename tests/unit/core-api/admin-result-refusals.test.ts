@@ -28,7 +28,7 @@ describe('adminResultsRefusalOf', () => {
 });
 
 describe('sideScoreRefusalOf', () => {
-  const refusals = (match: ReturnType<typeof matchIn>) => [GAME_SIDE_SCORE, GAME_PERIOD_SCORES].map((fact) => sideScoreRefusalOf(match, expectDefined(match.games[0]), fact));
+  const refusals = (match: ReturnType<typeof matchIn>) => [GAME_SIDE_SCORE, GAME_PERIOD_SCORES].map((fact) => sideScoreRefusalOf({ status: SportEventStatus.IN_PROGRESS }, match, expectDefined(match.games[0]), 2, fact));
 
   it('takes both scores of a game under way, and only its periods before it has begun', () => {
     expect(refusals(matchIn(MatchStatus.IN_PROGRESS))).toEqual([null, null]);

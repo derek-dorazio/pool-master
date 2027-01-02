@@ -5,7 +5,8 @@
  * the write's alone.
  */
 import type { CodedError, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import { AdminOverrideFact, eventTakesAdminResults, isEventReleased, isMatchStarted, MatchStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, eventTakesAdminResults, gameScoreOf, isEventReleased, isMatchStarted, MatchEnding, MatchStatus } from '@poolmaster/shared/domain';
+import { sidePeriodScoresOf } from '../../admin-overrides/fact-policies';
 
 type RefusalCode<Code extends CodedError['code']> = Code | null;
 
@@ -18,15 +19,34 @@ export function adminResultsRefusalOf(event: Parameters<typeof eventTakesAdminRe
   return isEventReleased(event) ? 'SPORT_EVENT_TAKES_NO_SCORES' : 'SPORT_EVENT_NOT_RELEASED';
 }
 
-/** Whether a side of the Game takes this score: its final only once the Game has begun, its periods before then too. */
+/** Whether the match was decided by a walkover, which has no score. */
+export function isWalkover(match: Pick<SportEventRoundMatchResults, 'status' | 'ending'>): boolean {
+  return match.status === MatchStatus.COMPLETED && match.ending === MatchEnding.WALKOVER;
+}
+
+/**
+ * Whether a side of the Game takes this score. Its periods: before the Game begins too, but not on
+ * a walkover that holds none to clear. Its final: once the Game has begun, and on a decided single
+ * game, whose result the final changes, only where that result can be written again: in a released
+ * event, never a walkover's, and with the other side's score stored, since one score alone is no result.
+ */
 export function sideScoreRefusalOf(
-  match: Pick<SportEventRoundMatchResults, 'status' | 'sides'>,
-  game: Pick<SportEventRoundMatchResults['games'][number], 'status'>,
+  event: Parameters<typeof isEventReleased>[0],
+  match: Pick<SportEventRoundMatchResults, 'status' | 'ending' | 'sides'> & { slot: Pick<SportEventRoundMatchResults['slot'], 'seriesGames'> },
+  game: SportEventRoundMatchResults['games'][number],
+  sideNumber: number,
   fact: typeof AdminOverrideFact.GAME_SIDE_SCORE | typeof AdminOverrideFact.GAME_PERIOD_SCORES,
-): RefusalCode<'MATCH_SIDES_NOT_SET' | 'MATCH_CANCELLED' | 'GAME_NOT_UNDER_WAY'> {
+): RefusalCode<'MATCH_SIDES_NOT_SET' | 'MATCH_CANCELLED' | 'MATCH_PERIOD_INVALID' | 'GAME_NOT_UNDER_WAY' | 'SPORT_EVENT_NOT_RELEASED' | 'MATCH_RESULT_INVALID'> {
   if (match.sides.some((side) => side.sportEventParticipantId === null)) return 'MATCH_SIDES_NOT_SET';
   if (match.status === MatchStatus.CANCELLED || game.status === MatchStatus.CANCELLED) return 'MATCH_CANCELLED';
-  return fact === AdminOverrideFact.GAME_SIDE_SCORE && !isMatchStarted(game.status) ? 'GAME_NOT_UNDER_WAY' : null;
+  if (fact === AdminOverrideFact.GAME_PERIOD_SCORES) {
+    return isWalkover(match) && (sidePeriodScoresOf(game, sideNumber) ?? []).length === 0 ? 'MATCH_PERIOD_INVALID' : null;
+  }
+  if (!isMatchStarted(game.status)) return 'GAME_NOT_UNDER_WAY';
+  if (match.slot.seriesGames !== 1 || match.status !== MatchStatus.COMPLETED) return null;
+  if (!isEventReleased(event)) return 'SPORT_EVENT_NOT_RELEASED';
+  const otherSideUnscored = match.sides.some((side) => side.sideNumber !== sideNumber && gameScoreOf(game, side.sideNumber) === null);
+  return isWalkover(match) || otherSideUnscored ? 'MATCH_RESULT_INVALID' : null;
 }
 
 /** Whether the match's status is ever written by hand: a series' Games take theirs from the score sync. */

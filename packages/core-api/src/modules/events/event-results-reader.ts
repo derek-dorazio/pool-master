@@ -120,7 +120,7 @@ export class EventResultsReader {
         sideNumber,
         sportEventParticipantId,
         name: sportEventParticipantId === null ? null : names.get(sportEventParticipantId) ?? null,
-        values: withSource(game.id, sideNumber, matchSideValues(match, game, sideNumber, scoresRefusal)),
+        values: withSource(game.id, sideNumber, matchSideValues(event, match, game, sideNumber, scoresRefusal)),
       })),
     }));
   }
@@ -182,10 +182,10 @@ function scheduledStatusRefusalOf(event: SportEventPlay, match: SportEventRoundM
 }
 
 /** What a match's side holds in a Game: its final score, and its score by period where the slot's games keep one. */
-function matchSideValues(match: SportEventRoundMatchResults, game: SportEventRoundMatchResults['games'][number], sideNumber: number, eventRefusal: EntryRefusalCode | null): HeldValue[] {
+function matchSideValues(event: SportEventPlay, match: SportEventRoundMatchResults, game: SportEventRoundMatchResults['games'][number], sideNumber: number, eventRefusal: EntryRefusalCode | null): HeldValue[] {
   return [
-    held(AdminOverrideFact.GAME_SIDE_SCORE, ADMIN_OVERRIDE_FACT_POLICIES.GAME_SIDE_SCORE, sideFinalScoreOf(game, sideNumber), () => eventRefusal ?? sideScoreRefusalOf(match, game, AdminOverrideFact.GAME_SIDE_SCORE)),
-    ...(match.slot.periods === null ? [] : [held(AdminOverrideFact.GAME_PERIOD_SCORES, ADMIN_OVERRIDE_FACT_POLICIES.GAME_PERIOD_SCORES, sidePeriodScoresOf(game, sideNumber), () => eventRefusal ?? sideScoreRefusalOf(match, game, AdminOverrideFact.GAME_PERIOD_SCORES))]),
+    held(AdminOverrideFact.GAME_SIDE_SCORE, ADMIN_OVERRIDE_FACT_POLICIES.GAME_SIDE_SCORE, sideFinalScoreOf(game, sideNumber), () => eventRefusal ?? sideScoreRefusalOf(event, match, game, sideNumber, AdminOverrideFact.GAME_SIDE_SCORE)),
+    ...(match.slot.periods === null ? [] : [held(AdminOverrideFact.GAME_PERIOD_SCORES, ADMIN_OVERRIDE_FACT_POLICIES.GAME_PERIOD_SCORES, sidePeriodScoresOf(game, sideNumber), () => eventRefusal ?? sideScoreRefusalOf(event, match, game, sideNumber, AdminOverrideFact.GAME_PERIOD_SCORES))]),
   ];
 }
 

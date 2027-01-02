@@ -4,9 +4,10 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
-import { JobStartedAs, MatchFormat, ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, SeriesFormat, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, CodedError, JobStartedAs, MatchFormat, ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, SeriesFormat, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { adminResultsRefusalOf, sideScoreRefusalOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/admin-result-refusals';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -305,6 +306,39 @@ describe('MatchResultService past its correction window: the feed\'s result refu
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME });
+  });
+});
+
+describe('a side\'s score on a decided game: the code the results read answers is the one the write refuses with (#3284)', () => {
+  const place = { roundNumber: 1, matchNumber: 1 };
+  const walkover = { winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, ending: MatchEnding.WALKOVER };
+  const unscoredRetirement = { winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, ending: MatchEnding.RETIREMENT };
+  const { SCHEDULED, DRAFT } = SportEventStatus;
+
+  it.each([
+    ['a walkover takes no final and no periods', walkover, SCHEDULED, 'MATCH_RESULT_INVALID', 'MATCH_PERIOD_INVALID'],
+    ['one whose other side has no score takes no final alone, and its periods', unscoredRetirement, SCHEDULED, 'MATCH_RESULT_INVALID', null],
+    ['one in a draft week takes no final, and its periods', homeWins, DRAFT, 'SPORT_EVENT_NOT_RELEASED', null],
+    ['one in a released event with both scores takes both', homeWins, SCHEDULED, null, null],
+  ])('%s', async (_title, result, status, finalRefusal, periodsRefusal) => {
+    const { service, event, store } = await week();
+    event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, ...ofKind(SlotKind.WEEK) }));
+    await service.recordResult(event.id, place, result);
+    event.status = status;
+    const match = expectDefined((await store.matchRepo().findResultsBySportEvent(event.id)).find((each) => isAtPlace(each, place)));
+    const read = (fact: typeof AdminOverrideFact.GAME_SIDE_SCORE | typeof AdminOverrideFact.GAME_PERIOD_SCORES) => adminResultsRefusalOf(event) ?? sideScoreRefusalOf(event, match, expectDefined(match.games[0]), 2, fact);
+    const write = async (line: Parameters<typeof service.saveSideLine>[3]): Promise<string | null> => {
+      try {
+        await service.saveSideLine(event.id, place, MatchSide.HOME, line);
+        return null;
+      } catch (error) {
+        if (error instanceof CodedError) return String(error.code);
+        throw error;
+      }
+    };
+
+    expect([read(AdminOverrideFact.GAME_SIDE_SCORE), read(AdminOverrideFact.GAME_PERIOD_SCORES)]).toEqual([finalRefusal, periodsRefusal]);
+    expect([await write({ final: { score: 90 } }), await write({ periods: [7] })]).toEqual([finalRefusal, periodsRefusal]);
   });
 });
 

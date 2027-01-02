@@ -31,6 +31,8 @@ export const ADMIN_RESULT_ENTRY_REFUSALS = [
   'MATCH_CANCELLED',
   'MATCH_SIDES_NOT_SET',
   'GAME_NOT_UNDER_WAY',
+  'MATCH_PERIOD_INVALID',
+  'MATCH_RESULT_INVALID',
   'ADMIN_OVERRIDE_SAME_AS_FEED',
 ] as const;
 export type AdminResultEntryRefusalCode = (typeof ADMIN_RESULT_ENTRY_REFUSALS)[number];

@@ -23,7 +23,9 @@ export type EntryRefusalCode = AdminFactEntryRefusalCode | AdminResultEntryRefus
 
 /**
  * A value with its source: the admin's exactly while an override stands on it, since a feed that
- * comes to agree closes the override; otherwise `writtenBy`, the automatic writer of the fact.
+ * comes to agree closes the override; otherwise `writtenBy`, the automatic writer of the fact. That
+ * is who owns the value, not a claim that the feed has sent it: a game's SCHEDULED status is the
+ * feed's before the feed has touched the game, as no one else writes it.
  */
 export function enterableValueOf(
   fact: AdminOverrideFact,
