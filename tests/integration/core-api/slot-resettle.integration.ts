@@ -453,7 +453,7 @@ describe('PrismaContestResettleRepository', () => {
     it('[one-type-status] reaches only the contests of the named type in the named status', async () => {
       const { season, seasonSlotId, completed } = await contestsOnWeekOne();
 
-      const candidates = await resettles().findCandidates(await slotOfSeason(seasonSlotId), { contestType: season.contest.contestType, status: ContestStatus.COMPLETED });
+      const candidates = await resettles().findCandidates(await slotOfSeason(seasonSlotId), { contestTypes: [season.contest.contestType], status: ContestStatus.COMPLETED });
 
       expect(candidates.map((candidate) => candidate.contestId)).toEqual([completed]);
     });
@@ -478,7 +478,7 @@ describe('PrismaContestResettleRepository', () => {
     it('[one-type-status] counts only the contests of the named type in the named status', async () => {
       const { season, seasonSlotId } = await contestsOnWeekOne();
 
-      await expect(resettles().countCandidates(await slotOfSeason(seasonSlotId), { contestType: season.contest.contestType, status: ContestStatus.COMPLETED }))
+      await expect(resettles().countCandidates(await slotOfSeason(seasonSlotId), { contestTypes: [season.contest.contestType], status: ContestStatus.COMPLETED }))
         .resolves.toEqual({ contests: 1, leagues: 1 });
     });
   });

@@ -231,6 +231,13 @@ describe('theme file', () => {
     });
   });
 
+  it.each(['light', 'dark'] as const)('muted words in a menu clear 4.5:1 in %s mode, on a row at rest and on the one the keyboard is on', (mode) => {
+    const ratio = (words: string, ground: string) => contrast(colourOf(`var(${words})`, mode, ''), colourOf(`var(${ground})`, mode, ''));
+
+    expect(ratio('--muted-foreground', '--popover')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('--text-secondary', '--muted')).toBeGreaterThanOrEqual(4.5);
+  });
+
   describe('on a navy panel', () => {
     const NAVY_SELECTOR = '[data-surface="inverse"] {';
     const navyTokens = tokensIn(themeCss.slice(themeCss.indexOf(NAVY_SELECTOR) + NAVY_SELECTOR.length).split('}')[0] ?? '');
@@ -239,12 +246,10 @@ describe('theme file', () => {
     // The notice's faint panel, white at 10% over the navy: the lightest ground words stand on there.
     const panel = over(navy, '#ffffff', 0.1);
 
-    const onPanel = (value: string, mode: 'light' | 'dark') => colourOf(value, mode, panel);
-
     it.each(['light', 'dark'] as const)('a notice and its button read in %s mode: words clear 4.5:1 and each tone\'s mark 3:1', (mode) => {
       const tones = ['danger', 'info', 'success', 'warning'];
       const tooFaint = (names: string[], least: number) =>
-        names.filter((name) => !(contrast(onPanel(navyTokens.get(name) ?? '', mode), panel) >= least));
+        names.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode, panel), panel) >= least));
 
       expect(tooFaint(['--notice-title', '--button-secondary-text', ...tones.map((tone) => `--notice-${tone}-text`)], 4.5)).toEqual([]);
       expect(tooFaint(tones.map((tone) => `--notice-${tone}-mark`), 3)).toEqual([]);
@@ -265,7 +270,7 @@ describe('theme file', () => {
     it.each(['light', 'dark'] as const)('the loading, empty and failed lines and Try again clear 4.5:1 in %s mode', (mode) => {
       const words = ['--state-text', '--state-error-text', '--button-link-text', '--button-reason-text'];
 
-      expect(words.filter((name) => !(contrast(onPanel(navyTokens.get(name) ?? '', mode), panel) >= 4.5))).toEqual([]);
+      expect(words.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode, panel), panel) >= 4.5))).toEqual([]);
     });
 
     it.each([

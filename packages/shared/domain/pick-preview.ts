@@ -3,8 +3,7 @@
  * not: the one answer Create contest shows beside a setup, judged on what the preview itself reads
  * (`previewRosterPicks`, `previewGamePicks`), so it never offers a preview that comes back empty.
  */
-import { PickPreviewRefusal, type SportEventStatus } from '@poolmaster/contract';
-import { picksByPrice, picksByTier } from './contest-rules';
+import { LineupValue, PickPreviewRefusal, type SportEventStatus } from '@poolmaster/contract';
 import type { ContestTypeDefinition } from './contest-type-definition';
 import { isEventReleased } from './sport-event-status';
 import { tieredRosterChoices } from './tiered-roster';
@@ -23,8 +22,8 @@ export interface PickPreviewEvent {
 }
 
 /** Whether a preview of this contest type's picks reads the event's own team set (`PickPreviewEvent.ownTeamSet`). */
-export function previewsFromTeamSet({ code: contestType, neverPreviewedReason }: Pick<ContestTypeDefinition, 'code' | 'neverPreviewedReason'>): boolean {
-  return neverPreviewedReason === null && (picksByTier(contestType) || picksByPrice(contestType));
+export function previewsFromTeamSet({ picksBy, neverPreviewedReason }: Pick<ContestTypeDefinition, 'picksBy' | 'neverPreviewedReason'>): boolean {
+  return neverPreviewedReason === null && picksBy !== null;
 }
 
 /**
@@ -33,12 +32,12 @@ export function previewsFromTeamSet({ code: contestType, neverPreviewedReason }:
  * or prices it picks from. A game type whose games or spreads are missing is previewed as they stand.
  * Don't use for: whether a contest can be created (`contestOpening`), which asks its covered slots.
  */
-export function pickPreviewRefusal({ code: contestType, neverPreviewedReason }: Pick<ContestTypeDefinition, 'code' | 'neverPreviewedReason'>, event: PickPreviewEvent): PickPreviewRefusal | null {
+export function pickPreviewRefusal({ picksBy, neverPreviewedReason }: Pick<ContestTypeDefinition, 'picksBy' | 'neverPreviewedReason'>, event: PickPreviewEvent): PickPreviewRefusal | null {
   if (neverPreviewedReason !== null) return neverPreviewedReason;
   if (!isEventReleased(event)) return PickPreviewRefusal.EVENT_NOT_RELEASED;
   if (event.participantCount === 0) return PickPreviewRefusal.FIELD_NOT_LOADED;
-  if (picksByTier(contestType) && tieredRosterChoices(event.ownTeamSet.tierSizes).length === 0) return PickPreviewRefusal.PICKS_NOT_TIERED;
-  if (picksByPrice(contestType) && !event.ownTeamSet.isPriced) return PickPreviewRefusal.FIELD_NOT_PRICED;
+  if (picksBy === LineupValue.TIER && tieredRosterChoices(event.ownTeamSet.tierSizes).length === 0) return PickPreviewRefusal.PICKS_NOT_TIERED;
+  if (picksBy === LineupValue.PRICE && !event.ownTeamSet.isPriced) return PickPreviewRefusal.FIELD_NOT_PRICED;
   return null;
 }
 

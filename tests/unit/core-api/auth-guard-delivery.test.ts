@@ -15,7 +15,7 @@ function headerVerifier(seen: unknown[]): DeliveryVerifier {
     async verify(request: FastifyRequest, reply: FastifyReply): Promise<void> {
       seen.push(request.body);
       if (request.headers['x-signature'] === 'signed') return;
-      await sendError(reply, 403, 'PROVIDER_WEBHOOK_UNVERIFIED', 'Not signed.');
+      await sendError(reply, 'PROVIDER_WEBHOOK_UNVERIFIED');
     },
   };
 }

@@ -15,11 +15,10 @@ import {
   eventSportDefinition,
   formatContestRules,
   formatEntriesPerTeamSentence,
-  ContestType,
   type SportEvent,
   sportVocabulary,
   contestSetChoice,
-  picksByTier,
+  LineupValue,
   contestTierCounts,
   isPicksByTierRules,
   type SportEventWithRoundCount,
@@ -79,13 +78,13 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   if (!first || settings === null) return null;
   const { rules, scoring, maxEntriesPerSquad } = settings;
 
-  const tierCount = picksByTier(rules.contestType)
+  const tierCount = contest.typeDefinition.picksBy === LineupValue.TIER
     // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
     ? await deps.tiers.countTiersOfSet(first.id, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))
     : 0;
   const sportDefinition = eventSportDefinition(first);
   // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
-  const salaryCap = rules.contestType === ContestType.BUDGET_PICK
+  const salaryCap = contest.typeDefinition.picksBy === LineupValue.PRICE
     ? (await deps.tiers.salaryCaps([first.id], contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))).get(first.id) ?? null
     : null;
   return {
@@ -93,7 +92,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     firstEvent: first,
     rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(maxEntriesPerSquad, locale),
-    cutoff: contestCutoff(rules, contest),
+    cutoff: contestCutoff(contest),
   };
 }
 

@@ -580,7 +580,8 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   on its way (§4 *Writes*, `writesThatWait`).
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
-  never a dialog the page draws. `DeleteButton`, and `actionOf.remove` and `actionOf.delete`
+  never a dialog the page draws. A form whose write asks opens the question itself, once its own
+  checks have passed, and says a refusal on the form (#4568). `DeleteButton`, and `actionOf.remove` and `actionOf.delete`
   wherever they are drawn (a slot's button or a `RowActionsMenu` row), take only a write that
   asks, by type.
 - **An action in a slot is data, and the piece draws it.** A shared piece's action slot (a

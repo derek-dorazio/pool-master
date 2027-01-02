@@ -1,8 +1,8 @@
 /** Prisma adapter for FinalContestReader (#3998): a league's completed contests of its open championship years. */
 
 import type { Prisma } from '@prisma/client';
-import type { FinalContest, FinalContestReader, FinalContestSetup, FinalContestSetupWithEntries, FinalContestWithEntryCount, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import type { ContestTypeDefinitionReader, FinalContest, FinalContestReader, FinalContestSetup, FinalContestSetupWithEntries, FinalContestWithEntryCount, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
+import { ContestStatus, rankingContestTypes } from '@poolmaster/shared/domain';
 import type { ContestClient } from '../composition/model-owners';
 import { TEMPLATE_COVERAGE_MODE_SELECT } from './prisma-contest-repository';
 
@@ -32,7 +32,7 @@ const CONTEST_SETUP_SELECT = {
 const SETTLED_ORDER = [{ settledAt: 'asc' }, { id: 'asc' }] as const satisfies Prisma.ContestFindManyArgs['orderBy'];
 
 export class PrismaFinalContestReader implements FinalContestReader {
-  constructor(private readonly prisma: ContestClient) {}
+  constructor(private readonly prisma: ContestClient, private readonly typeDefinitions: ContestTypeDefinitionReader) {}
 
   async findOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]> {
     return this.findCompleted({ leagueId, championshipYear });
@@ -44,7 +44,7 @@ export class PrismaFinalContestReader implements FinalContestReader {
       select: { ...FINAL_CONTEST_SELECT, _count: { select: { entries: true } } },
     });
     return rows.map(({ _count, ...row }) => {
-      const contest = finalContestOf(row);
+      const contest = finalContestOf(row, this.typeDefinitions);
       if (contest.completedAt === null) throw new Error(`Contest ${row.id} is completed but has no end or settled time.`);
       return { ...contest, completedAt: contest.completedAt, entryCount: _count.entries };
     });
@@ -103,11 +103,11 @@ export class PrismaFinalContestReader implements FinalContestReader {
 
   async findSetupsOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<FinalContestSetup[]> {
     const rows = await this.prisma.contest.findMany({
-      where: { leagueId, status: ContestStatus.COMPLETED, contestType: { not: ContestType.SQUARES }, championshipYear: { notIn: [...closedYears] } },
+      where: { leagueId, status: ContestStatus.COMPLETED, contestType: { in: rankingContestTypes(this.typeDefinitions.allDefinitions()) }, championshipYear: { notIn: [...closedYears] } },
       orderBy: [...SETTLED_ORDER],
       select: CONTEST_SETUP_SELECT,
     });
-    return rows.map(contestSetupOf);
+    return rows.map((row) => contestSetupOf(row, this.typeDefinitions));
   }
 
   async findSetupsWithEntriesOfYear({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<FinalContestSetupWithEntries[]> {
@@ -117,7 +117,7 @@ export class PrismaFinalContestReader implements FinalContestReader {
       select: { ...CONTEST_SETUP_SELECT, entries: { select: { squadId: true } } },
     });
     return rows.map(({ entries, ...row }) => ({
-      ...contestSetupOf(row),
+      ...contestSetupOf(row, this.typeDefinitions),
       entryCount: entries.length,
       enteredSquadIds: [...new Set(entries.map((entry) => entry.squadId))],
     }));
@@ -126,21 +126,22 @@ export class PrismaFinalContestReader implements FinalContestReader {
   /** The completed contests a fixed where picks; `newest` orders them and stops at the first few. */
   private async findCompleted(where: Prisma.ContestWhereInput, newest: Pick<Prisma.ContestFindManyArgs, 'orderBy' | 'take'> = {}): Promise<FinalContest[]> {
     const rows = await this.prisma.contest.findMany({ ...newest, where: { ...where, status: ContestStatus.COMPLETED }, select: FINAL_CONTEST_SELECT });
-    return rows.map(finalContestOf);
+    return rows.map((row) => finalContestOf(row, this.typeDefinitions));
   }
 }
 
-function finalContestOf({ endsAt, settledAt, ...row }: Prisma.ContestGetPayload<{ select: typeof FINAL_CONTEST_SELECT }>): FinalContest {
-  return { ...row, completedAt: endsAt ?? settledAt };
+function finalContestOf({ endsAt, settledAt, ...row }: Prisma.ContestGetPayload<{ select: typeof FINAL_CONTEST_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): FinalContest {
+  return { ...row, typeDefinition: typeDefinitions.definitionOf(row.contestType), completedAt: endsAt ?? settledAt };
 }
 
-function contestSetupOf(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_SETUP_SELECT }>): FinalContestSetup {
+function contestSetupOf(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_SETUP_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): FinalContestSetup {
   // A contest is completed by settlement, which sets the time: one without it is a broken row.
   if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
   return {
     id: row.id,
     name: row.name,
     contestType: row.contestType,
+    typeDefinition: typeDefinitions.definitionOf(row.contestType),
     sportLeagueSeasonId: row.sportLeagueSeasonId,
     endedAt: row.endsAt,
     settledAt: row.settledAt,

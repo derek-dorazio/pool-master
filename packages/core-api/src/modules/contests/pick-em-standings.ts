@@ -22,6 +22,7 @@ import {
   type ContestTiebreaker,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchSchedule,
+  type ContestTypeDefinition,
 } from '@poolmaster/shared/domain';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { rankPredictionStandings, type BracketScore } from '../scoring-families/head-to-head/bracket-picks';
@@ -112,12 +113,13 @@ export interface PickEmWeekGames<Match extends SportEventRoundMatchSchedule = Sp
  * games and score nothing. A cancelled week counts for nothing (#743): neither caller ranks one.
  */
 function pickEmWeekGames<Match extends SportEventRoundMatchSchedule>(
+  typeDefinition: Pick<ContestTypeDefinition, 'voidsPicksOfUnplayedGames'>,
   slot: Pick<ContestCoveredSlot, 'slotDefinitionId'>,
   matches: readonly Match[],
   rankedTopN: number | null,
   polls: ReadonlyMap<string, SeasonSlotPoll>,
 ): PickEmWeekGames<Match> {
-  const weekGames = contestPickedGames(ContestType.PICK_EM, matches, { slotDefinitionIds: [slot.slotDefinitionId] });
+  const weekGames = contestPickedGames(typeDefinition, matches, { slotDefinitionIds: [slot.slotDefinitionId] });
   // A ranked pick'em scores its slate only (#2165); the slot's tiebreaker game is every contest's, in the slate or not.
   return { games: rankedSlate(weekGames, polls, rankedTopN).games, tiebreakerGame: slotTiebreakerGame(weekGames) };
 }
@@ -133,6 +135,8 @@ export async function loadPickEmPolls(
 
 /** One week to rank: its covered slot, the event playing it, and what the caller already holds of its contest. */
 export interface PickEmWeekToRank<Entry extends ContestEntry> {
+  /** What its contest's type is, which says whether a game out of its slot is a game of the week. */
+  typeDefinition: Pick<ContestTypeDefinition, 'voidsPicksOfUnplayedGames'>;
   slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId'>;
   sportEventId: string;
   scoring: PickEmScoring;
@@ -152,7 +156,7 @@ export interface PickEmWeekToRank<Entry extends ContestEntry> {
  */
 export async function loadPickEmWeekStandings<Entry extends ContestEntry>(
   deps: Pick<PickEmStandingsReadDeps, 'gameResults' | 'gamePicks'>,
-  { slot, sportEventId, scoring, entries: contestEntries, polls }: PickEmWeekToRank<Entry>,
+  { typeDefinition, slot, sportEventId, scoring, entries: contestEntries, polls }: PickEmWeekToRank<Entry>,
 ): Promise<PickEmWeekStandings<Entry>> {
   const entrySlotId = slot.contestSeasonSlotId;
   const entries = contestEntries.filter((entry) => isEntrySubmittedOn(entry, entrySlotId));
@@ -160,7 +164,7 @@ export async function loadPickEmWeekStandings<Entry extends ContestEntry>(
     deps.gameResults.slotResults(sportEventId, slot.seasonSlotId),
     deps.gamePicks.findInSeasonSlots(entries.map((entry) => entry.id), [slot.seasonSlotId]),
   ]);
-  const { games, tiebreakerGame } = pickEmWeekGames(slot, matches, scoring.rankedTopN, polls);
+  const { games, tiebreakerGame } = pickEmWeekGames(typeDefinition, slot, matches, scoring.rankedTopN, polls);
   // A voided pick counts for nothing (#2016).
   const predictions = weeklySeasonTeamPicks(standingPicks(slotPicks));
 
