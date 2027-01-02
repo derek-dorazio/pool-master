@@ -43,7 +43,7 @@ function renderSection(seasons: SportLeagueSeasonDto[] = [CURRENT, EARLIER]) {
   listSeasonsMock.mockResolvedValue({ data: { seasons } });
   listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={queryClient}><MemoryRouter><LeagueSeasonsSection sportLeagueId="league-1" timeZone="America/New_York" /><Toaster /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={queryClient}><MemoryRouter><LeagueSeasonsSection hasProvider sportLeagueId="league-1" timeZone="America/New_York" /><Toaster /></MemoryRouter></QueryClientProvider>);
 }
 
 const row = (id: string) => screen.findByTestId(`root-admin-league-structure-seasons-row-${id}`);

@@ -735,8 +735,10 @@ describe('League page', () => {
     getNextSportLeagueSeasonProposalMock.mockResolvedValue({ data: { previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029, startsAt: null, endsAt: null } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/season');
 
-    expect(await screen.findByTestId('root-admin-next-season-create')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('root-admin-next-season-create-year')).toHaveValue('2029'));
+    const add = await screen.findByTestId('root-admin-league-structure-seasons-create');
+    expect(getNextSportLeagueSeasonProposalMock).not.toHaveBeenCalled();
+    await userEvent.click(add);
+    expect(await screen.findByTestId('root-admin-next-season-championshipYear')).toHaveValue('2029');
     expect(getNextSportLeagueSeasonProposalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
   });
 
@@ -745,7 +747,7 @@ describe('League page', () => {
     renderLeaguePage('/manage/sports/basketball/leagues/summer/season');
 
     expect(await screen.findByTestId('root-admin-league-structure-seasons-table')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-next-season-create')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-league-structure-seasons-create')).not.toBeInTheDocument();
     expect(getNextSportLeagueSeasonProposalMock).not.toHaveBeenCalled();
   });
 

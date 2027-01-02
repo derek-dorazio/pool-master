@@ -5,6 +5,7 @@ import { sportLeagueSeasonsQueryOptions } from '@/features/contests/use-sport-le
 import { actionOf, ListSection, PlainList, ReadOnlyDetailModal, type DataGridColumns } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { seasonCompetitionsOf, seasonMappingText, type SeasonCompetitionRow } from './league-structure-rows';
+import { NextSeasonForm } from './next-season-form';
 import { SeasonProviderIdForm } from './season-provider-id-form';
 
 const TEST_ID = 'root-admin-league-structure-seasons';
@@ -51,14 +52,18 @@ const COLUMNS: DataGridColumns<SportLeagueSeasonDto> = [
 
 /**
  * The Season tab's Seasons section (#2003): the league's Seasons, latest first. A row opens one to
- * read, and its "⋯" enters the Season's id at another provider league (#2596).
+ * read, and its "⋯" enters the Season's id at another provider league (#2596). A league that reads
+ * a provider has its next Season added here (#1995).
  */
-export function LeagueSeasonsSection({ sportLeagueId, timeZone }: { sportLeagueId: string; timeZone: string }) {
+export function LeagueSeasonsSection({ hasProvider, sportLeagueId, timeZone }: { hasProvider: boolean; sportLeagueId: string; timeZone: string }) {
   const [addingTo, setAddingTo] = useState<SportLeagueSeasonDto | null>(null);
   return (
     <>
       <ListSection
         columns={COLUMNS}
+        create={hasProvider
+          ? { label: displayString('page.rootAdmin.nextSeasonAdd'), dialog: (close) => <NextSeasonForm onClose={close} sportLeagueId={sportLeagueId} timeZone={timeZone} /> }
+          : undefined}
         empty={displayString('page.rootAdmin.leagueSeasonsNone')}
         failed={displayString('page.rootAdmin.leagueSeasonsFailed')}
         help={displayString('page.rootAdmin.leagueSeasonsHelp', { timeZone })}
