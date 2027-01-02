@@ -50,9 +50,9 @@ const ALLOWED_WHEN: Record<ApiAction, (reads: ViewerReads, surface: Surface) => 
   'week-picks': (reads) => reads.listed?.status === 'ACTIVE' && reads.myEntries.some((entry) => entry.openPickSlot !== null),
   'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,
   // The commissioner's entry reminder (#4109): shown while entries are taken, and locked, not gone, for a plan without it or just after one was sent.
-  'send-reminder': ({ contest }) => (contest?.entryReminder ?? null) !== null && contest?.entryReminder?.block !== 'ENTRIES_CLOSED',
-  // The contest page's header links to the manage page in Set up, where it stands in for the entry button, for whoever the API says manages the contest (#2873).
-  'manage': ({ contest }) => contest?.canManage === true && contest.status === 'DRAFT',
+  'send-reminder': ({ contest }) => (contest?.entryReminder ?? null) !== null,
+  // The contest page's header links to the manage page in Set up, where it stands in for the entry button, for whoever the API says manages it (#2873).
+  'manage': ({ contest }) => contest?.isBeingSetUp === true && contest.canManage,
   'open': ({ managed }) => managed?.status === 'DRAFT' && managed.openBlockedBy === null,
   'edit-rules': ({ managed }) => managed?.canEditRules === true,
   'change-event': ({ managed }) => managed?.canChangeCoverage === true,
@@ -84,9 +84,19 @@ export function allowedActions(surface: Surface, reads: ViewerReads): string[] {
   return SURFACES[surface].filter((action) => ALLOWED_WHEN[action](reads, surface) && !shownInAnotherForm(surface, action, reads)).sort();
 }
 
-/** The actions a screen offers: every `data-action` on it, each once, sorted. */
+/** The actions a screen offers: every `data-action` on it, those folded into a "More actions" menu included, each once, sorted. */
 export async function offeredActions(page: Page): Promise<string[]> {
-  const names = await page.locator('[data-action]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-action') ?? ''));
+  const namesShown = () => page.locator('[data-action]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-action') ?? ''));
+  const names = await namesShown();
+  // A menu's actions are on the page only while it is open, so each one is opened, read and closed.
+  const menus = page.getByRole('button', { name: /^More actions\b/ });
+  for (const menu of await menus.all()) {
+    await menu.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    names.push(...(await namesShown()));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+  }
   return [...new Set(names)].sort();
 }
 

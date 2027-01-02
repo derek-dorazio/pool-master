@@ -1,10 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router';
-import { EventPageOfferState } from '@poolmaster/contract';
-import { Notice, LinkButton } from '@/features/shared/ui';
+import { actionOf, Notice } from '@/features/shared/ui';
 import { eventPageCopy, eventPageOfferCopy } from './event-page-copy';
-import { buildStartDestination, parseStartRequest } from './start-path';
+import { buildStartDestination, parseStartRequest, type StartRequest } from './start-path';
 import { useEventPageAtAnyAddressQuery } from './use-event-pages-query';
 
 /**
@@ -15,26 +14,27 @@ import { useEventPageAtAnyAddressQuery } from './use-event-pages-query';
 export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
   const location = useLocation();
   const request = useMemo(() => parseStartRequest(location.search), [location.search]);
-  const pageQuery = useEventPageAtAnyAddressQuery(request ?? undefined);
-  const page = pageQuery.data?.eventPage;
-  const offer = page && request?.templateId
-    ? page.offers.find((candidate) => candidate.template.id === request.templateId)
-    : undefined;
-  if (!request || !page || !offer) {
-    return null;
-  }
+  return request === null ? null : <StartedOfferCard leagueCode={leagueCode} request={request} />;
+}
+
+/** The card for the offer a start named. Nothing until the page is read, or when the offer is no longer on it. */
+function StartedOfferCard({ leagueCode, request }: { leagueCode: string; request: StartRequest }) {
+  const page = useEventPageAtAnyAddressQuery(request).data?.eventPage;
+  const offer = page?.offers.find((candidate) => candidate.template.id === request.templateId);
+  if (!page || !offer) return null;
   const copy = eventPageCopy(page);
   const offerCopy = eventPageOfferCopy(copy, offer);
 
-  return offer.state === EventPageOfferState.OPEN ? (
-    <Notice data-testid="league-opens-soon" title={displayString('page.eventPages.opensSoonOpenTitle', { name: copy.name })} tone="info">
-      <LinkButton placement={{ spaceAbove: true }} data-testid="league-opens-soon-set-up" size="sm" to={buildStartDestination(leagueCode, request, offer)}>
-        {displayString('page.eventPages.opensSoonSetUp', { contestType: offerCopy.contestTypeName })}
-      </LinkButton>
-    </Notice>
+  return offer.setUpRefusal === null ? (
+    <Notice
+      action={actionOf.goes({ label: displayString('page.eventPages.opensSoonSetUp', { contestType: offerCopy.contestTypeName }), testId: 'league-opens-soon-set-up', to: buildStartDestination(leagueCode, request, offer) })}
+      data-testid="league-opens-soon"
+      title={displayString('page.eventPages.opensSoonOpenTitle', { name: copy.name })}
+      tone="info"
+    />
   ) : (
     <Notice data-testid="league-opens-soon" title={displayString('page.eventPages.opensSoonNotYetTitle', { name: copy.name, when: offerCopy.opensWhen })} tone="info">
-      <p>{displayString('page.eventPages.opensSoonEmailYou', { contestType: offerCopy.contestTypeName })}</p>
+      {displayString('page.eventPages.opensSoonEmailYou', { contestType: offerCopy.contestTypeName })}
     </Notice>
   );
 }

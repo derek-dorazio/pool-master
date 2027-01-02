@@ -1,19 +1,21 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { ContestEntryMethod, PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
+import { assertNever, ContestEntryMethod, PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
+  GamePickPreviewResponse,
   RosterPickPreviewRequest,
+  RosterPickPreviewResponse,
   SportEventDto } from '@/lib/api';
 import { useRef, useState } from 'react';
-import { extractErrorMessage } from '@/lib/errors';
 import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-preview-query';
-import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
+import { Button, HelpTip, InlinePair, Notice, QueryState, ReadOnlyDetailModal, Stack, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView, PickEmGames } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
+import type { PickEmWeek } from './pick-em-week';
 import {
   nextTrialIds,
   pickPreviewUnavailableReason,
@@ -28,14 +30,11 @@ import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-s
 /** The event a preview draws: its field, tiers, prices and games are the ones members pick from. */
 export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport'>;
 
-const previewError = () => displayString('page.contests.previewFailed');
+/** The words of the dialog before a preview's first answer: drawing it, or why it could not be drawn. */
+const drawingWords = () => ({ error: displayString('page.contests.previewFailed'), loading: displayString('page.contests.previewDrawing') });
 
-/** The dialog before a preview's first answer: drawing it, or why it could not be drawn. */
-function PreviewPending({ query }: { query: { error: unknown; isError: boolean; refetch: () => Promise<unknown> } }) {
-  return query.isError
-    ? <ErrorState body={extractErrorMessage(query.error, { fallback: previewError() })} onRetry={() => void query.refetch()} testId="pick-preview-error" />
-    : <LoadingState body={displayString('page.contests.previewDrawing')} testId="pick-preview-loading" />;
-}
+/** Whether a pick is ranked as it is chosen, by the pool's mode. */
+const RANKS_PICKS: Record<PickEmMode, boolean> = { [PickEmMode.STRAIGHT_UP]: false, [PickEmMode.CONFIDENCE]: true };
 
 /**
  * A tiered or budget setup's pick screen: the entry page's lineup, with the commissioner's trial
@@ -60,45 +59,45 @@ function RosterPickPreview({
   const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const request: RosterPickPreviewRequest = { sportEventId, rules, sportEventParticipantIds: trialIds };
   const previewQuery = useRosterPickPreviewQuery(leagueId, request);
-  const preview = previewQuery.data;
-  if (!preview) {
-    return <PreviewPending query={previewQuery} />;
-  }
-  const { selectionGroups } = preview;
-  const isBudget = preview.lineupSummary !== null;
-  const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
-  const tryPick = (participantId: string) => {
-    const group = selectionGroups.find((candidate) => candidate.participants
-      .some((participant) => participant.sportEventParticipantId === participantId));
-    if (group) {
-      // The picks the screen shows, in tap order: the server keeps only rows in the field.
-      const standing = new Set(selectionGroups.flatMap((candidate) => candidate.selectedParticipantIds));
-      setTrialIds(nextTrialIds(preview, group, participantId, trialIds.filter((id) => standing.has(id))));
-    }
+
+  const draw = (preview: RosterPickPreviewResponse) => {
+    const { selectionGroups } = preview;
+    const isBudget = preview.lineupSummary !== null;
+    const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
+    const tryPick = (participantId: string) => {
+      const group = selectionGroups.find((candidate) => candidate.participants
+        .some((participant) => participant.sportEventParticipantId === participantId));
+      if (group) {
+        // The picks the screen shows, in tap order: the server keeps only rows in the field.
+        const standing = new Set(selectionGroups.flatMap((candidate) => candidate.selectedParticipantIds));
+        setTrialIds(nextTrialIds(preview, group, participantId, trialIds.filter((id) => standing.has(id))));
+      }
+    };
+    return (
+      <Stack>
+        <StatStrip items={rosterProgressItems({ isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
+        <RosterContestEntryLineupSection
+          drawRosterSize={null}
+          expandedGroupId={expandedGroupId}
+          groupToggleRefs={groupToggleRefs}
+          isBudget={isBudget}
+          isBusy={previewQuery.isFetching}
+          isEditable
+          isPreview
+          lineupSummary={preview.lineupSummary}
+          noun={noun}
+          onExpandGroup={setChosenGroupId}
+          // A preview's budget rows and tier rows both try a pick the same way; nothing is saved.
+          onPick={({ participantId }) => { tryPick(participantId); return Promise.resolve(); }}
+          pickError={null}
+          selectionGroups={selectionGroups}
+          sport={sport}
+          tierPressOf={(participant) => ({ trial: { choose: () => tryPick(participant.sportEventParticipantId), isHeld: previewQuery.isFetching } })}
+        />
+      </Stack>
+    );
   };
-  return (
-    <div className="space-y-4">
-    <StatStrip items={rosterProgressItems({ isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
-    <RosterContestEntryLineupSection
-      drawRosterSize={null}
-      expandedGroupId={expandedGroupId}
-      groupToggleRefs={groupToggleRefs}
-      isBudget={isBudget}
-      isBusy={previewQuery.isFetching}
-      isEditable
-      isPreview
-      lineupSummary={preview.lineupSummary}
-      noun={noun}
-      onExpandGroup={setChosenGroupId}
-      // A preview's budget rows and tier rows both try a pick the same way; nothing is saved.
-      onPick={({ participantId }) => { tryPick(participantId); return Promise.resolve(); }}
-      pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: previewError() }) : null}
-      selectionGroups={selectionGroups}
-      sport={sport}
-      tierPressOf={(participant) => ({ trial: { choose: () => tryPick(participant.sportEventParticipantId), isHeld: previewQuery.isFetching } })}
-    />
-    </div>
-  );
+  return <QueryState {...drawingWords()} query={previewQuery} size="plain" testId="pick-preview">{draw}</QueryState>;
 }
 
 /**
@@ -125,60 +124,63 @@ function GamePickPreview({
   const [tiebreakerValue, setTiebreakerValue] = useState<number | null>(null);
   const request: GamePickPreviewRequest = { sportEventId: event.id, rules, ...trial, ...(pickBasis === undefined ? {} : { pickBasis }) };
   const previewQuery = useGamePickPreviewQuery(leagueId, request);
-  const preview = previewQuery.data;
-  if (!preview) {
-    return <PreviewPending query={previewQuery} />;
-  }
-  const week = toPreviewWeek(preview, tiebreakerValue, setupTiebreaker);
-  const isBusy = previewQuery.isFetching;
-  const tiebreaker = tiebreakerLabel(week, event.sport);
-  const error = previewQuery.isError
-    ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
-    : null;
-  if (preview.entryMethod === ContestEntryMethod.BRACKET) {
+
+  const draw = (preview: GamePickPreviewResponse) => {
+    const week = toPreviewWeek(preview, tiebreakerValue, setupTiebreaker);
+    const isBusy = previewQuery.isFetching;
+    switch (preview.entryMethod) {
+      case ContestEntryMethod.BRACKET:
+        return (
+          <BracketView
+            champion={preview.bracket?.champion ?? null}
+            currentRoundNumber={preview.bracket?.currentRoundNumber ?? null}
+            games={week.games}
+            isOwnEntry
+            mode={{ kind: 'pick', pressOf: (game, line) => ({ trial: { choose: () => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })), isHeld: isBusy } }) }}
+          />
+        );
+      case ContestEntryMethod.GAME_PICKS:
+      case ContestEntryMethod.LINEUP:
+      case ContestEntryMethod.BOXES:
+        return games(preview, week, isBusy);
+      default:
+        return assertNever(preview.entryMethod);
+    }
+  };
+
+  const games = (preview: GamePickPreviewResponse, week: PickEmWeek, isBusy: boolean) => {
+    const tiebreaker = tiebreakerLabel(week, event.sport);
     return (
-      <div className="space-y-4">
-        {error}
-        <BracketView
-          champion={preview.bracket?.champion ?? null}
-          currentRoundNumber={preview.bracket?.currentRoundNumber ?? null}
-          games={week.games}
-          isOwnEntry
-          mode={{ kind: 'pick', pressOf: (game, line) => ({ trial: { choose: () => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })), isHeld: isBusy } }) }}
+      <Stack>
+        <PickEmGames
+          gamePicks={week}
+          isOneSet={preview.onePickPerRound}
+          pressOf={(game, team) => ({
+            trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
+            number: week.mode !== null && RANKS_PICKS[week.mode] ? {
+              label: displayString('page.contests.gamesConfidence', { team: team.name }),
+              value: game.pick?.confidence ?? null,
+              options: confidenceOptions(week, game),
+              choose: (confidence) => setTrial(trialAfter(week, { ...teamPick(game, team), confidence })),
+            } : undefined,
+          })}
         />
-      </div>
+        {tiebreaker && week.tiebreaker ? (
+          <TiebreakerNumberField
+            label={tiebreaker}
+            onChange={(text) => {
+              setTiebreakerText(text);
+              setTiebreakerValue(week.tiebreaker ? parseTiebreakerGuess(text, week.tiebreaker) : null);
+            }}
+            range={week.tiebreaker}
+            testId="pick-em-tiebreaker-input"
+            text={tiebreakerText}
+          />
+        ) : null}
+      </Stack>
     );
-  }
-  return (
-    <div className="space-y-4">
-      {error}
-      <PickEmGames
-        gamePicks={week}
-        isOneSet={preview.onePickPerRound}
-        pressOf={(game, team) => ({
-          trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
-          number: week.mode === PickEmMode.CONFIDENCE ? {
-            label: displayString('page.contests.gamesConfidence', { team: team.name }),
-            value: game.pick?.confidence ?? null,
-            options: confidenceOptions(week, game),
-            choose: (confidence) => setTrial(trialAfter(week, { ...teamPick(game, team), confidence })),
-          } : undefined,
-        })}
-      />
-      {tiebreaker && week.tiebreaker ? (
-        <TiebreakerNumberField
-          label={tiebreaker}
-          onChange={(text) => {
-            setTiebreakerText(text);
-            setTiebreakerValue(week.tiebreaker ? parseTiebreakerGuess(text, week.tiebreaker) : null);
-          }}
-          range={week.tiebreaker}
-          testId="pick-em-tiebreaker-input"
-          text={tiebreakerText}
-        />
-      ) : null}
-    </div>
-  );
+  };
+  return <QueryState {...drawingWords()} query={previewQuery} size="plain" testId="pick-preview">{draw}</QueryState>;
 }
 
 /**
@@ -226,7 +228,7 @@ export function PickPreviewAction({
     ? shownName
     : `${shownName} · ${eventNameLabel(event)}`;
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <InlinePair>
       <Button
         data-testid="pick-preview-open"
         disabled={reason !== null}
@@ -242,7 +244,7 @@ export function PickPreviewAction({
       {event !== null && previewRules !== null ? (
         <ReadOnlyDetailModal
           detailContent={(
-            <div className="space-y-4">
+            <Stack>
               <Notice data-testid="pick-preview-ribbon">{displayString('page.contests.previewRibbon')}</Notice>
               {previewRules.kind === 'roster' ? (
                 <RosterPickPreview
@@ -255,7 +257,7 @@ export function PickPreviewAction({
               ) : (
                 <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
               )}
-            </div>
+            </Stack>
           )}
           isFullScreenOnPhone
           onCancel={() => setIsOpen(false)}
@@ -266,6 +268,6 @@ export function PickPreviewAction({
           title={title}
         />
       ) : null}
-    </span>
+    </InlinePair>
   );
 }

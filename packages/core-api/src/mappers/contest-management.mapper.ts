@@ -217,6 +217,7 @@ export function toCreateContestMenuResponse(menu: CreateContestMenu): CreateCont
       name: getSportDefinition(sport.sport).name,
       urlSegment: sport.urlSegment,
       isUsed: sport.isUsed,
+      openingSportLeagueId: sport.openingSportLeagueId,
       leagues: sport.leagues.map((league) => ({ ...league })),
     })),
     openingSportLeagueId: menu.openingSportLeagueId,

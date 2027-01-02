@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { listSquadOwnerInvitationsOptions, listSquadOwnerInvitationsQueryKey } from '@/lib/api';
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
@@ -7,10 +7,20 @@ export function teamOwnerInvitationReads(leagueId: string) {
   return [readsOf(listSquadOwnerInvitationsQueryKey, { path: { id: leagueId } })];
 }
 
-/** Every co-owner invitation in the league, whatever its status, and why no more can be sent today, if so. One query, shared by the team pages. */
-export function useTeamOwnerInvitationsQuery(leagueId: string) {
-  return useQuery({
+/** Every co-owner invitation in the league, whatever its status. One query, shared by the team pages. */
+export function teamOwnerInvitationsQueryOptions(leagueId: string) {
+  return queryOptions({
     ...readWhenKnown(listSquadOwnerInvitationsOptions, leagueId ? { path: { id: leagueId } } : null),
+    select: (answer) => answer.invitations,
+    retry: false,
+  });
+}
+
+/** The same read for why no more invitation emails can be sent today, as the API states it, or null while they can. */
+export function ownerInvitationSendRefusalQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...readWhenKnown(listSquadOwnerInvitationsOptions, leagueId ? { path: { id: leagueId } } : null),
+    select: ({ sendRefusal }) => sendRefusal,
     retry: false,
   });
 }

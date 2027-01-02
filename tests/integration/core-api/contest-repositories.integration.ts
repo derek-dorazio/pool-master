@@ -33,6 +33,7 @@ import {
   integrationEmailOutboxDeps,
   integrationOwners,
 } from '../helpers';
+import { waitUntilBlockedBy } from '../contest-lock';
 import { createEventOnRoundSlots, fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { mockFn } from '../../support/mock-fn';
@@ -2488,16 +2489,6 @@ describe('ContestEntryRepository', () => {
   });
 });
 
-/** Resolves once some backend in the test database is waiting on a lock another one holds. */
-async function waitForBlockedBackend(): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const [{ waiting }] = await getPrisma().$queryRaw<Array<{ waiting: number }>>`
-      SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
-    if (waiting > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  throw new Error('No backend blocked on a lock within 5 seconds');
-}
 
 describe('StandingsEmailPositionRepository (#877, #3122)', () => {
   async function board() {
@@ -2551,16 +2542,17 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     // second's delete finds no committed row, so its insert waits on the first's and then meets it.
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => { release = resolve; });
-    let placed: () => void = () => undefined;
-    const holding = new Promise<void>((resolve) => { placed = resolve; });
+    let placed: (pid: number) => void = () => undefined;
+    const holding = new Promise<number>((resolve) => { placed = resolve; });
     const first = getPrisma().$transaction(async (tx) => {
+      const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
       await standingsEmailPositionHeldOpen(tx, { contestEntryId: leader.id, position: 1 });
-      placed();
+      placed(pid);
       await released;
     }, { timeout: 30_000 });
-    await holding;
+    const firstPid = await holding;
     const second = positions.record([{ contestEntryId: leader.id, position: 2 }]);
-    await waitForBlockedBackend();
+    await waitUntilBlockedBy(getPrisma(), firstPid);
     release();
 
     await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);

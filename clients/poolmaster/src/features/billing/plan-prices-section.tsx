@@ -1,64 +1,99 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import type { LeaguePlan } from '@poolmaster/contract';
-import { useMemo, useState } from 'react';
-import { DataGrid, QueryState, SectionCard, useDisplayPreferences } from '@/features/shared/ui';
-import { useSettingsGroupQuery } from '@/features/root-admin/use-settings-groups';
-import { extractErrorMessage } from '@/lib/errors';
-import { planPriceColumns } from './plan-price-columns';
+import { explicitOrderValues, LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { formatPlanLimit } from '@/features/plans/plan-labels';
+import { settingsGroupOf, settingsGroupRead, useSettingsGroupQuery } from '@/features/root-admin/use-settings-groups';
+import {
+  formatMoneyCents,
+  ListSection,
+  QueryState,
+  useDisplayPreferences,
+  type DataGridColumns,
+} from '@/features/shared/ui';
+import type { PlanConfig } from '@/lib/api';
+import { ExpansionBandsSection } from './expansion-bands-section';
 import { PlanPriceDialog } from './plan-price-dialog';
-import { planPriceRows } from './plan-price-rows';
+import { planPriceRows, type PlanPriceRow } from './plan-price-rows';
+
+/** The Plan prices list's columns (#1886), each explained behind its (i). */
+function planPriceColumns(locale: string): DataGridColumns<PlanPriceRow> {
+  return [
+    {
+      accessorKey: 'plan',
+      header: displayString('page.billing.planPriceColumnsPlan'),
+      meta: {
+        info: displayString('page.billing.planPriceColumnsTheLeaguePlan'),
+        type: { kind: 'enum', order: LeaguePlanOrder, label: (plan) => enumLabel('LeaguePlan', plan as LeaguePlan) },
+      },
+    },
+    {
+      accessorKey: 'yearlyCents',
+      header: displayString('page.billing.planPriceColumnsYearly'),
+      meta: {
+        info: displayString('page.billing.planPriceColumnsWhatAYear'),
+        type: { kind: 'figure', text: (row) => formatMoneyCents(row.yearlyCents, locale) },
+      },
+    },
+    {
+      accessorKey: 'monthlyCents',
+      header: displayString('page.billing.planPriceColumnsMonthly'),
+      meta: {
+        info: displayString('page.billing.planPriceColumnsWhatAMonth'),
+        type: { kind: 'figure', text: (row) => formatMoneyCents(row.monthlyCents, locale) },
+      },
+    },
+    {
+      id: 'entriesIncluded',
+      accessorFn: (row) => row.entriesIncluded ?? Number.POSITIVE_INFINITY,
+      header: displayString('page.billing.planPriceColumnsEntriesIncluded'),
+      meta: {
+        info: displayString('page.billing.planPriceColumnsEntriesPerContest'),
+        type: { kind: 'figure', text: (row) => formatPlanLimit(row.entriesIncluded, locale) },
+      },
+    },
+  ];
+}
 
 /**
- * The Pricing page's Plan prices (#1886): one row per plan with its yearly and monthly price, the
- * entries it includes (from the Plans page) and its expansion bands, a row opening the plan's
- * dialog to see and edit them. Read from the payments and plans settings groups.
+ * The Pricing page's prices (#1886): one list of the plans' yearly and monthly prices and the
+ * entries each includes (from the Plans page), a row opening the plan's form, then each plan's
+ * expansion bands.
  */
-export function PlanPricesSection() {
-  const { locale } = useDisplayPreferences();
-  const billingQuery = useSettingsGroupQuery('BILLING_CONFIG');
+export function PlanPricesSections() {
+  // The entries a plan includes are the plans settings group's.
   const plansQuery = useSettingsGroupQuery('PLAN_CONFIG');
-  const [openPlan, setOpenPlan] = useState<LeaguePlan | null>(null);
-  const billing = billingQuery.data;
-  const plans = plansQuery.data;
-  const rows = useMemo(() => (billing && plans ? planPriceRows(billing.value, plans.value, locale) : []), [billing, plans, locale]);
-  const columns = useMemo(() => planPriceColumns(locale), [locale]);
-  const openRow = rows.find((row) => row.plan === openPlan);
-
   return (
-    <SectionCard padded testId="root-admin-plan-prices" title={displayString('page.billing.planPricesPlanPrices')}>
+    <>
       <QueryState
-        error={extractErrorMessage(billingQuery.error, { fallback: displayString('page.billing.planPricesWeCouldNot') })}
-        loading={displayString('page.billing.planPricesLoadingPlanPrices')}
-        query={billingQuery}
-        testId="root-admin-plan-prices-state"
+        error={displayString('page.billing.planPricesWeCouldNot2')}
+        loading={displayString('page.billing.planPricesLoadingPlans')}
+        query={plansQuery}
+        size="tile"
+        testId="root-admin-plan-prices-plans-state"
       >
-        {() => (
-          <QueryState
-            error={extractErrorMessage(plansQuery.error, { fallback: displayString('page.billing.planPricesWeCouldNot2') })}
-            loading={displayString('page.billing.planPricesLoadingPlans')}
-            query={plansQuery}
-            testId="root-admin-plan-prices-plans-state"
-          >
-            {() => (
-              <DataGrid
-                columns={columns}
-                data={rows}
-                emptyMessage={displayString('page.billing.planPricesNoPlans')}
-                rowNoun="page.shared.gridRowPrice"
-                filterTestIdPrefix="root-admin-plan-prices-filter"
-                getRowId={(row) => row.plan}
-                openRowDialog={(row) => setOpenPlan(row.plan)}
-                rowTestId={(row) => `root-admin-plan-price-${row.plan}`}
-                tableTestId="root-admin-plan-prices-table"
-                urlKey="planPrices"
-              />
-            )}
-          </QueryState>
-        )}
+        {(plans) => <PlanPricesList plans={plans.value} />}
       </QueryState>
-      {openRow && billing ? (
-        <PlanPriceDialog group={billing} key={openRow.plan} onClose={() => setOpenPlan(null)} row={openRow} />
-      ) : null}
-    </SectionCard>
+      {explicitOrderValues(LeaguePlanOrder).map((plan) => <ExpansionBandsSection key={plan} plan={plan} />)}
+    </>
+  );
+}
+
+function PlanPricesList({ plans }: { plans: PlanConfig }) {
+  const { locale } = useDisplayPreferences();
+  return (
+    <ListSection
+      columns={planPriceColumns(locale)}
+      empty={displayString('page.billing.planPricesNoPlans')}
+      failed={displayString('page.billing.planPricesWeCouldNot')}
+      read={{
+        ...settingsGroupRead('BILLING_CONFIG'),
+        select: (answer) => planPriceRows(settingsGroupOf(answer, 'BILLING_CONFIG').value, plans),
+      }}
+      row={{ dialog: (plan, close) => <PlanPriceDialog key={plan} onClose={close} rowId={plan} /> }}
+      rowId={(row) => row.plan}
+      rowNoun="page.shared.gridRowPrice"
+      testId="root-admin-plan-prices"
+      title={displayString('page.billing.planPricesPlanPrices')}
+      urlKey="planPrices"
+    />
   );
 }

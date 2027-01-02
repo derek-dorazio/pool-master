@@ -628,9 +628,11 @@ administration area (root admin included), reusing the same shared components.
    standings table (a cup's, a championship's finish matrix) is a
    `SquadStandingsGrid` in `features/championships` that starts from the shared
    Place, Squad and Points columns. A cup's Points race opens on its standings
-   alone; while the API offers a projection (`isProjectionOffered`), a button,
-   "Show if it ended now", works it out once per press and adds the greyed column
-   with the time it was worked out. It is never read on load or on a timer. **A team's
+   alone, under a picker that changes cup; while the API offers a projection
+   (`isProjectionOffered`), the card's switch, "Standings / If it ended now", works
+   it out each time the second is chosen and adds that column with the time it was
+   worked out. It is read only while the second is chosen, which the address keeps,
+   so a reload reads it again; never on a timer. **A team's
    history has one home, under Championships** (#4122): one year of it at
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
@@ -810,8 +812,8 @@ administration area (root admin included), reusing the same shared components.
     fits, add one to `SectionRow` rather than hand-building a row. A list that
     is not data rows gets a named composite in the feature folder that owns
     the concept, which owns its markup and styles: a plan's features are a
-    `FeatureList` (`features/plans`), and one-of-a-kind blocks such as the
-    `Podium`, the contest type tile and the squares winners are their own
+    `FeatureList` (`features/plans`), and one-of-a-kind blocks such as
+    the contest type tile and the squares winners are their own
     components. A page never styles around them.
 
     `npm run rules:check:titled-tiles` finds every `Tile` outside
@@ -831,8 +833,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
-    and the Start page's card (#1638). The Coming up cards are content, on member pages
+    picture, which `LandingPage` draws) and an event page's offer cards (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
     the same PR. A box telling the user something

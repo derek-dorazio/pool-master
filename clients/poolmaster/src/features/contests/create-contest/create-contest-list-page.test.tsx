@@ -50,10 +50,10 @@ function menuFixture({ used = [], yourLeagues = [], years = [] }: { used?: strin
   return {
     yourLeagues: yourLeagues.map((id) => every.find((league) => league.sportLeagueId === id) ?? marked(NFL_LEAGUE)),
     sports: [
-      { sport: 'GOLF', name: 'Golf', urlSegment: 'golf', isUsed: GOLF_LEAGUES.some((league) => used.includes(league.sportLeagueId)), leagues: GOLF_LEAGUES.map(marked) },
-      { sport: 'FOOTBALL', name: 'Football', urlSegment: 'football', isUsed: used.includes(NFL), leagues: [marked(NFL_LEAGUE)] },
+      { sport: 'GOLF', name: 'Golf', urlSegment: 'golf', openingSportLeagueId: PGA, isUsed: GOLF_LEAGUES.some((league) => used.includes(league.sportLeagueId)), leagues: GOLF_LEAGUES.map(marked) },
+      { sport: 'FOOTBALL', name: 'Football', urlSegment: 'football', openingSportLeagueId: NFL, isUsed: used.includes(NFL), leagues: [marked(NFL_LEAGUE)] },
     ],
-    openingSportLeagueId: yourLeagues.at(0) ?? null,
+    openingSportLeagueId: yourLeagues.at(0) ?? PGA,
     years,
   };
 }

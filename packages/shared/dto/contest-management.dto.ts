@@ -705,13 +705,14 @@ const CreateContestMenuSportDtoSchema = z.object({
   name: z.string().describe('Its name, as the menu shows it ("Football").'),
   urlSegment: z.string().describe('Its segment in the page\'s link (`?sport=football`).'),
   isUsed: z.boolean().describe('Whether one of its leagues is used (CreateContestMenuLeagueDto.isUsed): the menu marks the sport too.'),
+  openingSportLeagueId: z.uuid().describe('The sport league the page opens on when its link names this sport alone (`?sport=football`): one of `leagues`.'),
   leagues: z.array(CreateContestMenuLeagueDtoSchema).min(1).describe('Its active sport leagues, in the platform\'s order.'),
 }).describe('One sport of Create contest\'s side menu, with its leagues.');
 
 export const CreateContestMenuResponseSchema = z.object({
   yourLeagues: z.array(CreateContestMenuLeagueDtoSchema).describe('The "Your leagues" group above the full menu (#3960): the sport leagues the league\'s contests use in an open championship year, then its favorite sport leagues (#2709) not already there, each once, each group in the platform\'s order. Only active sport leagues. Empty with neither: the page shows no group.'),
   sports: z.array(CreateContestMenuSportDtoSchema).describe('Every sport with an active sport league, in the platform\'s order, each with its active leagues: the full menu. Every office league sees every one (the plan\'s cap is createContest\'s refusal). A client shows them as given and sorts or filters nothing.'),
-  openingSportLeagueId: z.uuid().nullable().describe('The sport league the page opens on when its link names none: the first of `yourLeagues`. Null when the group is empty: the page opens on the first sport\'s first league.'),
+  openingSportLeagueId: z.uuid().nullable().describe('The sport league the page opens on when its link names none: the first of `yourLeagues`, else the first sport\'s own `openingSportLeagueId`. Null only when `sports` is empty.'),
   years: z.array(YearSportLeagueUsageDtoSchema).describe('Each open championship year the league has a contest in, oldest first, with its sports leagues used, as LeaguePlanUsageResponse.years gives them (the same owner): the page\'s "Sports leagues in 2026: n of m" line, the cap from the league\'s plan entitlements.'),
 }).describe('Create contest\'s side menu for one office league (#3960): its own "Your leagues" group and used marks over the full sport and league menu, and its sports leagues used each open year.');
 export type CreateContestMenuResponse = z.infer<typeof CreateContestMenuResponseSchema>;
