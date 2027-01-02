@@ -115,8 +115,9 @@
     --border-on-inverse-strong: color-mix(in srgb, var(--text-on-inverse) 45%, transparent);
     --accent-primary: var(--color-gold-400);
     --accent-primary-hover: var(--color-gold-300);
-    /* Gold and red as the base of a tint: the accent and danger, in each mode's own shade. */
-    --text-accent: var(--accent-primary);
+    /* A drawn mark in the full yellow: an icon, a step's numeral, a standings count. Too pale to read
+       on white, so it is never words, which take `--text-accent` below. */
+    --mark-accent: var(--accent-primary);
     --status-active-surface: color-mix(in srgb, var(--accent-primary) 16%, transparent);
     --status-active-border: color-mix(in srgb, var(--accent-primary) 54%, transparent);
     --status-active-text: var(--text-primary);
@@ -257,12 +258,13 @@
     --illustration-muted: #66665f;
   }
 
-  /* What a notice, a badge, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
-     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`
-     and the states' own card), so
+  /* What an accent's words, a notice, a badge, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
+     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`,
+     the states' own card, the app bar, and a table's navy header), so
      no page and no piece chooses: a light card inside a navy panel gets these values back. */
   :root,
   [data-surface="default"] {
+    --text-accent: var(--text-primary);
     --notice-danger-surface: var(--status-danger-surface);
     --notice-danger-border: var(--status-danger-border);
     --notice-danger-text: var(--status-danger-text);
@@ -373,6 +375,7 @@
 
   /* On a navy panel, which is navy in both modes: white words in every tone, the tone in the mark and the edge. */
   [data-surface="inverse"] {
+    --text-accent: var(--accent-primary);
     --notice-danger-surface: var(--surface-on-inverse-subtle);
     --notice-danger-border: var(--destructive);
     --notice-danger-text: var(--text-on-inverse);
@@ -464,6 +467,12 @@
     font-weight: 800;
     font-style: italic;
     text-transform: uppercase;
+  }
+
+  /* The full yellow on a drawn mark. Written only by `Icon`'s `accent` tone and `AccentMark`; a class
+     here rather than a text colour, so it is not offered beside `text-accent`. */
+  .accent-mark {
+    color: var(--mark-accent);
   }
 
   /* A leaderboard's total: the condensed number face in even-width digits, a step above the

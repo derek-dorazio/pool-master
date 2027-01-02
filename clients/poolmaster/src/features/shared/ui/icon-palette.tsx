@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccentMark } from "./accent-mark";
 import { cn } from "./class-names";
 
 export type IconPaletteOption<Key extends string> = {
@@ -9,9 +10,9 @@ export type IconPaletteOption<Key extends string> = {
 type IconPaletteProps<Key extends string, Option extends IconPaletteOption<Key>> = {
   "aria-label": string;
   disabled?: boolean;
-  /** `primary` draws each option's icon in the brand colour, for line icons that take the
+  /** `accent` draws each option's icon in the brand's gold, for line icons that take the
    *  current text colour (a league icon); left out, the icon keeps its own colours. */
-  iconTone?: "primary";
+  iconTone?: "accent";
   onSelect: (key: Key) => void;
   optionTestIdPrefix: string;
   options: readonly Option[];
@@ -63,10 +64,10 @@ export function IconPalette<Key extends string, Option extends IconPaletteOption
             type="button"
           >
             <div
-              className={cn("flex justify-center", iconTone === "primary" ? "text-primary" : null)}
+              className="flex justify-center"
               data-testid={`${optionTestIdPrefix}-${icon.key}-icon`}
             >
-              {renderOptionIcon(icon)}
+              {iconTone === "accent" ? <AccentMark>{renderOptionIcon(icon)}</AccentMark> : renderOptionIcon(icon)}
             </div>
             <div className="mt-2 break-words text-xs font-medium">{icon.label}</div>
           </button>

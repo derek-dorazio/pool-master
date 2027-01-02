@@ -39,7 +39,7 @@ function PieceTable({ rows }: { rows: InventoryRow[] }) {
           <TableRow key={row.name}>
             <TableCell>
               {/* The story draws inside the gallery's frame: the link opens the piece's page in the gallery itself. */}
-              <a className="font-semibold text-primary hover:underline" href={`./?path=${row.galleryPath}`} target="_top">
+              <a className="font-semibold text-foreground underline" href={`./?path=${row.galleryPath}`} target="_top">
                 {row.name}
               </a>
               <Text as="div" variant="meta">{row.group}</Text>

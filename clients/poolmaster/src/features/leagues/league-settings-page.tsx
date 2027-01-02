@@ -68,7 +68,7 @@ export function LeagueSettingsPage() {
                 label: displayString('page.leagues.editLeagueLeagueIcon'),
                 options: leagueIconOptions,
                 drawIcon: (iconKey) => <LeagueIcon iconKey={iconKey} size="md" />,
-                iconTone: 'primary',
+                iconTone: 'accent',
               }),
             ]}
             help={displayString('page.leagues.settingsWhatMembersSee')}

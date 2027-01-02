@@ -32,7 +32,7 @@ describe("SectionCard", () => {
 
   it("draws one decorative icon before the title, and names the section by its words alone", () => {
     render(
-      <SectionCard testId="card" icon={{ icon: Award, tone: "primary" }} title="Champions Cup">
+      <SectionCard testId="card" icon={{ icon: Award, tone: "accent" }} title="Champions Cup">
         <p>Body</p>
       </SectionCard>,
     );
