@@ -2,6 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { StageTrack } from "./stage-track";
 import { Tile } from "./tile";
 import { NumberedSteps } from "./numbered-steps";
+import { ProgressIndicator } from "./progress";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -17,6 +18,7 @@ const meta = {
         useWhen: "Where a contest or other thing stands in its lifecycle.",
         notWhen: [
           { when: "they are steps for the reader to follow", use: { NumberedSteps } },
+          { when: "it is a value against a limit", use: { ProgressIndicator } },
         ],
       },
     ],

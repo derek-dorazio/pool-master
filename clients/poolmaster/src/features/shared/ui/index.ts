@@ -122,6 +122,7 @@ export { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
 export { QueryState } from "./read-states";
 export { refetchFailed } from "./refetch-failed";
 export { loadingText } from "./state-copy";
+export { ProgressIndicator } from "./progress";
 export {
   SegmentedControl,
   Tabs,
