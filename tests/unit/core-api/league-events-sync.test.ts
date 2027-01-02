@@ -1656,6 +1656,32 @@ describe('LeagueEventsSync', () => {
         expect(syncRuns.move.mock.calls.at(-1)?.[1].details).toMatchObject({ writeDiagnostics: { rows: expect.arrayContaining([team]) } });
       });
 
+      it.each(['a team', 'a regular-season game'] as const)('gives a started Season no first team rows from a run %s of which could not be read, and every team its row from the next run, which reads the regular season again', async (unread) => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const nba = syncedLeague(seasons, { name: 'NBA' });
+        const team = (externalId: string): ProviderParticipant => ({ providerCode: ProviderCode.BALLDONTLIE, externalId, sport: Sport.BASKETBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
+        const game = (providerGameId: string, teams: [string, string]): ProviderRegularSeasonGame => ({ providerGameId, startsAt: new Date('2026-11-04T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams });
+        const games = [game('501', ['14', '2']), game('502', ['14', '20'])];
+        const { sync, seasonSchedule, seasonTeams } = build({ leagues: [nba], seasons, teams: [team('14'), team('2'), team('20')], regularSeasonGames: games });
+        // The Season has rows once a write gives a listed team one, as its table would.
+        const rowsAfterRun: string[][] = [];
+        const rowsOf = new Set<string>();
+        seasonTeams.hasSeasonTeams.mockImplementation(async () => rowsOf.size > 0);
+        seasonTeams.persistSeasonTeams.mockImplementation(async (teams, { playing }) => {
+          for (const { externalId } of teams) if (playing.has(externalId)) rowsOf.add(externalId);
+          return emptySyncWriteDiagnostics();
+        });
+        if (unread === 'a team') seasonSchedule.listLeagueTeams.mockResolvedValueOnce({ rows: [team('14'), team('2')], failedRows: [unreadRow(SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, '20')] });
+        else seasonSchedule.listRegularSeasonGames.mockResolvedValueOnce({ rows: [games[0]], failedRows: [unreadGameOf('502').failedRow] });
+
+        for (const attempt of [1, 2]) {
+          await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+          rowsAfterRun.push([...rowsOf].sort());
+        }
+
+        expect(rowsAfterRun).toEqual([[], ['14', '2', '20']]);
+      });
+
       it('makes no event of a rating week, and does not cancel it, while one of its games could not be read, whichever Season it is of', async () => {
         const own = seasonsOf();
         const week = { weekNumber: 3, startsAt: new Date('2026-11-02T05:00:00Z'), endsAt: new Date('2026-11-09T05:00:00Z') };

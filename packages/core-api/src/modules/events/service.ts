@@ -785,13 +785,13 @@ export class SportEventService {
         }
         const inGroup = matched.filter(({ slot }) => groupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
-        const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds)
+        const reasonWith = (open: typeof freeSlots) => unplayableReason(providerEvent, inGroup, open, oneEventSlotsBeside(open, slots, taken), now, ratingSlotIds)
           ?? (inGroup.some(({ play }) => waits(play)) ? 'GAMES_NOT_READ' as const : null);
+        const reason = reasonWith(freeSlots);
         if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
         // A finished slot is reported only where the event would have been made with it free: one
-        // whose start had passed, or that no template lists, was never to be made there (#3505).
-        const withFinished = [...freeSlots, ...finishedInGroup];
-        const reasonIfFree = unplayableReason(providerEvent, inGroup, withFinished, oneEventSlotsBeside(withFinished, slots, taken), now, ratingSlotIds);
+        // whose start had passed, that no template lists, or that waits on an unread game was not to be made there (#3505).
+        const reasonIfFree = reasonWith([...freeSlots, ...finishedInGroup]);
         if (reasonIfFree === null) listFinished();
         return [{ plays: freeInGroup, reason: reason !== null && reasonIfFree === null ? 'SLOT_FINISHED' as const : reason }];
       });

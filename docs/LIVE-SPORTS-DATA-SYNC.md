@@ -1483,7 +1483,9 @@ closed in its row with the actions the API offers, and shows the information-onl
   Season, as it may be any one's. Nothing is concluded from what such a slate lacks: no covered event
   is raised as unlisted, no finding of the Season's games, names or dates is resolved, and no played week is cancelled.
   An unread team leaves out only what needs the whole list: no conference is said to have no
-  teams, nor the Season's teams to be unsourced. A Season's first game is not taken from a week with
+  teams, nor the Season's teams to be unsourced. A Season with no team rows yet takes its first ones
+  from its regular season only when every team and game read, since a started Season with rows is
+  not read so again; until then the next run reads it again. A Season's first game is not taken from a week with
   an unread game, which may be the first; that read waits for the next run.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division

@@ -788,8 +788,11 @@ export class LeagueEventsSync {
    * postseason, which has no game before its playoffs, while its seats need the Season's teams.
    * Nothing to read, or nothing read, leaves the Season with no rows and raises one
    * SEASON_TEAMS_UNSOURCED warning per league, Provider and Season, never a guess from the teams
-   * list; it resolves once the Season has rows. A read that could not read every row raises none
-   * (`readWhole`, #4602). A Season the run lists no teams for writes no rows.
+   * list; it resolves once the Season has rows. A Season the run lists no teams for writes no rows.
+   *
+   * The regular season gives a Season its first rows only from a read that read every row
+   * (`readWhole`, #4602): a started Season with rows is not read so again, so a team left out of
+   * its first ones would stay out. Until then it has none, nothing is raised, and the next run reads again.
    */
   private async seasonTeamsPlaying(
     sportLeagueId: string,
@@ -809,6 +812,7 @@ export class LeagueEventsSync {
       await this.options.findings.resolveValuesOfProvider(providerRow, unresolved);
       return playing;
     }
+    if (!hasRows && !readWhole) return playing;
     // The regular season `regularSeasonForTeams` read before the unit opened; none read (the rows
     // it decided on have changed since) is a read that found nothing.
     for (const team of seasonTeamIdsOfGames(regularSeason ?? [])) playing.add(team);
@@ -825,7 +829,6 @@ export class LeagueEventsSync {
       }, 'No game names a team of a Season that has not started yet');
       return playing;
     }
-    if (!readWhole) return playing;
     await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED,
       severity: ProviderSyncFindingSeverity.WARNING,
@@ -893,6 +896,7 @@ export class LeagueEventsSync {
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
     await this.cancelWeekWithoutGames(ratingWeek, games);
+    // `slateWhole`: the Season's slate is not read here, so none of it went unread.
     return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: [...games.failedRows, ...createdEventRows(provider.providerCode, imported.created)], slateWhole: true, settledStartEventIds: [] };
   }
 
