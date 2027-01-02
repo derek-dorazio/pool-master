@@ -840,6 +840,8 @@ describe('Championship settings', () => {
 
     expect(field('championshipSwitch-OFF')).toBeChecked();
     expect(screen.queryByText(/Included with/)).not.toBeInTheDocument();
+    expect(screen.getByText(/What you turn off is hidden, not deleted/)).toBeInTheDocument();
+    expect(screen.queryByText(/A year-long race/)).not.toBeInTheDocument();
     fireEvent.click(field('championshipSwitch-ON'));
     save();
 
