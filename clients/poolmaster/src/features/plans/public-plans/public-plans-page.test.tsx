@@ -71,7 +71,7 @@ describe('PublicPlansPage', () => {
     }
     const pro = within(screen.getByTestId('plan-card-PRO'));
     expect(pro.getByText('Everything in Free, plus')).toBeInTheDocument();
-    expect(pro.getByTestId('plan-card-PRO-highlights')).toHaveTextContent('7 more emails');
+    expect(pro.getByTestId('plan-card-PRO-highlights')).toHaveTextContent('6 more emails');
     expect(screen.getByTestId('plan-card-PREMIUM-highlights')).toHaveTextContent('All years');
     expect(screen.getByTestId('public-plans-page-header')).toHaveTextContent(`Premium free for 6 months${displayString('page.plans.publicPlansEveryPlan')}`);
     expect(listLeaguesMock).not.toHaveBeenCalled();
@@ -148,11 +148,11 @@ describe('PublicPlansPage', () => {
     expect(within(screen.getByTestId('public-plans-cta')).getByRole('heading', { name: 'Start your league today' })).toBeInTheDocument();
   });
 
-  it('starts the comparison with the twelve emails folded to a count per plan, and opens them on a tap, the reminder sent by hand on a lower plan than the automatic ones', async () => {
+  it('starts the comparison with the eleven emails folded to a count per plan, and opens them on a tap, the reminder sent by hand on a lower plan than the automatic ones', async () => {
     renderPage();
     const emails = within(await screen.findByTestId('plan-comparison-section-EMAILS'));
 
-    expect(emails.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['2 of 12', '9 of 12', '12 of 12', '12 of 12']);
+    expect(emails.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['2 of 11', '8 of 11', '11 of 11', '11 of 11']);
     expect(emails.queryByTestId('plan-comparison-row-EMAIL_CONTEST_ENTRY_REMINDER')).not.toBeInTheDocument();
 
     fireEvent.click(emails.getByTestId('plan-comparison-toggle-EMAILS'));
