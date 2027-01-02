@@ -29,7 +29,7 @@ export interface StoppableProcess {
  * Closes the app once on the first stop signal, then exits: 0 when it closed, 1 when closing failed
  * or passed `limitMs`, which ends it while the log can still say so. A second signal exits at once.
  */
-export function stopOnSignal(app: StoppableApp, limitMs: number, runningProcess: StoppableProcess = process): void {
+export function stopOnSignal(app: StoppableApp, limitMs: number, runningProcess: StoppableProcess): void {
   let stopping = false;
   const stop = async (signal: string): Promise<void> => {
     if (stopping) {

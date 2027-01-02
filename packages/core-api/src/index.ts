@@ -234,7 +234,7 @@ export function buildApp(options: BuildAppOptions = {}) {
 async function start(): Promise<void> {
   const config = readSystemConfig(process.env);
   const app = buildApp({ config });
-  stopOnSignal(app, config.tuning.timeout.stopMs);
+  stopOnSignal(app, config.tuning.timeout.stopMs, process);
   bootPhasesMs.appBuilt = Math.round(performance.now());
   const port = readListenPort(process.env);
 
