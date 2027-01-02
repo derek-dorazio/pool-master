@@ -111,6 +111,14 @@ describe("a movement column", () => {
     expect(screen.queryByTestId("data-grid-filter-members")).not.toBeInTheDocument();
   });
 
+  it("is left out of the grid's search, so typing a movement's number finds no row", () => {
+    render(<DataGrid columns={moved} data={ROWS} emptyMessage="No rows." rowNoun="page.shared.gridRowUser" getRowId={(row) => row.id} search={{ label: "Search" }} />);
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "120" } });
+
+    expect(screen.queryByText("Bravo")).not.toBeInTheDocument();
+  });
+
   it("refuses, while developing, a cell of its own", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
