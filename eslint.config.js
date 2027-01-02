@@ -603,6 +603,7 @@ export default tseslint.config(
           GAME_SIDE_STATUS_MOVES: { model: 'sportEventRoundMatchGameSideResult', column: 'status', file: 'packages/core-api/src/adapters/match-status.ts' },
           PARTICIPANT_STANDING_STATUS_MOVES: { model: 'sportEventParticipantStanding', column: 'status', file: 'packages/core-api/src/adapters/prisma-standing-rewrite.ts' },
           BACKGROUND_JOB_STATUS_MOVES: { model: 'backgroundJob', column: 'status', file: 'packages/core-api/src/adapters/prisma-background-job-repository.ts' },
+          JOB_ITEM_STATUS_MOVES: { model: 'jobItem', column: 'status', file: 'packages/core-api/src/adapters/prisma-job-item-repository.ts' },
           EMAIL_MESSAGE_STATUS_MOVES: { model: 'emailMessage', column: 'status', file: 'packages/core-api/src/adapters/prisma-email-message-repository.ts' },
           PROVIDER_SYNC_RUN_STATUS_MOVES: { model: 'providerSyncRun', column: 'status', file: 'packages/core-api/src/adapters/prisma-provider-sync-run-repository.ts' },
           PROVIDER_SYNC_FINDING_STATUS_MOVES: { model: 'providerSyncFinding', column: 'status', file: 'packages/core-api/src/adapters/prisma-provider-sync-finding-repository.ts' },

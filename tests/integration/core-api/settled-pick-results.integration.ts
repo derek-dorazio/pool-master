@@ -95,7 +95,7 @@ describe('a pick\'em season settled through its jobs saves what it decided (#396
     const saved = await savedFacts(season.contest);
     expect(saved.picks.every(([, , result]) => result === 'CORRECT')).toBe(true);
 
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_CONTEST, {});
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, {});
     expect(await savedFacts(season.contest)).toEqual(saved);
   });
 

@@ -31,6 +31,7 @@ describe('readSystemConfig', () => {
       pollMs: 10_000,
       leaseMs: 300_000,
       concurrency: 2,
+      itemConcurrency: 2,
       shutdownGraceMs: 10_000,
     });
   });
@@ -63,6 +64,23 @@ describe('readSystemConfig', () => {
 
   it.each(['0', '21', '2.5', 'two', '-1'])('refuses to start with an override of "%s" where a whole number from 1 to 20 belongs, rather than running the default', (value) => {
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
+  });
+
+  it.each(['0', '21', 'two'])('refuses to start with an item slot count of "%s" where a whole number from 1 to 20 belongs', (value) => {
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
+  });
+
+  it('refuses to start when the job slots and item slots together would not leave requests their connections of the pool the database address states, and starts when they just fit', () => {
+    const pooled = { ...REQUIRED, DATABASE_URL: 'postgresql://app@db:5432/poolmaster?schema=public&connection_limit=8' };
+
+    expect(refusalOf({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '3' }))
+      .toContain('jobs.concurrency and jobs.itemConcurrency together (5) must leave database.requestConnections (4) of the 8 connections DATABASE_URL\'s connection_limit allows');
+    expect(read({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '2' }).tuning.jobs).toMatchObject({ concurrency: 2, itemConcurrency: 2 });
+    expect(read({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '3', SYSTEM_CONFIG_DATABASE_REQUEST_CONNECTIONS: '3' }).tuning.jobs.itemConcurrency).toBe(3);
+  });
+
+  it('refuses no slot count where the database address states no pool size, since the client then chooses it', () => {
+    expect(read({ SYSTEM_CONFIG_JOBS_CONCURRENCY: '20', SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '20' }).tuning.jobs).toMatchObject({ concurrency: 20, itemConcurrency: 20 });
   });
 
   it('refuses to start when one wait in a list of waits is out of range', () => {

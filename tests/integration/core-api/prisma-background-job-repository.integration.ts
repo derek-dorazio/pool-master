@@ -30,7 +30,9 @@ const HOUR = 60 * 60 * 1000;
 const NOON = new Date('2019-06-15T12:00:00Z').getTime();
 const at = (hoursBefore: number) => new Date(NOON - hoursBefore * HOUR);
 const WINDOW = { createdFrom: at(24), createdTo: at(0) };
-const repository = () => eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning', 'markSucceeded']);
+const repository = () => eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning']);
+/** The delivery port (#4552), each write in a unit of its own. */
+const delivery = () => eachCallAsWriteRoute(integrationOwners().jobQueue.jobDelivery, ['markSucceeded']);
 const ids = (jobs: ReadonlyArray<{ id: string }>) => jobs.map((job) => job.id);
 
 async function league(withEvent: boolean) {
@@ -51,7 +53,7 @@ async function league(withEvent: boolean) {
  * (`BACKGROUND_JOB_SCOPES`), then dated and finished as the test needs.
  */
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
-  const repository = eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning', 'markSucceeded']);
+  const repository = eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning']);
   const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const { scope } = input;
   const request = asTestLaidJob(() => scope === 'none'
@@ -144,7 +146,7 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
     await getPrisma().backgroundJob.updateMany({ where: { id: { in: [queuedLater.id, queuedFirst.id] } }, data: { runAt } });
     await getPrisma().backgroundJob.update({ where: { id: runsFirst.id }, data: { runAt: at(6) } });
 
-    const claimed = await repository().claimDue({ now: at(0), limit: 3, leaseUntil: at(-1) });
+    const claimed = await delivery().claimDue({ now: at(0), limit: 3, leaseUntil: at(-1) });
 
     expect(ids(claimed)).toEqual([runsFirst.id, queuedFirst.id, queuedLater.id]);
   });
@@ -164,7 +166,7 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
     });
     await taken;
 
-    const claimed = await repository().claimDue({ now: at(1000), limit: 5, leaseUntil: at(999) });
+    const claimed = await delivery().claimDue({ now: at(1000), limit: 5, leaseUntil: at(999) });
     releaseLock();
     await otherWorker;
 
@@ -202,8 +204,8 @@ describe('PrismaBackgroundJobRepository.markClaimed', () => {
     const mine = await running();
     const other = await running();
 
-    expect(await repository().markSucceeded({ id: mine.id, attempts: 1 }, at(0), { changedCount: 0 })).toBe(true);
-    expect(await repository().markSucceeded({ id: other.id, attempts: 2 }, at(0), { changedCount: 0 })).toBe(false);
+    expect(await delivery().markSucceeded({ id: mine.id, attempts: 1 }, at(0), { changedCount: 0 })).toBe(true);
+    expect(await delivery().markSucceeded({ id: other.id, attempts: 2 }, at(0), { changedCount: 0 })).toBe(false);
 
     const rows = await getPrisma().backgroundJob.findMany({ where: { id: { in: [mine.id, other.id] } }, select: { id: true, status: true, completedAt: true, leaseUntil: true } });
     expect(rows.find((row) => row.id === mine.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, completedAt: at(0), leaseUntil: null });

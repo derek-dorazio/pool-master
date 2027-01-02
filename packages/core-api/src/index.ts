@@ -102,7 +102,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   // it, and one an API-only task queued is found by its poll.
   const backgroundJobRunner = new BackgroundJobRunner({ now: systemClock,
     starts: jobStarts,
-    jobs: owners.jobQueue.backgroundJobs,
+    // The delivery port (#4552): handed to the job runner and to nothing else.
+    jobs: owners.jobQueue.jobDelivery,
     backgroundJobTypeDefinitions: owners.jobQueue.backgroundJobTypeDefinitions,
     unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).

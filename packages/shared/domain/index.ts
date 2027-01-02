@@ -61,6 +61,7 @@ export * from './background-job-items';
 export * from './background-job-type-definition';
 export * from './job-schedule-definition';
 export * from './background-jobs';
+export * from './job-items';
 export * from './provider-remap';
 export * from './providers';
 export * from './provider-settings';

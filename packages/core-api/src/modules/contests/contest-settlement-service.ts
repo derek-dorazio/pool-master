@@ -46,6 +46,7 @@ import {
   slotsPlayed,
   rankTallies,
   CONTEST_SETTLES_FROM,
+  isContestStillToGoLive,
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
   type GameResult,
@@ -133,6 +134,11 @@ export interface ContestSettlementSummary {
    * which waits on its final box score (#2670); null otherwise.
    */
   waiting: FinalBoxScoreWaiting | null;
+  /**
+   * Whether it settled nothing because the contest has still to go live (#2927): only the settle
+   * of a completed slot (`settleContestOnceLive`) answers it. Settling never takes a contest live.
+   */
+  notLive: boolean;
 }
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
@@ -146,7 +152,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'countNeverSubmitted' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
-  contests: Pick<ContestRepository, 'findIdsCoveringSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
+  contests: Pick<ContestRepository, 'findCoveringSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'upsertMany'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'sumByEntryOfContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
@@ -246,7 +252,7 @@ function cannotSettle(contest: ContestRow, reason: string, cause?: unknown): Per
   return new PermanentBackgroundJobError(`Contest ${contest.id} cannot be settled: ${reason}`, cause === undefined ? undefined : { cause });
 }
 
-const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null } as const satisfies SlotSettlement;
+const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false } as const;
 
 /**
  * Settles contests and writes their entry standings; the one writer of a contest's final standings.
@@ -264,12 +270,12 @@ export class ContestSettlementService {
   }
 
   /**
-   * The contests a finished Season slot settles (18.A), by id, in one read: every one covering it
-   * still to settle. Squares settle on their one Game instead (`settleGameContest`), and
-   * `settleContest` leaves them alone, so the slot's job may queue them without harm.
+   * The contests a finished Season slot settles (18.A), each by id with its name, in one read:
+   * every one covering it still to settle, live or still open. The slot's settle job lists them
+   * as its items (#4552). Squares settle on their one Game instead (`settleGameContest`).
    */
-  async contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]> {
-    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM);
+  async contestsToSettleOnSlot(seasonSlotId: string): Promise<{ id: string; name: string }[]> {
+    return this.deps.contests.findCoveringSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM);
   }
 
   /**
@@ -280,10 +286,27 @@ export class ContestSettlementService {
    * last slot and keeps its standings on its one entry slot. A COMPLETED contest is already
    * settled, a DRAFT never is, and squares settle on their Game, so all three are left alone.
    * Idempotent: a slot settles once, so a retry after a failure part way settles only the rest.
+   * It settles a contest still open too, which is right for a cancelled slot and for one no event
+   * plays (#3625): nothing could take its contests live.
+   * Don't use for: the settle of a slot that completed, whose contests wait to go live (`settleContestOnceLive`).
    */
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
+    return this.settleFound(contestId, input, { waitsToGoLive: false });
+  }
+
+  /**
+   * `settleContest` for the settle of a slot that completed (#2927): a contest that has still to go
+   * live settles nothing and says so (`notLive`), since settling never takes a contest live, so it
+   * is told it went live before it is told it finished. The caller waits and asks again.
+   */
+  async settleContestOnceLive(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
+    return this.settleFound(contestId, input, { waitsToGoLive: true });
+  }
+
+  private async settleFound(contestId: string, input: { settleAt: Date }, { waitsToGoLive }: { waitsToGoLive: boolean }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findWithCoverageById(contestId);
     if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
+    if (waitsToGoLive && isContestStillToGoLive(contest.status)) return { contestId, ...NOTHING_SETTLED, notLive: true };
     if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
     return this.settleByType(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
@@ -337,7 +360,7 @@ export class ContestSettlementService {
       return none;
     }
     const settled = await this.settleSquaresContest(contest, played, settleAt);
-    return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null };
+    return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null, notLive: false };
   }
 
   /**
@@ -418,7 +441,7 @@ export class ContestSettlementService {
       completed: settled.completed,
       allFinished: run.allFinished,
     }, 'Settled a contest\'s finished covered slots');
-    return { contestId, ...settled, waiting: settled.waiting ?? null };
+    return { contestId, ...settled, waiting: settled.waiting ?? null, notLive: false };
   }
 
   /**
