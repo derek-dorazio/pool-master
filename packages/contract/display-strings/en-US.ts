@@ -5175,6 +5175,8 @@ export const enUS = {
       seasonSlotWindowStatus: 'Dates are',
       seasonSlotWindowStatusHelp: "Confirmed for the published dates. Tentative for a best guess, which the sync confirms once it places one of the slot's games in it.",
       seasonSlotWindowNotSaved: "We could not save the slot's window.",
+      seasonSlotSeedsLoading: 'Loading the seeds...',
+      seasonSlotSeedsFailed: 'We could not load the seeds.',
       seasonSlotGamesTitle: '{{slot}}: games',
       seasonSlotGamesLoading: "Loading the slot's games from the provider...",
       seasonSlotGamesFailed: "We could not load the slot's games from the provider.",

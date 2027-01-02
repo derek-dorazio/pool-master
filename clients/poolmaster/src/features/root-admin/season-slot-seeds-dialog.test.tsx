@@ -69,6 +69,23 @@ describe('A Season slot\'s seeds', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
   });
 
+  it('opens at once, says inside that the seeds did not load, and Try again there shows the seats', async () => {
+    getSeatsMock.mockImplementation(() => ({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'No.' } }, response: { status: 500 } }));
+    showSeason(seeded);
+
+    await chooseSlotAction('round-1', 'seeds');
+    const dialog = await screen.findByRole('dialog', { name: 'Quarterfinal · Seeds' });
+    expect(await within(dialog).findByText(/We could not load the seeds\./)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
+
+    getSeatsMock.mockImplementation(() => ({ data: { slot: seats } }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(await within(dialog).findByTestId('root-admin-season-slot-seats-dialog-seat-seat-1')).toHaveValue('');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByTestId('root-admin-league-season-slot-round-1-actions')).toHaveFocus());
+  });
+
   it('sets a seat whose group the Season sets with a group picked beside its team, and gives a seat with a fixed group no group field', async () => {
     const third = { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, participantId: null, choices: [{ participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] };
     const withThird = { ...seats, seats: [...seats.seats, third] };

@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlotStatusMoveConsequenceDto, SportLeagueSeasonDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { chooseSlotAction, competition, coveredBy, openSlotMenu, phase, renderSeasonSlots, season, slot, type Slot } from './test/season-slot-fixtures';
+import { useSportEventQuery } from './use-sport-event';
 import { buildLeagueNeedsActionFindingsPath } from './sync-findings-links';
 
 // The Season tab's dated list (#3409): one Season's phases and slots, the event down their side,
 // and each slot's menu, all as the API states them.
 
-const { listSeasonsMock, readMovesMock, setStatusMock } = vi.hoisted(() => ({ listSeasonsMock: vi.fn(), readMovesMock: vi.fn(), setStatusMock: vi.fn() }));
-bindApiMocks({ listEventSlotStatusMoves: readMovesMock, listSportLeagueSeasons: listSeasonsMock, setEventSlotStatus: setStatusMock });
+const { getEventMock, getGamesMock, getSeatsMock, listSeasonsMock, readMovesMock, setStatusMock } = vi.hoisted(() => ({ getEventMock: vi.fn(), getGamesMock: vi.fn(), getSeatsMock: vi.fn(), listSeasonsMock: vi.fn(), readMovesMock: vi.fn(), setStatusMock: vi.fn() }));
+bindApiMocks({ getEvent: getEventMock, getSeasonSlotBracketSeats: getSeatsMock, getSeasonSlotGames: getGamesMock, listEventSlotStatusMoves: readMovesMock, listSportLeagueSeasons: listSeasonsMock, setEventSlotStatus: setStatusMock });
 
 const ROW = 'root-admin-league-season-slot';
 const LIST = 'root-admin-league-season-slots';
@@ -20,11 +21,16 @@ function show(...seasons: SportLeagueSeasonDto[]) {
   renderSeasonSlots();
 }
 
+/** Something on screen that reads the event a slot is played by. */
+function EventReader() {
+  return <span>{useSportEventQuery('event-1').data?.id}</span>;
+}
+
 const current = (slots: Slot[]) => season('s2026', 2026, { isCurrent: true, phases: [phase('REGULAR', [competition('REGULAR', slots)])] });
 const row = (id: string) => screen.findByTestId(`${ROW}-${id}`);
 const menuItems = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
-beforeEach(() => [listSeasonsMock, readMovesMock, setStatusMock].forEach((mock) => mock.mockReset()));
+beforeEach(() => [getEventMock, getGamesMock, getSeatsMock, listSeasonsMock, readMovesMock, setStatusMock].forEach((mock) => mock.mockReset()));
 
 describe('The Season tab\'s dated list', () => {
   it('lists the current Season\'s phases in order, each with its status, and folds the one that is over until it is opened', async () => {
@@ -76,6 +82,20 @@ describe('The Season tab\'s dated list', () => {
     await userEvent.selectOptions(screen.getByTestId(`${LIST}-season`), 's2027');
     expect(await row('next')).toBeInTheDocument();
     expect(screen.queryByTestId(`${ROW}-now`)).not.toBeInTheDocument();
+  });
+
+  it('folds the finished phases of the Season picked, whatever the one before had open', async () => {
+    show(
+      season('s2026', 2026, { isCurrent: true, phases: [phase('REGULAR', [competition('REGULAR', [slot('now')])])] }),
+      season('s2025', 2025, { phases: [phase('REGULAR', [competition('REGULAR', [slot('before')])], { status: 'COMPLETED', isOver: true })] }),
+    );
+    expect(await row('now')).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByTestId(`${LIST}-season`), 's2025');
+    await waitFor(() => expect(screen.queryByTestId(`${ROW}-now`)).not.toBeInTheDocument());
+    expect(screen.queryByTestId(`${ROW}-before`)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId(`${LIST}-phase-REGULAR-toggle`));
+    expect(await row('before')).toBeInTheDocument();
   });
 
   it('opens on the latest Season where the league has no current one', async () => {
@@ -188,16 +208,32 @@ describe('A slot\'s actions on the Season tab', () => {
     expect(screen.queryByTestId('root-admin-season-slot-dialog')).not.toBeInTheDocument();
   });
 
+  it('opens the dialog each action names', async () => {
+    getSeatsMock.mockImplementation(() => new Promise(() => undefined));
+    getGamesMock.mockImplementation(() => new Promise(() => undefined));
+    show(current([slot('week', { placedByWindow: true, windowRefusal: null, bracketSeatCount: 4, placedByConfirmedGames: true })]));
+
+    for (const [action, title] of [['window', 'Week 1: window'], ['seeds', 'Week 1 · Seeds'], ['games', 'Week 1: games']] as const) {
+      await chooseSlotAction('week', action);
+      expect(await screen.findByRole('dialog', { name: title })).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+  });
+
   const complete: SlotStatusMoveConsequenceDto = {
     toStatus: 'COMPLETED', resultsFinal: true, matches: 4, matchesNotDecided: 0, settles: { contests: 9, leagues: 6 }, finishes: { contests: 0, leagues: 0 },
     eventMayStillBeMade: false, eventBecomes: null, undoable: false,
   };
   const live = () => current([slot('week', { ...coveredBy('event-1', 'Week 1'), status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] })]);
 
-  it('asks before a move with what the API says it will do, then sets it and reads the Seasons again', async () => {
+  it('asks before a move with what the API says it will do, then sets it and reads the Seasons and the event again', async () => {
     readMovesMock.mockImplementation(() => ({ data: { moves: [complete] } }));
     setStatusMock.mockImplementation(() => ({ data: { slot: slot('week') } }));
-    show(live());
+    getEventMock.mockImplementation(() => ({ data: { event: { id: 'event-1' } } }));
+    listSeasonsMock.mockImplementation(() => ({ data: { seasons: [live()] } }));
+    renderSeasonSlots(<EventReader />);
+    await waitFor(() => expect(getEventMock).toHaveBeenCalledTimes(1));
 
     await chooseSlotAction('week', 'set-completed');
     const question = await screen.findByRole('dialog', { name: 'Complete Week 1?' });
@@ -207,6 +243,7 @@ describe('A slot\'s actions on the Season tab', () => {
 
     await waitFor(() => expect(setStatusMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'week' }, body: { toStatus: 'COMPLETED' } })));
     await waitFor(() => expect(listSeasonsMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getEventMock).toHaveBeenCalledTimes(2));
   });
 
   it('does not take a move the slot no longer allows once the question opens', async () => {
