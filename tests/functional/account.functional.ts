@@ -132,8 +132,8 @@ describe('SDK Functional: Account Lifecycle', () => {
     const otherSave = await updateUserPreferences({ client: cookieClient, path: { userId: 'me' }, body: { timeFormat: '24H' } });
     expect(otherSave.data.user.colorScheme).toBe('DARK');
 
-    const cleared = await updateUserPreferences({ client: cookieClient, path: { userId: 'me' }, body: { colorScheme: null } });
-    expect(cleared.data.user.colorScheme).toBeUndefined();
+    const back = await updateUserPreferences({ client: cookieClient, path: { userId: 'me' }, body: { colorScheme: 'DEVICE' } });
+    expect(back.data.user.colorScheme).toBe('DEVICE');
   });
 
   it('rejects an Appearance value that is not Match my device, Light or Dark', async () => {

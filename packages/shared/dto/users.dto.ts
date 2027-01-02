@@ -127,9 +127,8 @@ const UserPreferencesUpdateRequestSchema = z.object({
     .describe('Preferred clock display format. Omit to leave unchanged; null to clear it.'),
   colorScheme: z
     .enum([ColorScheme.DEVICE, ColorScheme.LIGHT, ColorScheme.DARK])
-    .nullable()
     .optional()
-    .describe('Appearance: follow the device, light or dark. Omit to leave unchanged; null to clear it.'),
+    .describe('Appearance: follow the device, light or dark. Omit to leave unchanged. There is no clearing it: DEVICE is the choice to follow the device.'),
 }).describe('Preferences update payload. Omitted fields are untouched; null clears a field.');
 export type UserPreferencesUpdateRequest = z.infer<typeof UserPreferencesUpdateRequestSchema>;
 
