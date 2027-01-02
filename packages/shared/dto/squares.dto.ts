@@ -102,6 +102,7 @@ export const SquaresBoardResponseSchema = z.object({
   digits: SquaresDigitsDtoSchema.nullable().describe('The digits; null until they are drawn.'),
   winners: z.array(SquaresWinnerDtoSchema).describe('Each scoring moment\'s winning box so far, by period: empty until the digits are drawn. Frozen once the contest is Final.'),
   entries: z.array(SquaresEntryDtoSchema).describe('The contest\'s entries, by place once Final, else by name.'),
+  claimOpensOnEntryId: z.uuid().nullable().describe('The entry a commissioner\'s choice of whom to claim for opens on when they follow no link to one and have none of their own (`myEntryIds` of the contest read): the first of `entries`. Null when the contest has no entry.'),
   answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
   checkAgainAt: z.iso.datetime().nullable().describe('When to read the board again, always after `answeredAt`: 30 seconds on while boxes can be claimed or cleared by others (the contest is OPEN and the digits are not drawn) and while the contest is live, sooner when the game\'s lock or start comes first, and that lock or start once the digits of an open contest are drawn. Null once the contest is Final: read no more on a timer.'),
 }).describe('A squares contest\'s grid.');

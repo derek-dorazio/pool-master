@@ -78,6 +78,7 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
       { contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys', squadId: 'squad-2', boxCount: 1, claimRefusal, displayPosition: null },
       { contestEntryId: 'entry-1', entryName: 'Morgan’s Madness', squadId: 'squad-1', boxCount: 1, claimRefusal, displayPosition: null },
     ],
+    claimOpensOnEntryId: 'entry-2',
     answeredAt: '2026-04-11T18:00:00.000Z',
     checkAgainAt: null,
     ...overrides,

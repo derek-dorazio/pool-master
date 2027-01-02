@@ -2234,6 +2234,25 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
       .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', });
   });
 
+  const tap = (rules: typeof TIERED_ONE_EACH | typeof BUDGET_TWO, standing: string[], change: string) => previewSetup().service
+    .previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules, sportEventParticipantIds: standing, change });
+
+  it.each([
+    { does: 'adds a tapped row to a tier with room', rules: TIERED_ONE_EACH, standing: ['sep-a'], change: 'sep-d', stands: ['sep-a', 'sep-d'] },
+    { does: 'drops a tapped row it already holds', rules: TIERED_ONE_EACH, standing: ['sep-a', 'sep-d'], change: 'sep-a', stands: ['sep-d'] },
+    { does: 'swaps the pick out of a full tier, as an entry\'s tap does', rules: TIERED_ONE_EACH, standing: ['sep-a', 'sep-d'], change: 'sep-b', stands: ['sep-d', 'sep-b'] },
+    { does: 'takes no one new onto a full budget roster', rules: BUDGET_TWO, standing: ['sep-a', 'sep-b'], change: 'sep-c', stands: ['sep-a', 'sep-b'] },
+  ])('$does', async ({ rules, standing, change, stands }) => {
+    const preview = await tap(rules, standing, change);
+
+    expect(preview.sportEventParticipantIds).toEqual(stands);
+    expect(preview.pickCount).toBe(stands.length);
+  });
+
+  it('answers 422 PARTICIPANT_NOT_IN_EVENT for a tapped row outside the event\'s field', async () => {
+    await expect(tap(TIERED_ONE_EACH, [], 'sep-elsewhere')).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT' });
+  });
+
   it('reads no contest and writes no pick, draw or status', async () => {
     const { service, deps, changeEntryPick, recordDraw, writeStatus } = previewSetup();
 
