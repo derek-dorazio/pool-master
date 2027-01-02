@@ -53,8 +53,8 @@ async function offered(admin: TestUserResult, eventId: string, rowId: string): P
   return body.moves;
 }
 
-async function move(admin: TestUserResult, eventId: string, rowId: string, toStatus: SportEventParticipantStatus) {
-  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${rowId}/status`, headers: admin.headers, payload: { toStatus, note: 'The tour posted the change.' } });
+async function move(admin: TestUserResult, eventId: string, rowId: string, toStatus: SportEventParticipantStatus, note: string | null = 'The tour posted the change.') {
+  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${rowId}/status`, headers: admin.headers, payload: { toStatus, note } });
   expect(res.statusCode).toBe(200);
   return res.json<SetFieldRowStatusResponse>();
 }
@@ -90,7 +90,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
     const admin = await createTestUser({ displayName: 'Field Row Same Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
 
-    expect(await move(admin, season.event.id, rowId, SportEventParticipantStatus.ACTIVE)).toEqual({ sportEventParticipantId: rowId, consequence: null });
+    expect(await move(admin, season.event.id, rowId, SportEventParticipantStatus.ACTIVE, null)).toEqual({ sportEventParticipantId: rowId, consequence: null });
   });
 
   it('refuses a status sent through the grid\'s save with 400, leaving the row as it was', async () => {

@@ -104,7 +104,7 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
     const { service, locked, writeFacts } = setup();
     const missing = setup({ stored: null });
 
-    await service.enter('participant-1', {}, ADMIN, ALONE);
+    await service.enter('participant-1', {}, { ...ADMIN, note: null }, ALONE);
     const noNote = service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null }, ALONE);
 
     await expect(noNote).rejects.toBeInstanceOf(CodedError);
@@ -112,6 +112,14 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
     await expect(missing.service.enter('participant-gone', { nationality: 'SWE' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
     expect(locked).toHaveLength(2);
     expect(writeFacts).not.toHaveBeenCalled();
+  });
+
+  it('refuses a note on an edit of a participant added by hand with 422 ADMIN_OVERRIDE_NOTE_UNUSED, writing nothing: no override would keep it (#4653)', async () => {
+    const { service, opened, writeFacts } = setup({ byHand: true });
+
+    await expect(service.enter('participant-1', { nationality: 'SWE' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_UNUSED', details: { field: 'note' } });
+
+    expect([opened, writeFacts.mock.calls]).toEqual([[], []]);
   });
 
   it('writes a participant added by hand as sent, with no note and no override, as the admin\'s own and not a correction', async () => {

@@ -4,7 +4,7 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus } from '@poolmaster/contract';
+import { type ReleaseCheckFacts, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus } from '@poolmaster/contract';
 import { DAY_MS } from './durations';
 import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming, type SlotEventTiming } from './sport-event-status';
 
@@ -79,17 +79,7 @@ export function nextSlotToStart(
 }
 
 /** One ready check's verdict, which releases it holds when it fails, and the value it was judged on, typed by the check. */
-export type ReleaseCheck = { passed: boolean; holds: ReleaseCheckHold } & (
-  | { key: typeof ReleaseCheckKey.ROUNDS_SCHEDULED; value: number }
-  | { key: typeof ReleaseCheckKey.FIELD_LOADED; value: number }
-  | { key: typeof ReleaseCheckKey.TIERS_ASSIGNED; value: number }
-  | { key: typeof ReleaseCheckKey.TIERS_FILLED; value: number[] }
-  | { key: typeof ReleaseCheckKey.PRICES_ASSIGNED; value: number | null }
-  | { key: typeof ReleaseCheckKey.BRACKET_COMPLETE; value: string[] }
-  | { key: typeof ReleaseCheckKey.SEATS_FILLED; value: { emptySeats: number; unnamedSeedGroups: string[] } }
-  | { key: typeof ReleaseCheckKey.CONTEST_SETUPS_ON; value: number }
-  | { key: typeof ReleaseCheckKey.FORMAT_SCORED; value: CompetitionFormat }
-);
+export type ReleaseCheck = { passed: boolean; holds: ReleaseCheckHold } & ReleaseCheckFacts;
 
 /** How one automatic release attempt ended (#1823). */
 export const ReleaseAttemptOutcome = {

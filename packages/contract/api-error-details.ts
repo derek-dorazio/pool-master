@@ -16,6 +16,7 @@ export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
   ACCOUNT_USERNAME_TAKEN: AccountUsernameRefusalDetails;
   ADMIN_OVERRIDE_NOTE_REQUIRED: AdminOverrideNoteRefusalDetails;
+  ADMIN_OVERRIDE_NOTE_UNUSED: AdminOverrideNoteRefusalDetails;
   CONTEST_ENTRY_NAME_DUPLICATE: EntryNameRefusalDetails;
   CONTEST_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
@@ -64,6 +65,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   ACCOUNT_EMAIL_TAKEN: true,
   ACCOUNT_USERNAME_TAKEN: true,
   ADMIN_OVERRIDE_NOTE_REQUIRED: true,
+  ADMIN_OVERRIDE_NOTE_UNUSED: true,
   CONTEST_ENTRY_NAME_DUPLICATE: true,
   CONTEST_TIEBREAKER_MISSING: true,
   CONTEST_TIEBREAKER_NOT_TAKEN: true,

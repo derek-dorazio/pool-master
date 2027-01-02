@@ -9,10 +9,24 @@ import {
   MemberJoinedTiming,
   StandingsMomentKind,
   DAY_MS,
-  HOUR_MS
+  HOUR_MS,
+  type ReleaseCheck,
+  type Sport,
+  releaseBlockerWords,
+  ContestEventChangeKind,
+  PickWindowScope,
+  DEFAULT_DISPLAY_LOCALE,
+  DigestEventState,
+  EventNoticeStage,
+  BRAND_COLORS,
+  PRODUCT_NAME,
+  colorWithAlpha,
+  PRODUCT_TAGLINE,
+  formatDollars,
+  onlyOne,
+  soleItem,
 } from '@poolmaster/shared/domain';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, EventNoticeStage, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
 
 export type SystemEmailTemplateKey = EmailTemplateKey;
 
@@ -603,8 +617,10 @@ export interface EventStillDraftEmailData {
   startsAt: Date;
   /** Whole days until then, counting a part day as one: 7 down to 1. */
   daysLeft: number;
-  /** What it needs before release, in the release refusal's words; empty when it is ready. */
-  stillNeeded: string[];
+  /** The event's sport, which the words of what it lacks use. */
+  sport: Sport;
+  /** The release checks it still fails; empty when it is ready. */
+  stillNeeded: ReleaseCheck[];
   eventAdminUrl: string;
 }
 
@@ -2171,6 +2187,7 @@ function renderEventStillDraftEmail(
   const neededTitle = displayString('email.eventStillDraft.stillNeeded', undefined, language);
   const ready = displayString('email.eventStillDraft.ready', undefined, language);
   const openEvent = displayString('email.eventStillDraft.openEvent', undefined, language);
+  const stillNeeded = data.stillNeeded.flatMap((check) => releaseBlockerWords(check, data.sport, language));
   return buildMessage(context, {
     templateKey: 'EVENT_STILL_DRAFT',
     subject: displayString('email.eventStillDraft.subject', { event: data.eventName }, language),
@@ -2179,8 +2196,8 @@ function renderEventStillDraftEmail(
     bodyBlocks: [
       paragraph(greeting(data.firstName, language, escapeHtml)),
       paragraph(escapeHtml(intro)),
-      ...(data.stillNeeded.length > 0
-        ? [sectionTitle(neededTitle), `<ul style="margin:0 0 20px;padding-left:20px;font-size:16px;line-height:1.55;color:${EMAIL_THEME.ink};">${data.stillNeeded.map((item) => `<li style="margin:0 0 8px;">${escapeHtml(item)}</li>`).join('')}</ul>`]
+      ...(stillNeeded.length > 0
+        ? [sectionTitle(neededTitle), `<ul style="margin:0 0 20px;padding-left:20px;font-size:16px;line-height:1.55;color:${EMAIL_THEME.ink};">${stillNeeded.map((item) => `<li style="margin:0 0 8px;">${escapeHtml(item)}</li>`).join('')}</ul>`]
         : [paragraph(escapeHtml(ready))]),
       button(openEvent, data.eventAdminUrl),
     ].join(''),
@@ -2188,7 +2205,7 @@ function renderEventStillDraftEmail(
       greeting(data.firstName, language),
       '',
       intro,
-      ...(data.stillNeeded.length > 0 ? ['', `${neededTitle}:`, ...data.stillNeeded.map((item) => `- ${item}`)] : [ready]),
+      ...(stillNeeded.length > 0 ? ['', `${neededTitle}:`, ...stillNeeded.map((item) => `- ${item}`)] : [ready]),
       '',
       `${openEvent}: ${data.eventAdminUrl}`,
     ],
