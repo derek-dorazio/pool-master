@@ -529,7 +529,7 @@ describe('SportLeaguePageService', () => {
     });
     const askedYears: string[][] = [];
     const list = expectDefined(await new SportLeaguePageService({
-      ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, webhooks: { isOn: () => false },
+      ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, webhooks: { isOn: () => false },
       reader: {
         ...makeReader([]),
         readSeasons: () => Promise.resolve([

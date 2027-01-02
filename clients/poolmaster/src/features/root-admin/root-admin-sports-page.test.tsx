@@ -423,16 +423,16 @@ describe('RootAdminSportsPage', () => {
   });
 
   it.each([
-    ['profiles that start with different sources', 'PROFILE_FIRST_SOURCES_DIFFER', { field: 'pricingProfile' }, 'pricingProfile'],
-    ['a tier profile that leaves a playoff tier short', 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', { field: 'platformTierProfileId', tierNumber: 3, teamCount: 2, minTeamCount: 4 }, 'platformTierProfileId'],
-  ] as const)('says a refusal of %s under the field the API names, and not above the form', async (_what, code, details, key) => {
+    ['profiles that start with different sources', 'PROFILE_FIRST_SOURCES_DIFFER', { field: 'pricingProfile' }, 'pricingProfile', displayString('error.PROFILE_FIRST_SOURCES_DIFFER')],
+    ['a tier profile that leaves a playoff tier short', 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', { field: 'platformTierProfileId', tierNumber: 3, teamCount: 2, minTeamCount: 4 }, 'platformTierProfileId', 'Tier 3 would hold too few teams when the playoff field is full: 2, where a playoff tier holds at least 4.'],
+  ] as const)('says a refusal of %s under the field the API names, and not above the form', async (_what, code, details, key, words) => {
     await openSettings();
     updateSportLeagueMock.mockResolvedValue({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.', details } } });
 
     await userEvent.selectOptions(await field('platformTierProfileId'), '6 tiers of 5');
     await save();
 
-    await waitFor(async () => expect(await field(key)).toHaveAccessibleDescription(displayString(`error.${code}`)));
+    await waitFor(async () => expect(await field(key)).toHaveAccessibleDescription(words));
     expect(screen.getByTestId(`${SETTINGS}-message`)).toBeEmptyDOMElement();
   });
 
