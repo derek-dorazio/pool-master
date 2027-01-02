@@ -277,6 +277,40 @@ describe('RootAdminPlansPage', () => {
     expect(screen.getByTestId(`${CAP}-FREE`)).toHaveValue('30');
   });
 
+  it('refuses the feature form when someone else saved first, and saving again still names the version it opened with', async () => {
+    updateSettingsGroupMock.mockResolvedValue({
+      error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Saved since.' } },
+      status: 409,
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-plans-features-row-RECORD_BOOK'));
+    await userEvent.selectOptions(await screen.findByTestId(`${FEATURE}-startsAt`), 'PLATINUM');
+    getSettingsGroupMock.mockResolvedValue({ data: savedGroup(planGroupFixture().value) });
+    const reads = getSettingsGroupMock.mock.calls.length;
+    await userEvent.click(screen.getByTestId(`${FEATURE}-save`));
+    expect(await within(screen.getByTestId(`${FEATURE}-dialog`)).findByText(/Someone else saved these settings first/)).toBeInTheDocument();
+    await waitFor(() => expect(getSettingsGroupMock.mock.calls.length).toBeGreaterThan(reads));
+    await userEvent.click(screen.getByTestId(`${FEATURE}-save`));
+
+    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(2));
+    expect(savedRequest(1).body.expectedUpdatedAt).toBeNull();
+  });
+
+  it('lists the feature at its new plan once the settings are read again', async () => {
+    updateSettingsGroupMock.mockImplementation(({ body }: { body: { value: PlanConfig } }) => {
+      getSettingsGroupMock.mockResolvedValue({ data: savedGroup(body.value) });
+      return Promise.resolve({ data: savedGroup(body.value) });
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-plans-features-row-RECORD_BOOK'));
+    await userEvent.selectOptions(await screen.findByTestId(`${FEATURE}-startsAt`), 'PLATINUM');
+    await userEvent.click(screen.getByTestId(`${FEATURE}-save`));
+
+    await waitFor(() => expect(screen.getByTestId('root-admin-plans-features-row-RECORD_BOOK')).toHaveTextContent('Platinum'));
+  });
+
   it('opens nothing for a link naming a cap that does not exist', async () => {
     renderPage('/?caps-row=NOT_A_CAP');
 

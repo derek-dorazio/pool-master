@@ -134,6 +134,24 @@ async function type(testId: string, value: string) {
 }
 
 const BAND = 'root-admin-expansion-band';
+const NEWER_AT = '2026-11-20T09:00:00.000Z';
+const CONFLICT = 'Someone else saved these settings first, so yours were not saved. Close this and open it again to see theirs.';
+
+/** Refuses every save as overtaken, and has the re-read that follows answer the newer version. */
+function someoneElseSaved() {
+  mocks.updateSettingsGroup.mockResolvedValue({ error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Saved since.' } }, status: 409 });
+  seed({ billing: { ...billingGroup(), updatedAt: NEWER_AT } });
+}
+
+/** Saves, is refused, waits for the newer version to be read, and saves again from the same form. */
+async function saveTwiceAgainstANewerVersion(form: string) {
+  const reads = mocks.getSettingsGroup.mock.calls.length;
+  await userEvent.click(screen.getByTestId(`${form}-save`));
+  expect(await within(screen.getByTestId(`${form}-dialog`)).findByText(CONFLICT)).toBeInTheDocument();
+  await waitFor(() => expect(mocks.getSettingsGroup.mock.calls.length).toBeGreaterThan(reads));
+  await userEvent.click(screen.getByTestId(`${form}-save`));
+  await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(2));
+}
 
 describe('RootAdminPricingPage', () => {
   afterEach(() => {
@@ -295,5 +313,92 @@ describe('RootAdminPricingPage', () => {
     const header = await screen.findByTestId('root-admin-pricing-page-header');
     await waitFor(() => expect(header).toHaveTextContent('Payments are on'));
     expect(header).toHaveTextContent('Never changed: on the starting values');
+  });
+
+  it.each([
+    ['the price form', 'root-admin-plan-price', async () => {
+      await openPrice('PRO');
+      await type('root-admin-plan-price-yearly', '59');
+    }],
+    ['the band form', BAND, async () => {
+      await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+      await type(`${BAND}-price`, '16');
+    }],
+    ['the payments form', 'root-admin-payments', async () => {
+      await userEvent.click(await screen.findByTestId('root-admin-pricing-payments'));
+      await userEvent.click(await screen.findByTestId('root-admin-payments-paymentsEnabled'));
+    }],
+  ])('refuses %s when someone else saved first, and saving again still names the version it opened with', async (_name, form, change) => {
+    seed();
+    renderPage();
+
+    await change();
+    someoneElseSaved();
+    await saveTwiceAgainstANewerVersion(form);
+
+    expect(expectedVersion(0)).toBe(SAVED_AT);
+    expect(expectedVersion(1)).toBe(SAVED_AT);
+  });
+
+  it('lists the saved price once the settings are read again', async () => {
+    seed();
+    mocks.updateSettingsGroup.mockImplementation(({ body }: { body: { value: BillingConfig } }) => {
+      seed({ billing: billingGroup(body.value) });
+      return Promise.resolve({ data: billingGroup(body.value) });
+    });
+    renderPage();
+
+    await openPrice('PRO');
+    await type('root-admin-plan-price-yearly', '59');
+    await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
+
+    await waitFor(() => expect(screen.getByTestId('root-admin-plan-prices-row-PRO')).toHaveTextContent('$59'));
+  });
+
+  it('sends a price a float cannot hold exactly as the nearest cent', async () => {
+    seed();
+    savesAnswer();
+    renderPage();
+
+    await openPrice('PRO');
+    await type('root-admin-plan-price-monthly', '4.35');
+    await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
+
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1));
+    expect(savedValue().planPrices.PRO.monthlyCents).toBe(435);
+  });
+
+  it('refuses a price over the most the API takes, sending nothing', async () => {
+    seed();
+    renderPage();
+
+    await openPrice('PRO');
+    await type('root-admin-plan-price-yearly', '999999999');
+    await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
+
+    expect(await within(screen.getByTestId('root-admin-plan-price-dialog')).findByText(/^Yearly \(\$\) must be at most/)).toBeInTheDocument();
+    expect(mocks.updateSettingsGroup).not.toHaveBeenCalled();
+  });
+
+  it('refuses a band that is not a whole number of entries, sending nothing', async () => {
+    seed();
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-add'));
+    await userEvent.type(screen.getByTestId(`${BAND}-entriesPerContest`), '150.5');
+    await userEvent.type(screen.getByTestId(`${BAND}-price`), '17');
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+
+    expect(await within(screen.getByTestId(`${BAND}-dialog`)).findByText(/whole/)).toBeInTheDocument();
+    expect(mocks.updateSettingsGroup).not.toHaveBeenCalled();
+  });
+
+  it('opens Payments already on when payments are on', async () => {
+    seed({ billing: billingGroup({ ...BILLING, paymentsEnabled: true }) });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-pricing-payments'));
+
+    expect(await screen.findByTestId('root-admin-payments-paymentsEnabled')).toBeChecked();
   });
 });
