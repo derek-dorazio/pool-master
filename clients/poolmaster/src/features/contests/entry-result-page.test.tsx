@@ -494,6 +494,18 @@ describe('A weekly entry\'s page', () => {
 
     await waitFor(() => expect(mocks.getContestEntryStanding).toHaveBeenLastCalledWith(expect.objectContaining({ query: { contestSeasonSlotId: 'contest-slot-race-1' } })));
   });
+
+  it('offers a lineup only the events the API lists results for, in its order, though a third event is also under way', async () => {
+    const events = [event('race-1', { ...REVEALED, name: 'Race 1' }), event('race-2', { ...REVEALED, name: 'Race 2' }), event('race-3', { ...REVEALED, name: 'Race 3' })];
+    renderEntry({
+      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', entryMethod: 'LINEUP', sportEvents: events }),
+      entry: entryDetail({ slots: [{ contestSeasonSlotId: 'contest-slot-race-1', status: 'SUBMITTED', editRefusal: 'LOCKED' }], shownSlotId: 'contest-slot-race-3', resultSlotIds: ['contest-slot-race-3', 'contest-slot-race-1'] }),
+      standing: standingWith(rosterPicks()),
+    });
+
+    const switcher = await screen.findByTestId('entry-result-event-switcher');
+    expect(within(switcher).getAllByRole<HTMLOptionElement>('option').map((option) => option.value)).toEqual(['race-3', 'race-1']);
+  });
 });
 
 describe('How often an entry\'s page reads', () => {

@@ -135,6 +135,7 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
 
     expect((await screen.findAllByTestId(/^contest-entry-pick-entry-1-participant/)).map((pick) => pick.textContent)).toEqual(['Rory McIlroy2', 'Scottie Scheffler1']);
     expect(screen.getByTestId('contest-entry-picks-head-entry-1')).toHaveTextContent(/^GolferTier$/);
+    expect(within(screen.getByTestId('contest-entry-picks-entry-1')).getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual(['Golfer', 'Tier']);
     expect(screen.queryByText('Jon Rahm')).not.toBeInTheDocument();
   });
 
@@ -178,6 +179,7 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
 
     expect(await screen.findByTestId('contest-entry-pick-value-entry-1-match-2')).toHaveTextContent(/^KC$/);
     expect(screen.getByTestId('contest-entry-pick-value-entry-1-match-3')).toHaveTextContent(/^—$/);
+    expect(within(screen.getByTestId('contest-entry-picks-entry-1')).getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual(['Game', 'Your pick']);
     expect(mocks.games).toHaveBeenCalledTimes(1);
     expect(mocks.entry).not.toHaveBeenCalled();
   });

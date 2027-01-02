@@ -1,12 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, GamePicksResponse } from '@/lib/api';
-import { QueryState, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { QueryState, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
 import { useGamePicksQuery } from './use-game-picks';
-
-/** The game, then the pick. */
-const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
 
 /**
  * The viewer's own pick'em entry opened on the entry list (#1751): every game of the week, each
@@ -38,30 +35,25 @@ function WeekPicks({ entryId, sportEventId, weekGames }: { entryId: string; spor
   const picks = new Map(weekGames.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
   const games = pickEmBoardGames(weekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
   return (
-    <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
-      <div className="grid gap-2 px-4 py-2" style={{ gridTemplateColumns: GRID_COLUMNS }}>
-        <Text variant="label">{displayString('page.contests.picksGame')}</Text>
-        <Text align="right" variant="label">{displayString('page.contests.picksYourPick')}</Text>
-      </div>
-      {games.map((game) => {
-        const pick = picks.get(game.id);
-        return (
-          <div
-            className="grid items-baseline gap-2 px-4 py-2"
-            data-testid={`contest-entry-pick-${entryId}-${game.id}`}
-            key={game.id}
-            style={{ gridTemplateColumns: GRID_COLUMNS }}
-          >
-            <div className="min-w-0">
-              <Text as="div" tone="default" truncate>{game.matchup}</Text>
-              <Text as="div" variant="caption">{game.progress}</Text>
-            </div>
-            <Text align="right" data-testid={`contest-entry-pick-value-${entryId}-${game.id}`} size="sm" tone="default" variant="value">
-              {pick ? pickLabel(pick, teamName) : '—'}
-            </Text>
-          </div>
-        );
-      })}
-    </div>
+    <SimpleTable aria-label={displayString('page.contests.picksYourPick')} data-testid={`contest-entry-picks-${entryId}`}>
+      <TableHead>
+        <TableRow>
+          <TableHeaderCell>{displayString('page.contests.picksGame')}</TableHeaderCell>
+          <TableHeaderCell align="right">{displayString('page.contests.picksYourPick')}</TableHeaderCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {games.map((game) => {
+          const pick = picks.get(game.id);
+          return (
+            <TableRow data-testid={`contest-entry-pick-${entryId}-${game.id}`} key={game.id}>
+              {/* The game by its teams, with its result or kickoff as the line under it. */}
+              <TableCell note={{ text: game.progress, tone: 'muted' }}>{game.matchup}</TableCell>
+              <TableCell align="right" data-testid={`contest-entry-pick-value-${entryId}-${game.id}`}>{pick ? pickLabel(pick, teamName) : '—'}</TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </SimpleTable>
   );
 }

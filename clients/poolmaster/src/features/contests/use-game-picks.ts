@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { PickEmMode } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import {
   getGamePicksOptions,
@@ -138,7 +137,8 @@ export function gameSidePick(
       label: team.name,
       shown: { sport: contest.sport, screen: 'pickEm' },
     },
-    number: gamePicks.mode === PickEmMode.CONFIDENCE ? {
+    // A pick carries a number where the API sends numbers to carry (`confidenceValues`, empty where picks carry none).
+    number: gamePicks.confidenceValues.length > 0 ? {
       label: displayString('page.contests.gamesConfidence', { team: team.name }),
       value: game.pick?.confidence ?? null,
       options: confidenceOptions(gamePicks, game),

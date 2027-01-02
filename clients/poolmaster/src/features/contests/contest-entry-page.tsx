@@ -1,7 +1,7 @@
 import { displayString, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { assertNever, ContestEntryMethod, SlotKind, SportEventStatus } from '@poolmaster/contract';
+import { assertNever, ContestEntryMethod, SlotKind } from '@poolmaster/contract';
 import { buildLeagueContestEntryLinkPath, buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import { FilterPicker, PageByRead } from '@/features/shared/ui';
@@ -30,7 +30,8 @@ export function ContestEntryPage() {
   const { contestQuery } = useLiveContestQuery(contestId, () => [...contestEntryReads(contestId), ...leaderboardReads(contestId)]);
   const liveContest = contestQuery.data;
   // Before the entry is read: a withdrawn squares entry is not there to read, and its link still lands on the board.
-  if (liveContest?.entryMethod === ContestEntryMethod.BOXES) return <EntryOnBoard />;
+  const onBoard = liveContest ? beforeEntryIsRead(liveContest.entryMethod) : null;
+  if (onBoard !== null) return onBoard;
 
   return (
     <PageByRead
@@ -50,6 +51,23 @@ export function ContestEntryPage() {
       {({ contest, entry: { entry } }) => <EntryOnSlot contest={contest} entry={entry} key={entryId} />}
     </PageByRead>
   );
+}
+
+/**
+ * Where an entry's link lands before its entry is read, by how the contest's entries are made: an
+ * entry of boxes opens on the board; every other is read first, then drawn on its slot.
+ */
+function beforeEntryIsRead(entryMethod: ContestEntryMethod): ReactNode {
+  switch (entryMethod) {
+    case ContestEntryMethod.BOXES:
+      return <EntryOnBoard />;
+    case ContestEntryMethod.GAME_PICKS:
+    case ContestEntryMethod.BRACKET:
+    case ContestEntryMethod.LINEUP:
+      return null;
+    default:
+      return assertNever(entryMethod, 'entry method');
+  }
 }
 
 /** An entry of boxes, opened on the contest's own page. */
@@ -83,7 +101,7 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
     case ContestEntryMethod.LINEUP:
       return canEdit
         ? <RosterContestEntryPage contest={contest} entry={entry} />
-        : result(<PlayedEventSwitcher contest={contest} onChange={setRequestedSlotId} slot={slot} />);
+        : result(<PlayedEventSwitcher contest={contest} entry={entry} onChange={setRequestedSlotId} slot={slot} />);
     case ContestEntryMethod.BOXES:
       return <EntryOnBoard />;
     default:
@@ -124,12 +142,19 @@ function WeekSwitcher({ contest, entry, onChange, slot }: { contest: ContestDeta
   );
 }
 
-/** The events of a lineup's contest there are results to turn to: those under way or over, and the one shown. */
-function PlayedEventSwitcher({ contest, onChange, slot }: { contest: ContestDetailDto; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
+/**
+ * The events of a lineup's contest the API offers this viewer results for (`resultSlotIds`, #4153),
+ * in its order. Which those are is the API's; here each slot is only looked up by id for its event.
+ */
+function PlayedEventSwitcher({ contest, entry, onChange, slot }: { contest: ContestDetailDto; entry: Pick<ContestEntryDetailDto, 'resultSlotIds'>; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
   const shownEventId = slot?.sportEventId ?? null;
+  const slotById = new Map(contest.coveredSlots.map((covered) => [covered.contestSeasonSlotId, covered]));
+  const eventById = new Map(contest.sportEvents.map((event) => [event.sportEventId, event]));
+  // A lineup is scored event by event, so an event with several slots is offered once.
+  const eventIds = new Set(entry.resultSlotIds.flatMap((slotId) => slotById.get(slotId)?.sportEventId ?? []));
   return (
     <ContestEventSwitcher
-      events={contest.sportEvents.filter((event) => event.status !== SportEventStatus.SCHEDULED || event.sportEventId === shownEventId)}
+      events={[...eventIds].flatMap((sportEventId) => eventById.get(sportEventId) ?? [])}
       onChange={(sportEventId) => {
         // A lineup is scored event by event, so any of the event's slots shows all of it.
         const played = contest.coveredSlots.find((covered) => covered.sportEventId === sportEventId);
