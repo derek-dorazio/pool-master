@@ -35,7 +35,7 @@ export interface JobItemListing {
    */
   saveListed(jobId: string, items: readonly JobItemRequest[], now: Date): Promise<void>;
   /** `BackgroundJobRepository.findItemWaits`: one grouped read. */
-  findWaits(jobIds: readonly string[]): Promise<ReadonlyMap<string, Date>>;
+  findWaits(jobIds: readonly string[], now: Date): Promise<ReadonlyMap<string, Date>>;
 }
 
 export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing {
@@ -122,7 +122,7 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
     });
   }
 
-  async findWaits(jobIds: readonly string[]): Promise<ReadonlyMap<string, Date>> {
+  async findWaits(jobIds: readonly string[], now: Date): Promise<ReadonlyMap<string, Date>> {
     if (jobIds.length === 0) return new Map();
     const groups = await this.prisma.jobItem.groupBy({
       by: ['jobId', 'status'],
@@ -133,7 +133,8 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
     const working = new Set(groups.filter((group) => group.status === JobItemStatus.RUNNING).map((group) => group.jobId));
     const waits = new Map<string, Date>();
     for (const group of groups) {
-      if (group.status === JobItemStatus.QUEUED && !working.has(group.jobId) && group._min.runAt !== null) waits.set(group.jobId, group._min.runAt);
+      // An item already due is work for now, as a running one is: the job is not waiting.
+      if (group.status === JobItemStatus.QUEUED && !working.has(group.jobId) && group._min.runAt !== null && group._min.runAt > now) waits.set(group.jobId, group._min.runAt);
     }
     return waits;
   }

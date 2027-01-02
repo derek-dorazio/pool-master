@@ -33,10 +33,11 @@ export const finishPositionScoringFamily: ScoringFamilyModule = {
 
   liveScores: {
     category: 'RACE',
-    persist(deps, event, result) {
+    persist(deps, event, result, unread) {
       return createRaceResultService(deps.ports, deps.findings, deps.derivations, deps.logger).persistSessionUpdatesForSportEvent(
         event.id,
         result.sessions,
+        unread.sessions,
         deps.providerCode,
       );
     },

@@ -197,7 +197,7 @@ test.describe('the member journey, acts 1-3', () => {
       await page.getByTestId('root-admin-manage-menu-sports').click();
       await expect(page.getByTestId('root-admin-sports-table')).toBeVisible();
       await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues', 'root-admin-customer-leagues-table');
-      await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');
+      await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users', 'root-admin-customer-users-table');
       await expectListPageLoaded(page, '/manage/plans', 'root-admin-plans-page', 'root-admin-plans-caps');
     });
 
@@ -708,11 +708,11 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
     await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues', 'root-admin-customer-leagues-table');
     await filterGridText(page, 'root-admin-customer-leagues-filter-name', run.leagueName);
     await expect(page.getByTestId(`root-admin-customer-leagues-row-${state.leagueId}`)).toBeVisible();
-    await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');
+    await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users', 'root-admin-customer-users-table');
     // Both new users' last names carry the run id.
     await filterGridText(page, 'root-admin-customer-users-filter-name', run.runId);
-    await expect(page.getByTestId(`root-admin-customer-user-${state.commissionerId}`)).toBeVisible();
-    await expect(page.getByTestId(`root-admin-customer-user-${state.memberId}`)).toBeVisible();
+    await expect(page.getByTestId(`root-admin-customer-users-row-${state.commissionerId}`)).toBeVisible();
+    await expect(page.getByTestId(`root-admin-customer-users-row-${state.memberId}`)).toBeVisible();
   });
 
   await test.step('root admin logs out', async () => {
@@ -966,7 +966,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     // Completing the tournament's slot finished its Season and its contest is final, so that year
     // may already be closed and Championships open on the next: read the contest's year itself.
     await page.goto(`/league/${run.leagueCode}/championships/${state.championshipYear}`);
-    await expect(page.getByTestId('championship')).toBeVisible();
+    await expect(page.getByTestId('championship-summary')).toBeVisible();
     await expect(page.getByTestId('championship-progress')).toHaveText(/^[1-9]\d* contests? final$/);
     await expect(page.getByTestId('championship-standings')).toBeVisible();
   });

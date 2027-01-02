@@ -150,7 +150,7 @@ describe('ActivityService', () => {
 
     const listed = await service.list({});
 
-    expect(findItemWaits.mock.calls).toEqual([[['job-1', 'job-2']]]);
+    expect(findItemWaits.mock.calls).toEqual([[['job-1', 'job-2'], NOW]]);
     expect(listed.map(({ job: listedJob, waitingUntil }) => [listedJob.id, waitingUntil])).toEqual([['job-1', until], ['job-2', null], ['job-3', null]]);
   });
 

@@ -36,6 +36,7 @@ import {
   selectSyncProviders,
   updateSportLeague,
   writeSportLeagueProviderIdentityMappings,
+  type ActivityJobDto,
   type Client,
 } from '@poolmaster/contract/sdk';
 import { SportEventStatus } from '@poolmaster/contract';
@@ -450,6 +451,16 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/**
+ * Whether a job has work at `now`: the one rule for waiting until jobs are idle. A job queued for
+ * later has none, and neither has a running job whose items all wait for later, which the API
+ * says by `waitingUntil`.
+ */
+export function hasWorkNow(job: Pick<ActivityJobDto, 'status' | 'runAt' | 'waitingUntil'>, now: number): boolean {
+  if (job.status === 'RUNNING') return job.waitingUntil === null || Date.parse(job.waitingUntil) <= now;
+  return job.status === 'QUEUED' && Date.parse(job.runAt) <= now;
+}
+
 /** Waits until the league's jobs since `since` have run: its own and its events', never another league's. */
 export async function awaitJobsIdle(client: Client, sportLeagueId: string, since: Date, timeoutMs: number): Promise<void> {
   const started = Date.now();
@@ -457,8 +468,7 @@ export async function awaitJobsIdle(client: Client, sportLeagueId: string, since
     const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), 'Read the league\'s Activity');
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
-    // A running job whose items all wait for later (the API says until when) has nothing to run now, as a job queued for later has not.
-    const waiting = jobs.filter((job) => (job.status === 'RUNNING' && (job.waitingUntil === null || Date.parse(job.waitingUntil) <= Date.now())) || (job.status === 'QUEUED' && Date.parse(job.runAt) <= Date.now()));
+    const waiting = jobs.filter((job) => hasWorkNow(job, Date.now()));
     if (waiting.length === 0) return;
     if (Date.now() - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
     await new Promise((resolve) => setTimeout(resolve, 500));

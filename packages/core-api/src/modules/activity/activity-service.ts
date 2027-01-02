@@ -62,7 +62,7 @@ export interface ActivityJob {
   sportEvent: ({ id: string } & EventNameFields) | null;
   /**
    * For a running job whose items are all waiting (#4552): when the earliest of them looks again.
-   * Null for any other job, and for one with an item running: nothing is working on the job until then.
+   * Null for any other job, and for one with an item running or already due: nothing is working on the job until then.
    */
   waitingUntil: Date | null;
   /** Whether a root admin may run it again (#2432): `canRetryBackgroundJob`. */
@@ -179,7 +179,7 @@ export class ActivityService {
     const eventIds = unique(jobs.map((job) => job.sportEventId));
     const [runs, waits, events] = await Promise.all([
       this.deps.syncRuns.findByBackgroundJobIds(jobs.map((job) => job.id)),
-      this.deps.jobs.findItemWaits(jobs.filter((job) => job.status === BackgroundJobStatus.RUNNING).map((job) => job.id)),
+      this.deps.jobs.findItemWaits(jobs.filter((job) => job.status === BackgroundJobStatus.RUNNING).map((job) => job.id), this.deps.now()),
       eventIds.length === 0 ? [] : this.deps.sportEvents.findNames(eventIds),
     ]);
     const eventsById = new Map(events.map((event) => [event.id, event]));

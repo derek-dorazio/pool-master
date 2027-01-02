@@ -42,6 +42,7 @@ import { clearEventPagesJobHandler } from '../../../packages/core-api/src/module
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { JOB_UNIT_OF_WORK, TEST_TUNING, TEST_CDN_TUNING } from '../../support/system-config';
 import { scheduleDoorOf } from '../../support/job-schedule-doors';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -117,7 +118,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
   );
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
   const leagueEventsSync = new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,

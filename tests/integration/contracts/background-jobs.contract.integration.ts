@@ -448,7 +448,7 @@ describeRepositoryContract<JobsWorld>(
     });
 
     describe('BackgroundJobRepository.findItemWaits (#4552)', () => {
-      it('[waiting] [leaves-others] answers the earliest run time of a job whose open items are all queued, and leaves out a job with an item running, one whose items have all ended, one with no items and a job not asked for', async () => {
+      it('[waiting] [leaves-others] answers the earliest run time of a job whose open items are all queued for later, and leaves out a job with an item running, one with an item already due, one whose items have all ended, one with no items and a job not asked for', async () => {
         const { jobs, delivery } = world();
         // One job at a time lists and settles its items, so each claim below takes only that job's.
         const waiting = await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Bravo pool'));
@@ -466,11 +466,13 @@ describeRepositoryContract<JobsWorld>(
         await delivery.items.markSucceeded(named(await claimItems(delivery), 'Ended pool'), NOW, { changedCount: 1 });
         const plain = await queued(jobs);
 
-        const waits = await jobs.findItemWaits([ended, waiting, working, plain]);
+        const waits = await jobs.findItemWaits([ended, waiting, working, plain], NOW);
 
         expect([...waits]).toEqual([[waiting, minutesFromNow(20)]]);
-        expect((await jobs.findItemWaits([notAsked])).get(notAsked)).toEqual(minutesFromNow(5));
-        expect([...await jobs.findItemWaits([])]).toEqual([]);
+        expect((await jobs.findItemWaits([notAsked], NOW)).get(notAsked)).toEqual(minutesFromNow(5));
+        // Once its earliest item is due, the job has work now and is waiting no longer.
+        expect([...await jobs.findItemWaits([waiting, notAsked], minutesFromNow(20))]).toEqual([]);
+        expect([...await jobs.findItemWaits([], NOW)]).toEqual([]);
       });
     });
 

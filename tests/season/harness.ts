@@ -14,7 +14,7 @@ import { noteCreatedContest } from './declared-setups';
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
-import { fetchWaitingOutRateLimit } from '@poolmaster/test-data-documents';
+import { fetchWaitingOutRateLimit, hasWorkNow } from '@poolmaster/test-data-documents';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { LOG_LEVELS, unitDurations } from './unit-durations';
 
@@ -226,8 +226,7 @@ export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
     const now = Date.now();
-    // A running job whose items all wait for later (the API says until when) has nothing to run now, as a job queued for later has not.
-    const waiting = jobs.filter((job) => (job.status === 'RUNNING' && (job.waitingUntil === null || new Date(job.waitingUntil).getTime() <= now)) || (job.status === 'QUEUED' && new Date(job.runAt).getTime() <= now));
+    const waiting = jobs.filter((job) => hasWorkNow(job, now));
     if (waiting.length === 0) return;
     if (now - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
     await sleep(500);

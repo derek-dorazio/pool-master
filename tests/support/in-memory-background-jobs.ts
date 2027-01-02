@@ -227,11 +227,11 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       for (const row of batch) rows.splice(rows.indexOf(row), 1);
       return Promise.resolve(batch.length);
     },
-    findItemWaits: (jobIds) => {
+    findItemWaits: (jobIds, at) => {
       const waits = new Map<string, Date>();
       for (const jobId of jobIds) {
         const open = itemRows.filter((item) => item.jobId === jobId && (item.status === JobItemStatus.QUEUED || item.status === JobItemStatus.RUNNING));
-        if (open.length === 0 || open.some((item) => item.status === JobItemStatus.RUNNING)) continue;
+        if (open.length === 0 || open.some((item) => item.status === JobItemStatus.RUNNING || item.runAt <= at)) continue;
         waits.set(jobId, new Date(Math.min(...open.map((item) => item.runAt.getTime()))));
       }
       return Promise.resolve(waits);

@@ -65,6 +65,7 @@ import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma
 import { scoreOfText } from '../../support/score-text';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 import { scheduleDoorOf } from '../../support/job-schedule-doors';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -86,6 +87,7 @@ const syncVerificationConfig: IngestionScheduleConfig = {
 
 function emptyLiveScorePersistenceResult() {
   return {
+    usedRows: 0,
     updatesReturned: 0,
     updatesPersisted: 0,
     changed: [],
@@ -722,7 +724,7 @@ describe('mock contest feed provider event-first verification', () => {
     registry.register(provider);
     // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
     const fieldWrite = integrationEventDetailWrite();
-    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date());
+    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date());
     const configReader = {
       getConfig: async () => syncVerificationConfig,
     };
@@ -867,7 +869,7 @@ describe('mock contest feed provider event-first verification', () => {
     });
     // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
     const fieldWrite = integrationEventDetailWrite();
-    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date());
+    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date());
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async (result, scope) =>
@@ -1079,7 +1081,7 @@ describe('mock contest feed provider event-first verification', () => {
 
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
     const feeds = new EventFeedSync(registry, {
-      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
+      onEventDetail: async (detail, scope) => ({ ...await persistence.persistEventDetailWithDiagnostics(detail, scope), usedRows: detail.participants.length }),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
     }, () => new Date());
 

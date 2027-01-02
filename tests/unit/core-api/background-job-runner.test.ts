@@ -1,4 +1,4 @@
-import { JobSchedule, JobStartedAs, ProviderSyncStart, BackgroundJobRerunBy, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
+import { type ItemCounts, JobSchedule, JobStartedAs, ProviderSyncStart, BackgroundJobRerunBy, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
 import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import {
   BackgroundJobQueue,
@@ -963,6 +963,34 @@ describe('background job runner (#1440)', () => {
     /** A close that answers `done` items done and each failed part as an item error of `errorType`. */
     const itemsClose = (done: number, errorType: JobErrorType = JobErrorType.OTHER) => (failed: readonly FailedJobPart[]): Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>> =>
       Promise.resolve({ changedCount: done, result: { syncRunId: 'run-1' }, itemErrors: { done, failed: failed.map((part) => ({ name: part.name, errorType, error: String(part.error) })) } });
+
+    /** A league events sync whose close answers what its sync run counted of the provider's rows. */
+    const rowsClose = (feedRows: ItemCounts) => () => Promise.resolve({ changedCount: feedRows.done, result: { syncRunId: 'run-1' }, feedRows });
+
+    it('ends a job whose feed had a row it could not use COMPLETED_WITH_ITEM_ERRORS, as its run, keeping the count on the run alone, and does not queue it again (#4494)', async () => {
+      const { jobs, logger, run } = partsSetup([ok('feed')], rowsClose({ done: 4, failed: 1 }));
+
+      await run();
+
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, attempts: 1, itemErrorCount: 0, changedCount: 4, result: { syncRunId: 'run-1' } });
+      expect(loggedEntries(logger.warn).find((entry) => entry.action === 'backgroundJobs.completedWithItemErrors')?.data).toMatchObject({ itemErrorCount: 1 });
+    });
+
+    it('ends a job whose feed\'s every row was used, and one whose feed had none, SUCCEEDED', async () => {
+      for (const feedRows of [{ done: 4, failed: 0 }, { done: 0, failed: 0 }]) {
+        const { jobs, run } = partsSetup([ok('feed')], rowsClose(feedRows));
+        await run();
+        expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, itemErrorCount: 0 });
+      }
+    });
+
+    it('fails a job not one of whose feed\'s rows could be used, as NO_ITEM_DONE', async () => {
+      const { jobs, runEveryTry } = partsSetup([ok('feed')], rowsClose({ done: 0, failed: 2 }));
+
+      await runEveryTry();
+
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, errorType: JobErrorType.NO_ITEM_DONE, lastError: 'Not one of the 2 rows the provider sent could be used' });
+    });
 
     it('ends a job one part of which failed COMPLETED_WITH_ITEM_ERRORS, with its count and the failed item on its result, and does not queue it again', async () => {
       const { jobs, logger, run, time } = partsSetup([ok('season:a'), failing('season:b'), ok('season:c')], itemsClose(2));

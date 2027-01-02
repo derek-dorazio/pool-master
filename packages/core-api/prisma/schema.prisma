@@ -972,6 +972,7 @@ enum PrismaProviderSyncFindingKind {
   SERIES_GAMES_DO_NOT_FIT
   FEED_RESULT_NOT_APPLIED
   POLL_MISSING
+  SYNC_ROWS_FAILED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -8257,7 +8258,7 @@ model ProviderSyncRun {
   sportLeague    SportLeague?          @relation(fields: [sportLeagueId], references: [id], onDelete: SetNull)
   /// The run's event (#2040); a deleted event leaves its runs, unscoped.
   sportEvent     SportEvent?           @relation(fields: [sportEventId], references: [id], onDelete: SetNull)
-  /// The SYNC_FAILED findings that name this run as their latest failure (#2092).
+  /// The SYNC_FAILED and SYNC_ROWS_FAILED findings that name this run as their latest (#2092, #4494).
   failedFindings ProviderSyncFinding[]
 
   /// The runs in a time window: each provider's finished and failed counts since a moment
@@ -8466,7 +8467,8 @@ model ProviderSyncFinding {
   /// ROUNDS_NOT_SCORED: the rounds), for an EVENT_ROUNDS_MISMATCH the round count its feed
   /// states (#3653), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games, with any the feed sends
   /// past the series' length (#3656), and an event-level FEED_RESULT_NOT_APPLIED finding's results
-  /// that differ from the stored ones (#3798, #3833); null otherwise.
+  /// that differ from the stored ones (#3798, #3833), and a SYNC_ROWS_FAILED finding's rows its
+  /// run could not use (#4494); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no
@@ -8522,12 +8524,12 @@ model ProviderSyncFinding {
   /// it again on the new match if the Games still do not fit.
   /// Source: FK (SportEventRoundMatch). Write: ONCE.
   sportEventRoundMatchId   String?                           @map("sport_event_round_match_id") @db.Uuid
-  /// The sync a SYNC_FAILED finding is about (#2092), and the sync kind a PROVIDER_LOAD_OVERDUE
-  /// finding's late document is of (#3282). Part of the subject; null for every other kind, and
-  /// never null for these two (CHECK provider_sync_findings_sync_kind_check).
+  /// The sync a SYNC_FAILED (#2092) or SYNC_ROWS_FAILED (#4494) finding is about, and the sync kind
+  /// a PROVIDER_LOAD_OVERDUE finding's late document is of (#3282). Part of the subject; null for
+  /// every other kind, and never null for these three (CHECK provider_sync_findings_sync_kind_check).
   /// Source: SYSTEM (the sync or the findings check that raises it). Write: ONCE.
   syncKind                 PrismaProviderSyncKind?           @map("sync_kind")
-  /// The latest run that raised it (a SYNC_FAILED finding's failed run). Not part of the subject.
+  /// The latest run that raised it (a SYNC_FAILED finding's failed run, a SYNC_ROWS_FAILED finding's run with failed rows). Not part of the subject.
   /// Source: FK (ProviderSyncRun). Write: UPDATED.
   syncRunId                String?                           @map("sync_run_id") @db.Uuid
   /// Why an admin waived it; required while WAIVED (a check in the migration).
@@ -8685,7 +8687,9 @@ model BackgroundJob {
   /// How many of the job's items were not done on its latest try (#4476): 0 unless it ended
   /// COMPLETED_WITH_ITEM_ERRORS, or FAILED because not one item was done. A figure beside the
   /// status, never the deciding fact: nothing reads it to work out how the job ended. The items
-  /// themselves, each with why, are on `result` (`itemErrors`, capped; this count carries the rest).
+  /// themselves, each with why, are on `result` (`itemErrors`, capped; this count carries the rest). A feed sync's job
+  /// keeps 0 and its own status: the rows its feed sent are its run's, counted once, on that run's
+  /// `errorCount` (#4494).
   /// Source: SYSTEM (the job runner, from the handler's answer). Write: UPDATED.
   itemErrorCount  Int                             @default(0) @map("item_error_count")
   /// Which step a job with items is at (#4552): null for a type with none (its definition's
