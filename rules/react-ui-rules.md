@@ -997,6 +997,8 @@ Page shapes that are not a template of their own:
   `features/event-pages/components`.
 - **A card with an action** gives it to `Tile` or `PanelCard` as `foot`, as `actionOf` data. The card
   draws it at its bottom left, so the buttons of a `Grid`'s row line up; no page places it.
+  Its title is the card's `title`, in words, with `titleIn` for a card in a named group inside a
+  section; no page writes the heading.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here
 only as an index:

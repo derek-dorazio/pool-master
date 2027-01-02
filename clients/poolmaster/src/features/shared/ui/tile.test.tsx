@@ -86,6 +86,37 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     expect(within(screen.getByTestId("card-foot")).getAllByRole("link").map((link) => link.textContent)).toEqual(["How it works", "Create this contest"]);
   });
 
+  it.each([["tile", Tile], ["panel", PanelCard]] as const)("draws a %s's title itself, above its content: level 3 in a section, level 4 in a named group", (_name, Card) => {
+    const foot = actionOf.goes({ label: "View", to: "/view" });
+    render(
+      <MemoryRouter>
+        <Card foot={foot} title="Survivor"><p>One winner a week</p></Card>
+        <Card eyebrow={{ words: "Season long" }} foot={foot} title="Pick'em" titleIn="group"><p>Every game</p></Card>
+      </MemoryRouter>,
+    );
+
+    const inSection = screen.getByRole("heading", { level: 3, name: "Survivor" });
+    const inGroup = screen.getByRole("heading", { level: 4, name: "Pick'em" });
+    expect(inSection.compareDocumentPosition(screen.getByText("One winner a week"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(inGroup.compareDocumentPosition(screen.getByText("Every game"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText("Season long").compareDocumentPosition(inGroup)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("takes a title only on a card with an action, and only as words", () => {
+    const foot = actionOf.goes({ label: "View", to: "/view" });
+    // @ts-expect-error a titled box with no action of its own is a SectionCard
+    const noAction = <Tile title="Survivor">One</Tile>;
+    // @ts-expect-error the same holds for a panel
+    const panelNoAction = <PanelCard title="Survivor">Two</PanelCard>;
+    // @ts-expect-error the card draws its heading, never the page
+    const drawnTitle = <Tile foot={foot} title={<h3>Survivor</h3>}>Three</Tile>;
+    // @ts-expect-error the small line goes over a title
+    const eyebrowAlone = <Tile eyebrow={{ words: "Season long" }} foot={foot}>Four</Tile>;
+    // @ts-expect-error the panel that opens a page holds the page's own title
+    const photoPanel = <PanelCard photo={{ src: "/football.jpg" }} title="Survivor">Five</PanelCard>;
+    expect([noAction, panelNoAction, drawnTitle, eyebrowAlone, photoPanel]).toHaveLength(5);
+  });
+
   it("draws no foot on a card given none", () => {
     render(<Tile data-testid="card">Survivor</Tile>);
 

@@ -21,7 +21,12 @@ export type ActionInMenu =
 
 /** One action as the pieces that draw it see it, whatever its write's own types. */
 export type DrawnAction = {
+  /** What it is called: a menu row's words, and its button's unless `words` is given. */
   label: string;
+  /** Its button's words, where those on the button are fewer than `label`: "+ Create" for "Create a Survivor contest". */
+  words?: string;
+  /** For what opens in place: whether it is open now, which its button says. */
+  isOpen?: boolean;
   testId: string | undefined;
   /** Drawn as `data-action`, on its button and on its row in a menu. */
   apiAction: ApiAction | undefined;
