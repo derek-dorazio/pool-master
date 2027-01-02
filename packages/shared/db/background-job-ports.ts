@@ -17,6 +17,7 @@ import type {
   JobItem,
   JobItemCounts,
   JobItemRequest,
+  JobItemStatus,
 } from '../domain';
 
 /** How many jobs are on one scope: a sport league's own jobs, or an event's, or neither (#1881, #3309). */
@@ -27,19 +28,29 @@ export type BackgroundJobScopeCount = {
 };
 
 /**
- * One claim of a job: the job, the attempt the claim counted, and the step it was claimed at
- * (#4552). A job's list and its close count their tries apart, so an attempt number is unique only
- * within a step: every write fenced to a claim checks all three, and a list try that outlived its
- * lease can never end the job's close.
+ * What names one try of anything claimed and tried, a job or a job's item: which it is, the attempt
+ * the claim counted and when it started, as the claim's own write answered it (#4495). The start is
+ * only ever compared for equality: it tells a try from one of the same attempt before a root
+ * admin's retry, which counts tries afresh.
  */
-export type BackgroundJobClaim = Pick<BackgroundJob, 'id' | 'attempts' | 'step'>;
+export type TryClaim = Pick<BackgroundJob, 'id' | 'attempts' | 'startedAt'>;
 
-/** One claim of a job item: the item and the attempt the claim counted. */
-export type JobItemClaim = Pick<JobItem, 'id' | 'attempts'>;
+/**
+ * One claim of a job: the job, the attempt the claim counted, the step it was claimed at (#4552)
+ * and when the run it belongs to started (#4495). A job's list and its close count their tries
+ * apart, so an attempt number is unique only within a step; and a root admin's retry counts them
+ * from the start again, so the step and attempt are unique only within a run. Every write fenced to
+ * a claim checks all four: a list try that outlived its lease can never end the job's close, and a
+ * try from before a retry can never end a try made after it.
+ */
+export type BackgroundJobClaim = TryClaim & Pick<BackgroundJob, 'step'>;
+
+/** One claim of a job item. Its try always started: only a claim starts one. */
+export type JobItemClaim = Required<TryClaim>;
 
 /** A claimed item with the job it is an item of: the job's type, payload and start say how it runs and who tries it again. */
 export interface ClaimedJobItem {
-  item: JobItem;
+  item: JobItem & JobItemClaim;
   job: BackgroundJob;
 }
 
@@ -54,7 +65,7 @@ export interface JobItemsEnded {
   firstFailed: FirstFailedJobItem | null;
 }
 
-/** What a root admin's close of a FAILED job did (#3309). */
+/** What a root admin's close of a job that failed, or finished with item errors, did (#3309, #4495). */
 export type BackgroundJobClose =
   | { outcome: 'CLOSED'; job: BackgroundJob }
   | { outcome: 'NOT_FAILED' }
@@ -69,6 +80,17 @@ export interface BackgroundJobPageCursor {
 /** What a retry of a FAILED job did (#2432). */
 export type BackgroundJobRequeue =
   | { outcome: 'REQUEUED'; job: BackgroundJob }
+  | { outcome: 'NOT_FAILED' }
+  | { outcome: 'NOT_FOUND' };
+
+/** What a retry of a job's failed items did (#4495): the job, waiting on `itemsToRun` of them again, or nothing. */
+export type JobItemsRequeue =
+  | { outcome: 'REQUEUED'; job: BackgroundJob; itemsToRun: number }
+  | { outcome: 'NO_FAILED_ITEMS' };
+
+/** What a retry of one failed item did (#4495). */
+export type JobItemRequeue =
+  | { outcome: 'REQUEUED'; job: BackgroundJob; itemsToRun: number }
   | { outcome: 'NOT_FAILED' }
   | { outcome: 'NOT_FOUND' };
 
@@ -87,7 +109,7 @@ export type BackgroundJobRequeue =
  * around a try (`JobTries`) writes through it, so a job and an item are retried, deferred, left
  * waiting and failed by the same code.
  */
-export interface TryDelivery<Claim> {
+export interface TryDelivery<Claim extends TryClaim> {
   /*
    * Each mark is fenced to the claim that ran the try: it writes only while the job is still
    * RUNNING on that attempt, and resolves to whether it did. A try that outran its lease was
@@ -283,20 +305,60 @@ export interface BackgroundJobRepository {
    */
   requeueFailed(jobId: string, now: Date): Promise<BackgroundJobRequeue>;
   /**
-   * A root admin's close of a FAILED job without running it again (#3309): CLOSED, with who closed
-   * it and when. Writes only while the job is FAILED, so two closes close it once, and a close
+   * A root admin's retry of a job's failed items (#4495), on the same job: each FAILED item is
+   * QUEUED again, due at `now` with its tries reset, and the job is RUNNING at step ITEMS from `now`,
+   * so it waits on them and closes again. No item is added or dropped, and one that is done is not
+   * touched. Writes only while the job FAILED or ended COMPLETED_WITH_ITEM_ERRORS and holds a failed
+   * item, so two retries queue each item once. NO_FAILED_ITEMS, writing nothing, for any other job.
+   * It writes two tables, in the caller's unit of work.
+   * Don't use for: a job with no failed item (`requeueFailed`), or one item (`requeueFailedItem`).
+   */
+  requeueFailedItems(jobId: string, now: Date): Promise<JobItemsRequeue>;
+  /**
+   * A root admin's retry of one failed item (#4495), as `requeueFailedItems` but for that item
+   * alone: the job's other failed items stay failed. NOT_FAILED for an item in another status, or
+   * whose job is running or closed; NOT_FOUND when the job has no such item.
+   */
+  requeueFailedItem(item: { jobId: string; itemId: string }, now: Date): Promise<JobItemRequeue>;
+  /**
+   * One job by its id, with its starter (#4495): what a root admin opens. Null when there is none.
+   * Don't use for: the Activity grid (`findActivity`), or its items (`findItems`).
+   */
+  findJob(jobId: string): Promise<BackgroundJob | null>;
+  /**
+   * How many of a job's items are in each status (#4495): one grouped count, for a root admin who
+   * opened the job. Don't use for: how the job ended, which is its status.
+   * Cases:
+   * - counts: each of the job's items is counted in its status
+   * - leaves-others: another job's items are not counted
+   */
+  countItemsByStatus(jobId: string): Promise<JobItemCounts>;
+  /**
+   * A job's items in these statuses (#4495), failed first, then done, running and waiting,
+   * each by name: one read, for a root admin who opened the job.
+   * Cases:
+   * - statuses: the job's items in a listed status, in that order
+   * - leaves-others: another job's items, and this one's in another status, are not in it
+   */
+  findItems(jobId: string, statuses: readonly JobItemStatus[]): Promise<JobItem[]>;
+  /**
+   * A root admin's close of a job that FAILED, or ended COMPLETED_WITH_ITEM_ERRORS (#4495), without
+   * running it again (#3309): CLOSED, with who closed it and when; its items stay as they ended.
+   * Writes only while the job is in one of those, so two closes close it once, and a close
    * after a retry closes nothing. Answers the closed job (with its starter, as Activity reads it),
    * NOT_FAILED for a job in any other status, or NOT_FOUND.
    */
   closeFailed(jobId: string, close: { closedByUserId: string; now: Date }): Promise<BackgroundJobClose>;
   /**
-   * The FAILED jobs of these types still open (#3309), most recently failed first, each with its
+   * The jobs of these types that ended with work undone (`JOB_ENDS_WITH_WORK_UNDONE`: FAILED, or
+   * COMPLETED_WITH_ITEM_ERRORS, #4495) and are still open (#3309), most recently ended first, each with its
    * starter: those no newer job of the same type and subject (`BackgroundJob.subject`, from its typed
    * payload) has since done. A job whose type names no subject stays open until it is run again or
    * closed. Two reads however many: the
-   * failed jobs, then the newest success of each of their subjects. None for no types.
+   * failed jobs, then the newest success (SUCCEEDED) of each of their subjects. None for no types.
    * Cases:
    * - open: a failed job of a listed type with no newer success of its subject is in it
+   * - item-errors: so is one that finished with item errors
    * - leaves-others: a job of another type or status, one a newer success of its subject did, and one whose subject's success is older, are judged apart
    *
    * Don't use for: the Activity grid (`findActivity`, `findAttentionActivity`), or how many are
@@ -304,21 +366,23 @@ export interface BackgroundJobRepository {
    */
   findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]>;
   /**
-   * Which of these subjects have a FAILED job of the type still open, by subject id, judged as
+   * Which of these subjects have a job of the type that ended with work undone still open, by subject id, judged as
    * `findOpenFailedOfTypes` judges one: what a check of those subjects leaves to the failed job's own
    * place on Findings. Two reads however many. None for no subjects.
    * Don't use for: the failed jobs themselves (`findOpenFailedOfTypes`).
    * Cases:
    * - open: a named subject with a failed job of the type and no newer success is in it
+   * - item-errors: so is one whose job finished with item errors
    * - leaves-others: a subject not named, a job of another type or status, and one a newer success did, are not
    */
   findSubjectsWithOpenFailure(type: BackgroundJobType, subject: { kind: BackgroundJobSubjectKind; ids: readonly string[] }): Promise<ReadonlySet<string>>;
   /**
-   * How many FAILED jobs of these types are still open (#3309), as `findOpenFailedOfTypes` judges
+   * How many jobs of these types that ended with work undone are still open (#3309), as `findOpenFailedOfTypes` judges
    * them, per scope (the league and event the job names): what the Findings count reads, without
    * reading the jobs whole. Two reads however many. None for no types.
    * Cases:
    * - open: a failed job of a listed type with no newer success of its subject is counted in its scope
+   * - item-errors: so is one that finished with item errors
    * - leaves-others: a job of another type or status, and one a newer success of its subject did, are not counted
    *
    * Don't use for: the failed jobs themselves (`findOpenFailedOfTypes`), or the failure alert's
@@ -326,23 +390,24 @@ export interface BackgroundJobRepository {
    */
   countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]>;
   /**
-   * Deletes up to `limit` jobs in `status` (SUCCEEDED, COMPLETED_WITH_ITEM_ERRORS or CLOSED) completed before `cutoff`;
+   * Deletes up to `limit` jobs in `status` (SUCCEEDED or CLOSED) completed before `cutoff`;
    * returns how many. One batch per call.
    * Due: retention: a finished job completed before the kept window is deleted.
    */
   deleteBatchCompletedBefore(
-    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS | typeof BackgroundJobStatus.CLOSED,
+    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.CLOSED,
     cutoff: Date,
     limit: number,
   ): Promise<number>;
   /**
-   * Deletes up to `limit` FAILED jobs of these types completed before `cutoff` (#3309): the types
-   * whose next run replaces them. Returns how many. One batch per call.
+   * Deletes up to `limit` jobs of these types that ended with work undone (FAILED, or with item
+   * errors) before `cutoff` (#3309, #4495): the types whose next run replaces them. Returns how many. One batch per call.
    * Due: retention: a failed job completed before the kept window is deleted.
    */
   deleteBatchFailedOfTypesBefore(types: readonly BackgroundJobType[], cutoff: Date, limit: number): Promise<number>;
   /**
-   * One page, after `after`, of FAILED jobs of these types completed before `cutoff`, deleting those
+   * One page, after `after`, of jobs of these types that ended with work undone (FAILED, or with
+   * item errors) before `cutoff`, deleting those
    * no longer open (#3309): a newer job of the same type and subject has since done their work. An
    * open one is kept however old, so a failure that needs a root admin never leaves Findings by age.
    * `next` is where the next page starts; null after the last.

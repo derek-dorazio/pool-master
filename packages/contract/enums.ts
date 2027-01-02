@@ -4355,6 +4355,23 @@ export const ActivityViewOrder = explicitOrder<ActivityView>({
   [ActivityView.ALL]: 1,
 });
 
+/**
+ * What a root admin's retry of a job runs (#4495), by `JobRetryConsequence`: the whole job, or only
+ * the items of it that failed.
+ */
+export const JobRetryRuns = {
+  /** The job itself, with the same input: a job with no items, or one whose list or close threw with no failed item. */
+  WHOLE_JOB: 'WHOLE_JOB',
+  /** Failed items on the same job. Its items that are done are not run again. */
+  FAILED_ITEMS: 'FAILED_ITEMS',
+} as const;
+export type JobRetryRuns = (typeof JobRetryRuns)[keyof typeof JobRetryRuns];
+/** The order the values are declared in. */
+export const JobRetryRunsOrder = explicitOrder<JobRetryRuns>({
+  [JobRetryRuns.WHOLE_JOB]: 0,
+  [JobRetryRuns.FAILED_ITEMS]: 1,
+});
+
 /** Where one background job stands. */
 export const BackgroundJobStatus = {
   /** Waiting for its run time, first time or after a failed try. */
@@ -4365,15 +4382,15 @@ export const BackgroundJobStatus = {
   SUCCEEDED: 'SUCCEEDED',
   /**
    * Its handler finished, and at least one of its items was done and at least one was not (#4476):
-   * each item left undone is on its result with why, and `itemErrorCount` is how many. Nothing runs
-   * it again by itself.
+   * `itemErrorCount` is how many were not, each kept with why as its own row, or on its result for
+   * a job in parts. Nothing runs it again by itself; a root admin retries its failed items (#4495).
    */
   COMPLETED_WITH_ITEM_ERRORS: 'COMPLETED_WITH_ITEM_ERRORS',
   /** The job itself could not do its work: its last try threw, its payload was invalid, or not one of its items was done. */
   FAILED: 'FAILED',
   /**
-   * A FAILED job a root admin closed without running it again (#3309): its failure is known and
-   * needs nothing more. Final; it leaves Findings.
+   * A job that failed, or finished with item errors, which a root admin closed without running it
+   * again (#3309, #4495): its failure is known and needs nothing more. Final; it leaves Findings.
    */
   CLOSED: 'CLOSED',
 } as const;

@@ -98,7 +98,7 @@ function setup({
   const stored: { write: ProviderDocumentWrite; jobs: readonly BackgroundJobRequest[] }[] = [];
   const wake = jest.fn();
   const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP,
-    jobs: { enqueueAll: jest.fn(), enqueueReturning: jest.fn(), requeueFailed: jest.fn() },
+    jobs: { enqueueAll: jest.fn(), enqueueReturning: jest.fn(), requeueFailed: jest.fn(), requeueFailedItems: jest.fn(), requeueFailedItem: jest.fn() },
     currentStart: testCurrentJobStart,
     now: () => NOW,
   });

@@ -1369,6 +1369,10 @@ export const enUS = {
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
     },
+    JobRetryRuns: {
+      WHOLE_JOB: 'The whole job',
+      FAILED_ITEMS: 'The failed items',
+    },
     JobItemsRun: {
       TOGETHER: 'Together',
       IN_TURN: 'In turn',
@@ -1718,7 +1722,9 @@ export const enUS = {
     ACCOUNT_SUSPENDED: 'This account is suspended.',
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
     ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',
-    ACTIVITY_JOB_NOT_FAILED: 'Only a failed job can be run again. Refresh to see where it is now.',
+    ACTIVITY_JOB_ITEM_NOT_FAILED: 'Only a failed item of a finished job can be run again. Refresh to see where it is now.',
+    ACTIVITY_JOB_ITEM_NOT_FOUND: 'That item no longer exists.',
+    ACTIVITY_JOB_NOT_FAILED: 'This job has nothing to run again or close. Refresh to see where it is now.',
     ACTIVITY_JOB_NOT_FOUND: 'That job no longer exists.',
     ADMIN_OVERRIDE_ACTION_NOT_OFFERED: 'That is no longer possible for this entry. Reload to see where it stands.',
     ADMIN_OVERRIDE_NOTE_REQUIRED: 'Add a note saying why you are entering this over the feed.',

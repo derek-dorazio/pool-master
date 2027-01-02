@@ -7,7 +7,7 @@
 
 import type { JobItem as JobItemRow, Prisma } from '@prisma/client';
 import type { ClaimedJobItem, JobItemClaim, JobItemDelivery, JobItemsEnded } from '@poolmaster/shared/db';
-import { fromsInto, JOB_ITEM_INITIAL_STATUS, JOB_ITEM_STATUS_MOVES, JobItemStatus, type JobErrorType, type JobItem, type JobItemRequest, type JobItemStatusMove } from '@poolmaster/shared/domain';
+import { fromsInto, JOB_ITEM_INITIAL_STATUS, JOB_ITEM_STATUS_MOVES, JobItemStatus, RETRY_FAILED_ITEM, type JobErrorType, type JobItem, type JobItemCounts, type JobItemRequest, type JobItemStatusMove } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import type { DueRowClaims } from './due-row-claims';
 import { toBackgroundJob, truncateError } from './prisma-background-job-repository';
@@ -38,7 +38,26 @@ export interface JobItemListing {
   findWaits(jobIds: readonly string[], now: Date): Promise<ReadonlyMap<string, Date>>;
 }
 
-export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing {
+/**
+ * What the record port asks of a job's items (#4495), through the job table's adapter: a root
+ * admin's reads of them, and the items' half of a retry.
+ */
+export interface JobItemRecords {
+  countByStatus(jobId: string): Promise<JobItemCounts>;
+  /** The job's items in these statuses, failed first, then done, running and waiting, each by name. */
+  findOf(jobId: string, statuses: readonly JobItemStatus[]): Promise<JobItem[]>;
+  /** Whether the job has an item with this id. */
+  existsOn(jobId: string, itemId: string): Promise<boolean>;
+  /** Every FAILED item of the job is due again at `now` with its tries reset; answers how many. */
+  requeueFailedOf(jobId: string, now: Date): Promise<number>;
+  /** As `requeueFailedOf`, for one item. */
+  requeueFailedOne(itemId: string, now: Date): Promise<number>;
+}
+
+/** What a retried item's row becomes: due now, its tries counted afresh. Its last error stays until its next try. */
+const retriedAt = (now: Date) => ({ status: RETRY_FAILED_ITEM.to, runAt: now, attempts: 0, leaseUntil: null, completedAt: null });
+
+export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing, JobItemRecords {
   constructor(
     private readonly prisma: ClientFor<'jobQueue'>,
     private readonly claims: DueRowClaims,
@@ -81,8 +100,8 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
         .sort((a, b) => a.runAt.getTime() - b.runAt.getTime() || a.createdAt.getTime() - b.createdAt.getTime())
         .flatMap((row) => {
           const job = jobs.find((each) => each.id === row.jobId);
-          // An item goes with its job (a cascade), so a claimed item's job is there.
-          return job === undefined ? [] : [{ item: toJobItem(row), job: toBackgroundJob(job) }];
+          // An item goes with its job (a cascade), so a claimed item's job is there; and the claim's write set its start.
+          return job === undefined || row.startedAt === null ? [] : [{ item: { ...toJobItem(row), startedAt: row.startedAt }, job: toBackgroundJob(job) }];
         });
     });
   }
@@ -139,7 +158,32 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
     return waits;
   }
 
-  async endedOf(jobId: string): Promise<JobItemsEnded> {
+  async countByStatus(jobId: string): Promise<JobItemCounts> {
+    return (await this.standOf(jobId)).counts;
+  }
+
+  async findOf(jobId: string, statuses: readonly JobItemStatus[]): Promise<JobItem[]> {
+    // The statuses' declared order ends with FAILED, so descending reads the failed ones first.
+    const rows = await this.prisma.jobItem.findMany({ where: { jobId, status: { in: [...statuses] } }, orderBy: [{ status: 'desc' }, { name: 'asc' }, { id: 'asc' }] });
+    return rows.map(toJobItem);
+  }
+
+  async existsOn(jobId: string, itemId: string): Promise<boolean> {
+    return await this.prisma.jobItem.findUnique({ where: { id: itemId, jobId }, select: { id: true } }) !== null;
+  }
+
+  async requeueFailedOf(jobId: string, now: Date): Promise<number> {
+    const { count } = await this.prisma.jobItem.updateMany({ where: { jobId, status: { in: [...RETRY_FAILED_ITEM.from] } }, data: retriedAt(now) });
+    return count;
+  }
+
+  async requeueFailedOne(itemId: string, now: Date): Promise<number> {
+    const { count } = await this.prisma.jobItem.updateMany({ where: { id: itemId, status: { in: [...RETRY_FAILED_ITEM.from] } }, data: retriedAt(now) });
+    return count;
+  }
+
+  /** How a job's items stand, in one grouped statement: the one count the close and a root admin's read both take. */
+  private async standOf(jobId: string): Promise<Omit<JobItemsEnded, 'firstFailed'>> {
     const groups = await this.prisma.jobItem.groupBy({
       by: ['status', 'errorType'],
       where: { jobId },
@@ -155,6 +199,11 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
       if (group.status === JobItemStatus.SUCCEEDED) changedCount += group._sum.changedCount ?? 0;
       if (group.status === JobItemStatus.FAILED && group.errorType !== null) failedKinds.push(...Array.from({ length: group._count._all }, () => group.errorType as JobErrorType));
     }
+    return { counts, changedCount, failedKinds };
+  }
+
+  async endedOf(jobId: string): Promise<JobItemsEnded> {
+    const { counts, changedCount, failedKinds } = await this.standOf(jobId);
     if (counts[JobItemStatus.FAILED] === 0) return { counts, changedCount, failedKinds, firstFailed: null };
     const first = await this.prisma.jobItem.findFirst({
       where: { jobId, status: JobItemStatus.FAILED },
@@ -168,7 +217,7 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
   /**
    * The one writer of a claimed item: `move` (a declared move from RUNNING, or none to only renew
    * the lease) and the columns that go with it, only while the item is still RUNNING on the
-   * claim's attempt.
+   * claim's attempt, started when the claim was made: a retry counts attempts afresh (#4495).
    */
   private async markClaimed(
     claim: JobItemClaim,
@@ -176,7 +225,7 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
     riders: WithoutStatus<Prisma.JobItemUpdateManyMutationInput>,
   ): Promise<boolean> {
     const { count } = await this.prisma.jobItem.updateMany({
-      where: { id: claim.id, status: JobItemStatus.RUNNING, attempts: claim.attempts },
+      where: { id: claim.id, status: JobItemStatus.RUNNING, attempts: claim.attempts, startedAt: claim.startedAt },
       data: { ...riders, ...(move === null ? {} : { status: move.to }) },
     });
     return count === 1;

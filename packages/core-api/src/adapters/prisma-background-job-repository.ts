@@ -4,18 +4,23 @@
  */
 
 import type { BackgroundJob as BackgroundJobRow, Prisma, User } from '@prisma/client';
-import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobDelivery, BackgroundJobFailedWith, JobItemDelivery, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount, BackgroundJobTypeDefinitionReader } from '@poolmaster/shared/db';
+import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobDelivery, BackgroundJobFailedWith, JobItemDelivery, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount, BackgroundJobTypeDefinitionReader, JobItemRequeue, JobItemsRequeue } from '@poolmaster/shared/db';
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
   BackgroundJobStep,
   initialBackgroundJobStep,
+  JOB_ENDS_WITH_WORK_UNDONE,
+  JobItemStatus,
+  RETRY_FAILED_ITEMS_OF_JOB,
   BackgroundJobType,
   CLOSE_FAILED_JOB,
   providerSyncJobTypes,
   REQUEUE_FAILED_JOB,
   type BackgroundJobStatusMove,
   type BackgroundJobStepMove,
+  type JobItem,
+  type JobItemCounts,
   type JobItemRequest,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
@@ -30,7 +35,7 @@ import { toJsonValue } from './prisma-json-value';
 import type { WithoutStatus } from './without-status';
 import type { ClientFor } from '../composition/model-owners';
 import type { DueRowClaims } from './due-row-claims';
-import type { JobItemListing } from './prisma-job-item-repository';
+import type { JobItemListing, JobItemRecords } from './prisma-job-item-repository';
 
 /** A runner's claim: a queued job, or a running one whose lease ran out. */
 const CLAIM: BackgroundJobStatusMove<typeof BackgroundJobStatus.RUNNING> = { from: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.RUNNING };
@@ -43,6 +48,8 @@ const REQUEUE_TRY: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = 
 const LISTED: BackgroundJobStepMove<typeof BackgroundJobStep.ITEMS> = { from: [BackgroundJobStep.LIST], to: BackgroundJobStep.ITEMS };
 const LISTED_NOTHING: BackgroundJobStepMove<typeof BackgroundJobStep.CLOSE> = { from: [BackgroundJobStep.LIST], to: BackgroundJobStep.CLOSE };
 const CLAIM_CLOSE: BackgroundJobStepMove<typeof BackgroundJobStep.CLOSE> = { from: [BackgroundJobStep.ITEMS], to: BackgroundJobStep.CLOSE };
+/** A root admin's retry of its failed items (#4495): it waits on them again. */
+const WAIT_ON_ITEMS_AGAIN: BackgroundJobStepMove<typeof BackgroundJobStep.ITEMS> = { from: [BackgroundJobStep.CLOSE], to: BackgroundJobStep.ITEMS };
 
 /** The starter's columns a job is read with: what screens name a person by. */
 const STARTED_BY_SELECT = { id: true, firstName: true, lastName: true, username: true, email: true } as const;
@@ -60,7 +67,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     /** Which job types are provider syncs (#4422), and which are queued at a step (#4552). */
     private readonly typeDefinitions: Pick<BackgroundJobTypeDefinitionReader, 'allDefinitions' | 'definitionOf'>,
     /** The delivery port of the jobs' items (#4552), on the item table this adapter's owner holds too. */
-    readonly items: JobItemDelivery & JobItemListing,
+    readonly items: JobItemDelivery & JobItemListing & JobItemRecords,
   ) {}
 
   async enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
@@ -257,7 +264,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     const nothing = items.length === 0;
     const move = nothing ? LISTED_NOTHING : LISTED;
     const { count } = await this.prisma.backgroundJob.updateMany({
-      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: { in: [...move.from] } },
+      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, startedAt: claim.startedAt ?? null, step: { in: [...move.from] } },
       // Listed, the job waits on its items and holds no lease; the close's tries are counted afresh.
       data: { step: move.to, itemCount: items.length, ...(nothing ? {} : { leaseUntil: null, attempts: 0 }) },
     });
@@ -332,7 +339,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
 
   async deleteClaimed(claim: BackgroundJobClaim): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.deleteMany({
-      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null },
+      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null, startedAt: claim.startedAt ?? null },
     });
     return count === 1;
   }
@@ -359,6 +366,50 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     return count === 1 ? { outcome: 'REQUEUED', job: toBackgroundJob(row, row.startedBy) } : { outcome: 'NOT_FAILED' };
   }
 
+  async requeueFailedItems(jobId: string, now: Date): Promise<JobItemsRequeue> {
+    const job = await this.waitOnItemsAgain(jobId, {}, now);
+    return job === null ? { outcome: 'NO_FAILED_ITEMS' } : { outcome: 'REQUEUED', job, itemsToRun: await this.items.requeueFailedOf(jobId, now) };
+  }
+
+  async requeueFailedItem({ jobId, itemId }: { jobId: string; itemId: string }, now: Date): Promise<JobItemRequeue> {
+    const job = await this.waitOnItemsAgain(jobId, { id: itemId }, now);
+    if (job !== null) return { outcome: 'REQUEUED', job, itemsToRun: await this.items.requeueFailedOne(itemId, now) };
+    return { outcome: await this.items.existsOn(jobId, itemId) ? 'NOT_FAILED' : 'NOT_FOUND' };
+  }
+
+  /**
+   * The job's half of a retry of its failed items (#4495): one guarded write that puts a finished
+   * job holding a FAILED item (`among` the ones asked for) back to waiting on its items. It starts
+   * the job's run again, so its close's tries count afresh, and `startedAt` tells them from the
+   * tries of the close before (`BackgroundJobClaim`). The write holds the job's row, so a second
+   * retry waits for it and then finds the job running. Null when the job was not moved.
+   */
+  private async waitOnItemsAgain(jobId: string, among: { id?: string }, now: Date): Promise<BackgroundJob | null> {
+    const { count } = await this.prisma.backgroundJob.updateMany({
+      where: {
+        id: jobId,
+        status: { in: [...RETRY_FAILED_ITEMS_OF_JOB.from] },
+        step: { in: [...WAIT_ON_ITEMS_AGAIN.from] },
+        items: { some: { ...among, status: JobItemStatus.FAILED } },
+      },
+      data: { status: RETRY_FAILED_ITEMS_OF_JOB.to, step: WAIT_ON_ITEMS_AGAIN.to, runAt: now, startedAt: now, attempts: 0, leaseUntil: null, completedAt: null, itemErrorCount: 0 },
+    });
+    return count === 1 ? this.findJob(jobId) : null;
+  }
+
+  async findJob(jobId: string): Promise<BackgroundJob | null> {
+    const row = await this.prisma.backgroundJob.findUnique({ where: { id: jobId }, include: { startedBy: { select: STARTED_BY_SELECT } } });
+    return row === null ? null : toBackgroundJob(row, row.startedBy);
+  }
+
+  countItemsByStatus(jobId: string): Promise<JobItemCounts> {
+    return this.items.countByStatus(jobId);
+  }
+
+  findItems(jobId: string, statuses: readonly JobItemStatus[]): Promise<JobItem[]> {
+    return this.items.findOf(jobId, statuses);
+  }
+
   async closeFailed(jobId: string, close: { closedByUserId: string; now: Date }): Promise<BackgroundJobClose> {
     const { count } = await this.prisma.backgroundJob.updateMany({
       where: { id: jobId, status: { in: [...CLOSE_FAILED_JOB.from] } },
@@ -372,7 +423,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
   async findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]> {
     if (types.length === 0) return [];
     const failed = await this.prisma.backgroundJob.findMany({
-      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] } },
+      where: { status: { in: [...JOB_ENDS_WITH_WORK_UNDONE] }, type: { in: [...types] } },
       include: { startedBy: { select: STARTED_BY_SELECT } },
       orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
     });
@@ -383,7 +434,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
   async findSubjectsWithOpenFailure(type: BackgroundJobType, subject: { kind: BackgroundJobSubjectKind; ids: readonly string[] }): Promise<ReadonlySet<string>> {
     if (subject.ids.length === 0) return new Set();
     const failed = await this.prisma.backgroundJob.findMany({
-      where: { status: BackgroundJobStatus.FAILED, type, subjectKind: subject.kind, subjectId: { in: [...subject.ids] } },
+      where: { status: { in: [...JOB_ENDS_WITH_WORK_UNDONE] }, type, subjectKind: subject.kind, subjectId: { in: [...subject.ids] } },
       select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true },
       orderBy: { id: 'asc' },
     });
@@ -394,7 +445,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
   async countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]> {
     if (types.length === 0) return [];
     const failed = await this.prisma.backgroundJob.findMany({
-      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] } },
+      where: { status: { in: [...JOB_ENDS_WITH_WORK_UNDONE] }, type: { in: [...types] } },
       select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true, sportLeagueId: true, sportEventId: true },
       orderBy: { id: 'asc' },
     });
@@ -412,7 +463,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
   async deleteBatchFailedOfTypesBefore(types: readonly BackgroundJobType[], cutoff: Date, limit: number): Promise<number> {
     if (types.length === 0) return 0;
     const batch = await this.prisma.backgroundJob.findMany({
-      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] }, completedAt: { lt: cutoff } },
+      where: { status: { in: [...JOB_ENDS_WITH_WORK_UNDONE] }, type: { in: [...types] }, completedAt: { lt: cutoff } },
       select: { id: true },
       orderBy: { completedAt: 'asc' },
       take: limit,
@@ -431,7 +482,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     if (types.length === 0) return { deleted: 0, next: null };
     const page = await this.prisma.backgroundJob.findMany({
       where: {
-        status: BackgroundJobStatus.FAILED,
+        status: { in: [...JOB_ENDS_WITH_WORK_UNDONE] },
         type: { in: [...types] },
         completedAt: { lt: cutoff },
         ...(after === null ? {} : { OR: [{ completedAt: { gt: after.completedAt } }, { completedAt: after.completedAt, id: { gt: after.id } }] }),
@@ -445,7 +496,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     const next = page.length < limit ? null : { completedAt: last.completedAt, id: last.id };
     const done = await this.doneByNewerSuccess(page);
     if (done.size === 0) return { deleted: 0, next };
-    const { count } = await this.prisma.backgroundJob.deleteMany({ where: { id: { in: [...done] }, status: BackgroundJobStatus.FAILED } });
+    const { count } = await this.prisma.backgroundJob.deleteMany({ where: { id: { in: [...done] }, status: { in: [...JOB_ENDS_WITH_WORK_UNDONE] } } });
     return { deleted: count, next };
   }
 
@@ -474,7 +525,8 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
    * The one writer of a claimed job (#3160): `move` (a declared move from RUNNING, or none to only
    * renew the lease) and the columns that go with it, only while the job is still RUNNING on the
    * claim's attempt and, for a job with items, at the claim's step: a list try and a close try count
-   * their attempts apart, so the attempt alone does not tell them apart (#4552).
+   * their attempts apart, so the attempt alone does not tell them apart (#4552). `startedAt` tells a
+   * try from one of the same attempt before a root admin's retry (#4495).
    * Cases:
    * - plain: a job with no steps is written while its claim's attempt holds
    * - step: a job with items is written only while it is at the step the claim was made at
@@ -485,14 +537,14 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     riders: Omit<WithoutStatus<Prisma.BackgroundJobUpdateManyMutationInput>, 'step'>,
   ): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.updateMany({
-      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null },
+      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null, startedAt: claim.startedAt ?? null },
       data: { ...riders, ...(move === null ? {} : { status: move.to }) },
     });
     return count === 1;
   }
 
   async deleteBatchCompletedBefore(
-    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS | typeof BackgroundJobStatus.CLOSED,
+    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.CLOSED,
     cutoff: Date,
     limit: number,
   ): Promise<number> {
