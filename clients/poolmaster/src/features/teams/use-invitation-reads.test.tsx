@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { useLeagueInvitationsQuery } from './use-league-invitations-query';
-import { useTeamOwnerInvitationsQuery } from './use-team-owner-invitations-query';
+import { teamOwnerInvitationsQueryOptions } from './use-team-owner-invitations-query';
 
 const { listLeagueInvitationsMock, listSquadOwnerInvitationsMock } = vi.hoisted(() => ({
   listLeagueInvitationsMock: vi.fn(),
@@ -27,7 +27,7 @@ describe('a league\'s invitation reads', () => {
     listSquadOwnerInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'invite-1' }] } });
 
     const { result: members } = renderHook(() => useLeagueInvitationsQuery('league-1'), { wrapper });
-    const { result: coOwners } = renderHook(() => useTeamOwnerInvitationsQuery('league-1'), { wrapper });
+    const { result: coOwners } = renderHook(() => useQuery(teamOwnerInvitationsQueryOptions('league-1')), { wrapper });
 
     await waitFor(() => expect(coOwners.current.data).toEqual([{ id: 'invite-1' }]));
     await waitFor(() => expect(members.current.isSuccess).toBe(true));
@@ -37,7 +37,7 @@ describe('a league\'s invitation reads', () => {
 
   it('reads no invitations until the league is known', async () => {
     renderHook(() => useLeagueInvitationsQuery(''), { wrapper });
-    renderHook(() => useTeamOwnerInvitationsQuery(''), { wrapper });
+    renderHook(() => useQuery(teamOwnerInvitationsQueryOptions('')), { wrapper });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(listLeagueInvitationsMock).not.toHaveBeenCalled();
     expect(listSquadOwnerInvitationsMock).not.toHaveBeenCalled();

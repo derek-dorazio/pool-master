@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, Outlet } from 'react-router';
 import { DataMemoryRouter } from '@/test/data-memory-router';
@@ -26,15 +26,12 @@ import {
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { AdminEditTeamPage } from './admin-edit-team-page';
 import { InvitesPage } from './invites-page';
-import { ManageTeamPage } from './manage-team-page';
+import { ManageTeamPage } from './manage-team/manage-team-page';
 import { ManageTeamsPage } from './manage-teams-page';
-import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 
-const deleteLeagueSquadMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
-const inactivateLeagueSquadMock = vi.fn();
 const listLeagueInvitationsMock = vi.fn();
 const listLeagueMembersMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
@@ -43,11 +40,9 @@ const refreshTokenMock = vi.fn();
 const updateLeagueSquadMock = vi.fn();
 
 bindApiMocks({
-  deleteLeagueSquad: deleteLeagueSquadMock,
   getUser: getCurrentUserMock,
   getLeagueByCode: getLeagueByCodeMock,
   getLeagueSquad: getLeagueSquadMock,
-  inactivateLeagueSquad: inactivateLeagueSquadMock,
   listLeagueInvitations: listLeagueInvitationsMock,
   listLeagueMembers: listLeagueMembersMock,
   listLeagueSquads: listLeagueSquadsMock,
@@ -121,7 +116,7 @@ function primeMocks({
 
 afterEach(() => {
   for (const mock of [
-    deleteLeagueSquadMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueSquadMock, inactivateLeagueSquadMock,
+    getCurrentUserMock, getLeagueByCodeMock, getLeagueSquadMock,
     listLeagueInvitationsMock, listLeagueMembersMock, listLeagueSquadsMock, listSquadOwnerInvitationsMock,
     refreshTokenMock, updateLeagueSquadMock,
   ]) {
@@ -294,136 +289,6 @@ describe('Commissioner tools › Teams', () => {
 
     const commissioners = within(await screen.findByTestId('league-settings-commissioners'));
     expect(commissioners.getByRole('link', { name: 'Change' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams');
-  });
-});
-
-describe('Commissioner tools › Manage team', () => {
-  it('shows the team\'s settings, an Edit link and its owners', async () => {
-    primeMocks();
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
-
-    expect(await screen.findByTestId('manage-team-identity')).toHaveTextContent('Second Team');
-    expect(screen.getByTestId('manage-team-identity-meta')).toHaveTextContent('1 ownerActive');
-    expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams/team-2/edit');
-    expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('aria-disabled', 'false');
-    expect(within(screen.getByTestId('manage-team-owners')).getByText('Morgan Member')).toBeInTheDocument();
-    // A team's page sits under Members, and its way back to the list is first in the second row.
-    expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams');
-  });
-
-  it("draws the managed team's icon in its own colour, not the avatar's default yellow", async () => {
-    primeMocks();
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
-
-    const icon = await screen.findByLabelText('Second Team icon');
-    expect(icon).not.toHaveClass('bg-primary/10');
-    expect(icon.className).toMatch(/team-icon-theme-/);
-  });
-
-  it('labels each owner with their league role from the team read, without reading the league roster', async () => {
-    primeMocks();
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-1');
-
-    const owner = within(await screen.findByTestId('my-team-member-user-1'));
-    expect(owner.getByText('Commissioner')).toBeInTheDocument();
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
-    const member = within(await screen.findByTestId('my-team-member-user-2'));
-    expect(member.getByText('Member')).toBeInTheDocument();
-    expect(listLeagueMembersMock).not.toHaveBeenCalled();
-  });
-
-  it('reads only the team it manages, not every team in the league', async () => {
-    primeMocks();
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
-
-    await screen.findByTestId('manage-team-identity');
-    expect(getLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-2' } }));
-    expect(listLeagueSquadsMock).not.toHaveBeenCalled();
-  });
-
-  it('warns that pending owner invitations could not be loaded rather than showing none', async () => {
-    primeMocks();
-    listSquadOwnerInvitationsMock.mockRejectedValue(new Error('Invitations unavailable'));
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
-
-    expect(await screen.findByTestId('manage-team-owners-invitations-error'))
-      .toHaveTextContent('Owner invitations are temporarily unavailable');
-    expect(within(screen.getByTestId('manage-team-owners')).getByText('Morgan Member')).toBeInTheDocument();
-  });
-
-  it('inactivates the squad, named on its button, only after the commissioner confirms', async () => {
-    primeMocks();
-    inactivateLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData({ ...memberTeam, status: SquadStatus.INACTIVE })));
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
-
-    expect(await screen.findByTestId('manage-team-inactivate')).toHaveTextContent('Inactivate Second Team');
-    fireEvent.click(screen.getByTestId('manage-team-inactivate'));
-    expect(inactivateLeagueSquadMock).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByTestId('my-team-confirm-inactivate'));
-
-    await waitFor(() => expect(inactivateLeagueSquadMock).toHaveBeenCalledWith(
-      expect.objectContaining({ path: { id: 'league-1', squadId: 'team-2' } }),
-    ));
-  });
-
-  it('keeps an inactive squad read-only and leaves deleting it to a root admin', async () => {
-    primeMocks();
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-3');
-
-    expect(await screen.findByTestId('manage-team-inactive')).toBeInTheDocument();
-    expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByTestId('manage-team-inactivate')).not.toBeInTheDocument();
-    expect(screen.getByTestId('manage-team-delete')).toBeDisabled();
-    expect(screen.getByTestId('manage-team-danger-zone')).toHaveTextContent('Only a root admin can delete Retired Rockets.');
-  });
-
-  it('lets a root admin delete an inactive team and returns them to the team list', async () => {
-    primeMocks({ isRootAdmin: true });
-    deleteLeagueSquadMock.mockResolvedValue(apiSuccess({ success: true }));
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/team-3');
-
-    fireEvent.click(await screen.findByTestId('manage-team-delete'));
-    fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
-
-    await waitFor(() => expect(deleteLeagueSquadMock).toHaveBeenCalledWith(
-      expect.objectContaining({ path: { id: 'league-1', squadId: 'team-3' } }),
-    ));
-    expect(await screen.findByTestId('admin-teams')).toBeInTheDocument();
-  });
-
-  it('re-reads the league context after deleting a team, so the active team count is current', async () => {
-    primeMocks({ isRootAdmin: true });
-    deleteLeagueSquadMock.mockResolvedValue(apiSuccess({ success: true }));
-
-    const { queryClient } = renderAdmin('/league/BIGDAWGS/admin/teams/team-3');
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-
-    fireEvent.click(await screen.findByTestId('manage-team-delete'));
-    fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
-
-    await screen.findByTestId('admin-teams');
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: leagueContextReadsOfEveryLeague()[0] }),
-    ));
-  });
-
-  it('says the member is not in this league when their squad does not exist, linking back to all members', async () => {
-    primeMocks();
-
-    renderAdmin('/league/BIGDAWGS/admin/teams/missing-team');
-
-    const notFound = await screen.findByTestId('manage-team-not-found');
-    expect(notFound).toHaveTextContent("This member isn't in this league");
-    expect(within(notFound).getByRole('link', { name: 'All members' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams');
   });
 });
 

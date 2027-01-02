@@ -45,10 +45,10 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
     const { LeagueHomePage } = await import('@/features/leagues/league-home-page');
     return { element: <CanonicalLeagueCode><LeagueHomePage /></CanonicalLeagueCode> };
   },
-  leagueMyTeam: () => import('@/features/teams/my-team-page').then((module) => ({ Component: module.MyTeamPage })),
+  leagueMyTeam: () => import('@/features/teams/my-team/my-team-page').then((module) => ({ Component: module.MyTeamPage })),
   leagueMyTeamEdit: () => import('@/features/teams/my-team-edit-page').then((module) => ({ Component: module.MyTeamEditPage })),
   leagueTeams: () => import('@/features/teams/teams-page').then((module) => ({ Component: module.TeamsPage })),
-  leagueTeam: () => import('@/features/teams/team-page').then((module) => ({ Component: module.TeamPage })),
+  leagueTeam: () => import('@/features/teams/team/team-page').then((module) => ({ Component: module.TeamPage })),
   allYears: () => import('@/features/championships/all-years-page').then((module) => ({ Component: module.AllYearsPage })),
   teamAllTime: () => import('@/features/championships/team-all-time-page').then((module) => ({ Component: module.TeamAllTimePage })),
   leagueChampionships: () => import('@/features/championships/championships-redirect').then((module) => ({ Component: module.ChampionshipsRedirect })),
@@ -71,7 +71,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   leaguePlan: () => import('@/features/plans/league-plan/league-plan-page').then((module) => ({ Component: module.LeaguePlanPage })),
   leaguePlanEditLink: () => import('@/features/plans/league-plan/league-plan-page').then((module) => ({ Component: module.LeaguePlanEditRedirect })),
   manageTeams: () => import('@/features/teams/manage-teams-page').then((module) => ({ Component: module.ManageTeamsPage })),
-  manageTeam: () => import('@/features/teams/manage-team-page').then((module) => ({ Component: module.ManageTeamPage })),
+  manageTeam: () => import('@/features/teams/manage-team/manage-team-page').then((module) => ({ Component: module.ManageTeamPage })),
   manageTeamEdit: () => import('@/features/teams/admin-edit-team-page').then((module) => ({ Component: module.AdminEditTeamPage })),
   invites: () => import('@/features/teams/invites-page').then((module) => ({ Component: module.InvitesPage })),
   manageContests: () => import('@/features/contests/manage-contests-page').then((module) => ({ Component: module.ManageContestsPage })),

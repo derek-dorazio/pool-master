@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ContestStatus, ContestType, InvitationState, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
+import { ContestStatus, ContestType, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { Route, Routes } from 'react-router';
@@ -26,11 +26,10 @@ import { getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api
 import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { MemberRouteGuard } from '@/routes/route-guards';
 import { MyTeamEditPage } from './my-team-edit-page';
-import { MyTeamPage } from './my-team-page';
-import { TeamPage } from './team-page';
+import { MyTeamPage } from './my-team/my-team-page';
+import { TeamPage } from './team/team-page';
 
 const createLeagueSquadMock = vi.fn();
-const createSquadOwnerInvitationMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getContestLeaderboardMock = vi.fn();
 const getSquadYearHistoryMock = vi.fn();
@@ -52,13 +51,10 @@ const listLeagueMembersMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
 const listSquadOwnerInvitationsMock = vi.fn();
 const refreshTokenMock = vi.fn();
-const replaceSquadOwnerMock = vi.fn();
-const revokeSquadOwnerInvitationMock = vi.fn();
 const updateLeagueSquadMock = vi.fn();
 
 bindApiMocks({
   createLeagueSquad: createLeagueSquadMock,
-  createSquadOwnerInvitation: createSquadOwnerInvitationMock,
   getUser: getCurrentUserMock,
   getContestLeaderboard: getContestLeaderboardMock,
   getSquadAllTimeHistory: getSquadAllTimeHistoryMock,
@@ -80,8 +76,6 @@ bindApiMocks({
   getLeagueSquad: getLeagueSquadMock,
   listSquadOwnerInvitations: listSquadOwnerInvitationsMock,
   refreshToken: refreshTokenMock,
-  replaceSquadOwner: replaceSquadOwnerMock,
-  revokeSquadOwnerInvitation: revokeSquadOwnerInvitationMock,
   updateLeagueSquad: updateLeagueSquadMock,
 });
 
@@ -108,12 +102,6 @@ function renderTeamRoutes(path = '/league/BIGDAWGS/team') {
   return { ...view, queryClient };
 }
 
-const coOwner = buildLeagueSquadMember({
-  id: 'team-membership-2',
-  userId: 'user-2',
-  user: buildMemberUser({ id: 'user-2', name: 'Jordan Rivers' }),
-});
-
 const rivalTeam = buildLeagueSquad({
   id: 'team-2',
   name: 'Rival Squad',
@@ -125,21 +113,6 @@ const rivalTeam = buildLeagueSquad({
     leagueRole: 'COMMISSIONER',
   })],
 });
-
-const pendingOwnerInvite = {
-  id: 'owner-invite-1',
-  leagueId: 'league-1',
-  squadId: 'team-1',
-  email: 'pending@example.com',
-  status: 'PENDING',
-  canRevoke: true,
-  replacementForUserId: null,
-  invitedBy: 'user-1',
-  inviteCode: 'owner-code-1',
-  expiresAt: '2026-11-01T00:00:00.000Z',
-  createdAt: '2026-10-01T00:00:00.000Z',
-  updatedAt: '2026-10-01T00:00:00.000Z',
-};
 
 function primeTeam({
   isMember = true,
@@ -180,9 +153,9 @@ function primeTeam({
 
 afterEach(() => {
   for (const mock of [
-    createLeagueSquadMock, createSquadOwnerInvitationMock, getCurrentUserMock, getLeagueByCodeMock,
+    createLeagueSquadMock, getCurrentUserMock, getLeagueByCodeMock,
     listLeagueMembersMock, getLeagueSquadMock, listSquadOwnerInvitationsMock, refreshTokenMock,
-    replaceSquadOwnerMock, revokeSquadOwnerInvitationMock, updateLeagueSquadMock,
+    updateLeagueSquadMock,
     getContestLeaderboardMock, listMyContestEntriesMock, listCurrentContestsMock, listContestFinishedYearsMock, getSquadYearHistoryMock, getChampionshipCalendarMock, getSquadAllTimeHistoryMock, getCurrentChampionshipYearMock, getChampionshipMock, listCupsMock, listSquadEnteredContestsMock, listSquadCountedContestsMock, getSquadLatestContestsMock, listRecordsMock, listPerpetualTrophiesMock,
   ]) {
     mock.mockReset();
@@ -195,8 +168,8 @@ describe('My team', () => {
 
     renderTeamRoutes();
 
-    const identity = await screen.findByTestId('my-team-identity');
-    expect(identity).toHaveTextContent('Casey Crushers');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Casey Crushers' })).toBeInTheDocument();
+    const identity = screen.getByTestId('my-team-page-header');
     expect(identity).toHaveTextContent('Your team in Big Dawgs · 1 owner');
     expect(within(screen.getByTestId('my-team-owners')).getByText('Casey Commissioner')).toBeInTheDocument();
     expect(screen.getByTestId('leave-league-section')).toBeInTheDocument();
@@ -217,7 +190,7 @@ describe('My team', () => {
 
     renderTeamRoutes();
 
-    await screen.findByTestId('my-team-identity');
+    await screen.findByRole('heading', { level: 1, name: 'Casey Crushers' });
     expect(screen.queryByTestId('my-team-history-link')).not.toBeInTheDocument();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).not.toContain('/league/BIGDAWGS/history');
   });
@@ -241,10 +214,11 @@ describe('My team', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-league-inactive')).toBeInTheDocument();
-    expect(screen.getByTestId('my-team-edit')).toHaveTextContent('Edit team');
-    expect(screen.getByTestId('my-team-edit')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('textbox', { name: 'Co-owner email' })).toBeDisabled();
+    const edit = await screen.findByTestId('my-team-edit');
+    expect(edit).toHaveTextContent('Edit team');
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    expect(edit).toHaveAccessibleDescription('This league is inactive, so it takes no changes until a commissioner activates it again.');
+    expect(screen.getByTestId('my-team-owners-invite')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('does not offer the name-and-icon form while the viewer\'s squad is still loading, and holds the header\'s place', async () => {
@@ -253,8 +227,8 @@ describe('My team', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-loading')).toBeInTheDocument();
-    expect(screen.getByTestId('my-team-pending-header')).toHaveAttribute('aria-hidden', 'true');
+    expect(await screen.findByTestId('my-team-page-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('my-team-page-header')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByTestId('create-team-page')).not.toBeInTheDocument();
   });
 
@@ -267,7 +241,7 @@ describe('My team', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-error')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(await screen.findByTestId('my-team-page-error')).toHaveTextContent('Try again');
     expect(screen.queryByTestId('create-team-page')).not.toBeInTheDocument();
   });
 
@@ -637,7 +611,7 @@ describe('My team › Create team', () => {
       path: { id: 'league-1' },
       body: { name: 'Ocean Winkers', iconKey: TeamIconKey.CAPTAIN_WINK_OCEAN },
     })));
-    expect(await screen.findByTestId('my-team-identity')).toHaveTextContent('Ocean Winkers');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ocean Winkers' })).toBeInTheDocument();
   });
 
   it('creates the member\'s squad with no name when they leave it blank, so the API names it after them, unique in the league', async () => {
@@ -696,159 +670,6 @@ describe('My team › Create team', () => {
     expect(await screen.findByTestId('my-team-none')).toHaveTextContent("You aren't playing in this league");
     expect(screen.queryByTestId('create-team-page')).not.toBeInTheDocument();
     expect(screen.queryByTestId('leave-league-section')).not.toBeInTheDocument();
-  });
-});
-
-describe('My team › Owners', () => {
-  it('invites a co-owner by email, confirms it, and clears the field', async () => {
-    primeTeam();
-    createSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: { ...pendingOwnerInvite, email: 'friend@example.com' } }));
-
-    renderTeamRoutes();
-
-    const emailField = await screen.findByRole('textbox', { name: 'Co-owner email' });
-    fireEvent.change(emailField, { target: { value: ' friend@example.com ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
-
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent(/^Co-owner invite sent to /);
-    expect(createSquadOwnerInvitationMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { id: 'league-1', squadId: 'team-1' },
-      body: { email: 'friend@example.com' },
-    }));
-    expect(emailField).toHaveValue('');
-  });
-
-  it('says a co-owner who already has an account was added, not invited, since the API seats them at once', async () => {
-    primeTeam();
-    createSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: { ...pendingOwnerInvite, email: 'friend@example.com', status: InvitationState.ACCEPTED } }));
-
-    renderTeamRoutes();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Co-owner email' }), { target: { value: 'friend@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
-
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Co-owner added: friend@example.com');
-  });
-
-  it('shows the reason and keeps the email when a co-owner invite is rejected', async () => {
-    primeTeam();
-    createSquadOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', kind: 'CONFLICT', message: 'That person already belongs to this league.' } },
-    });
-
-    renderTeamRoutes();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Co-owner email' }), { target: { value: 'member@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
-
-    expect(await screen.findByText('That user already belongs to this league.')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Co-owner email' })).toHaveValue('member@example.com');
-  });
-
-  it('replaces another owner with an invitation to the replacement email, but never offers to replace the viewer', async () => {
-    primeTeam({ squads: [buildLeagueSquad({ members: [buildLeagueSquadMember(), coOwner], memberCount: 2 })] });
-    replaceSquadOwnerMock.mockResolvedValue(apiSuccess({
-      invitation: { ...pendingOwnerInvite, email: 'new@example.com', replacementForUserId: 'user-2' },
-    }));
-
-    renderTeamRoutes();
-
-    await screen.findByTestId('my-team-owners');
-    expect(screen.getAllByRole('button', { name: 'Replace owner' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Replace owner' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Replacement owner email' }), { target: { value: 'new@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
-
-    await waitFor(() => expect(replaceSquadOwnerMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { id: 'league-1', squadId: 'team-1', userId: 'user-2' },
-      body: { email: 'new@example.com' },
-    })));
-    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Replacement owner email' })).not.toBeInTheDocument());
-    expect(screen.getByTestId('app-toast')).toHaveTextContent('Owner replaced. Invite sent to new@example.com');
-  });
-
-  it('says a replacement who already has an account took over, not that they were invited', async () => {
-    primeTeam({ squads: [buildLeagueSquad({ members: [buildLeagueSquadMember(), coOwner], memberCount: 2 })] });
-    replaceSquadOwnerMock.mockResolvedValue(apiSuccess({
-      invitation: { ...pendingOwnerInvite, email: 'new@example.com', replacementForUserId: 'user-2', status: InvitationState.ACCEPTED },
-    }));
-
-    renderTeamRoutes();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace owner' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Replacement owner email' }), { target: { value: 'new@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
-
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Owner replaced by new@example.com');
-  });
-
-  it('shows a failed replacement\'s reason and keeps the Replace owner form open with the email', async () => {
-    primeTeam({ squads: [buildLeagueSquad({ members: [buildLeagueSquadMember(), coOwner], memberCount: 2 })] });
-    replaceSquadOwnerMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', kind: 'CONFLICT', message: 'That person is already in this league.' } },
-    });
-
-    renderTeamRoutes();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace owner' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Replacement owner email' }), { target: { value: 'taken@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
-
-    expect(await screen.findByText('That user already belongs to this league.')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Replacement owner email' })).toHaveValue('taken@example.com');
-  });
-
-  it('names each owner without their account id and words pending invites as Pending and Replacement invite', async () => {
-    primeTeam();
-    listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({
-      invitations: [{ ...pendingOwnerInvite, replacementForUserId: 'user-2' }],
-    }));
-
-    renderTeamRoutes();
-
-    const invite = await screen.findByTestId('my-team-owner-invitation-owner-invite-1');
-    expect(invite).toHaveTextContent('Pending · Replacement invite');
-    expect(invite).not.toHaveTextContent('PENDING');
-    expect(screen.getByTestId('my-team-member-user-1')).not.toHaveTextContent('user-1');
-  });
-
-  it('revokes a pending owner invite and says whose was cancelled', async () => {
-    primeTeam();
-    listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [pendingOwnerInvite] }));
-    revokeSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: { ...pendingOwnerInvite, status: 'REVOKED' } }));
-
-    renderTeamRoutes();
-    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
-
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Invite for pending@example.com cancelled');
-  });
-
-  it('shows the reason when revoking a pending owner invite fails', async () => {
-    primeTeam();
-    listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [pendingOwnerInvite] }));
-    revokeSquadOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_PENDING', kind: 'CONFLICT', message: 'That invite was already accepted.' } },
-    });
-
-    renderTeamRoutes();
-
-    expect(await screen.findByText('pending@example.com')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
-
-    expect(await screen.findByText('Only pending co-owner invitations can be revoked.')).toBeInTheDocument();
-    expect(revokeSquadOwnerInvitationMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { id: 'league-1', invitationId: 'owner-invite-1' },
-    }));
-  });
-
-  it('warns that pending owner invitations could not be loaded rather than showing none', async () => {
-    primeTeam();
-    listSquadOwnerInvitationsMock.mockRejectedValue(new Error('Invitations unavailable'));
-
-    renderTeamRoutes();
-
-    expect(await screen.findByTestId('my-team-owners-invitations-error'))
-      .toHaveTextContent('Owner invitations are temporarily unavailable');
   });
 });
 
@@ -973,7 +794,7 @@ describe('Another team\'s page', () => {
   });
 
   it('marks an inactive team Inactive beside its owner count, and says so when nobody owns it', async () => {
-    primeTeam({ squads: [buildLeagueSquad(), { ...rivalTeam, status: 'INACTIVE', members: [] }] });
+    primeTeam({ squads: [buildLeagueSquad(), { ...rivalTeam, status: 'INACTIVE', changeRefusal: 'SQUAD_INACTIVE', members: [], memberCount: 0 }] });
 
     renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
 
@@ -998,7 +819,7 @@ describe('Another team\'s page', () => {
 
     renderTeamRoutes('/league/BIGDAWGS/teams/team-1');
 
-    expect(await screen.findByTestId('my-team-identity')).toHaveTextContent('Casey Crushers');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Casey Crushers' })).toBeInTheDocument();
   });
 
   it('says the member is not in this league when their squad does not exist, linking back to all members', async () => {

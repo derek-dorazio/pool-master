@@ -1,7 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueRole, SquadStatus } from '@poolmaster/contract';
 import { Navigate, useParams } from 'react-router';
-import type { SquadDto } from '@/lib/api';
 import {
   buildLeagueAdminTeamPath,
   buildLeagueTeamPath,
@@ -9,18 +7,18 @@ import {
 } from '@/features/leagues/league-routing';
 import { leagueContextQueryOptions, useLeagueContext } from '@/features/leagues/use-league-context';
 import {
-  Chip,
-  LinkButton,
   Page,
   SectionCard,
   SectionEmpty,
   SectionRow,
   SectionRows,
+  actionOf,
 } from '@/features/shared/ui';
-import { formatOwnerCount, getActiveOwners } from './team-directory';
-import { TeamAvatar } from './team-avatar';
-import { TeamHistoryLink } from './team-history-link';
-import { leagueSquadQueryOptions } from './use-league-squad-query';
+import type { SquadDto } from '@/lib/api';
+import { TeamAvatar } from '../team-avatar';
+import { TeamHistoryLink } from '../team-history-link';
+import { commissionerChip } from '../team-owners/commissioner-chip';
+import { leagueSquadQueryOptions } from '../use-league-squad-query';
 
 /**
  * Another team's page: read-only for every member, with its owners and the way to its
@@ -38,15 +36,14 @@ export function TeamPage() {
     <Page
       failed={displayString('page.teams.manageTeamWeCouldnT')}
       header={({ team }) => ({
-        actions: viewer.managesLeague ? (
-          <LinkButton data-testid="team-page-manage" size="sm" to={buildLeagueAdminTeamPath(leagueCode, team.id)} variant="secondary">
-            {displayString('page.teams.teamManage')}
-          </LinkButton>
-        ) : undefined,
+        actions: viewer.managesLeague
+          ? [actionOf.goes({ label: displayString('page.teams.teamManage'), testId: 'team-page-manage', to: buildLeagueAdminTeamPath(leagueCode, team.id) })]
+          : undefined,
         avatar: <TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />,
         facts: [
-          { kind: 'text', text: formatOwnerCount(team) },
-          ...(team.status === SquadStatus.ACTIVE ? [] : [{ kind: 'status', enumName: 'SquadStatus', value: team.status } as const]),
+          { kind: 'text', text: displayString('page.teams.ownerCount', { count: team.memberCount }) },
+          // Said only of a team that takes no changes; an active team's status is not worth a badge.
+          ...(team.changeRefusal === null ? [] : [{ kind: 'status', enumName: 'SquadStatus', value: team.status } as const]),
         ],
         title: team.name,
       })}
@@ -72,17 +69,12 @@ export function TeamPage() {
 }
 
 function TeamOwnersCard({ team }: { team: SquadDto }) {
-  const owners = getActiveOwners(team);
   return (
     <SectionCard testId="team-page-owners" title={displayString('page.teams.teamOwnersOwners')}>
-      {owners.length ? (
+      {team.members.length ? (
         <SectionRows>
-          {owners.map((owner) => (
-            <SectionRow
-              aside={owner.leagueRole === LeagueRole.COMMISSIONER ? <Chip>{displayString('page.teams.manageTeamsCommissioner')}</Chip> : null}
-              key={owner.userId}
-              name={owner.user.name}
-            />
+          {team.members.map((owner) => (
+            <SectionRow key={owner.userId} name={owner.user.name} nameAddon={commissionerChip(owner.leagueRole)} />
           ))}
         </SectionRows>
       ) : (
