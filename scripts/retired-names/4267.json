@@ -7,7 +7,9 @@
     "MAX_HOME_HEROES": "epic #4236: #4267: LEADING_CONTESTS_MAX",
     "buildTopStandings": "epic #4236: #4267: topStandingsOf, answered by getContestTopStandings",
     "useHeroStandings": "epic #4236: #4267: useContestTopStandingsQuery",
-    "useLeagueContestsQuery": "epic #4236: #4267: useLeagueHomeContestsQuery"
+    "useLeagueContestsQuery": "epic #4236: #4267: useLeagueHomeContestsQuery",
+    "parseCustomPoints": "epic #4236: #4267: the shared form's numbers field",
+    "CustomPointsLimits": "epic #4236: #4267: the request schema"
   },
   "PointsProfileDto": 0,
   "isPickableByLeague": 0,
@@ -16,5 +18,7 @@
   "MAX_HOME_HEROES": 0,
   "buildTopStandings": 0,
   "useHeroStandings": 0,
-  "useLeagueContestsQuery": 0
+  "useLeagueContestsQuery": 0,
+  "parseCustomPoints": 0,
+  "CustomPointsLimits": 0
 }

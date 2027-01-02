@@ -413,10 +413,10 @@ export function buildChampionshipProfiles(overrides: Partial<ChampionshipProfile
       { id: 'b0000000-0000-4000-8000-000000000001', code: 'ALL_CONTESTS', counting: 'ALL_FINISHES', countedContestCount: 5 },
       { id: 'b0000000-0000-4000-8000-000000000002', code: 'CUP_CONTESTS', counting: 'CUP_CONTESTS', countedContestCount: 3 },
     ],
-    finalContestCount: 5,
-    previewEntryCount: 12,
     customPointsMaxPlaces: 50,
     customPointsMax: 1000,
+    finalContestCount: 5,
+    previewEntryCount: 12,
     ...overrides,
   };
 }

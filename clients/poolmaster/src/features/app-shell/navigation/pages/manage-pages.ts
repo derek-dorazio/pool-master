@@ -21,7 +21,7 @@ export const MANAGE_FRAMES = {
 export const MANAGE_PAGES = {
   manageFindings: { path: `${MANAGE}/findings`, guard: 'rootAdmin', title: 'page.pageNames.manageFindings', menuTitle: 'page.pageNames.manageFindingsInMenu', purpose: 'The root admin\'s start page: what the syncs found, the jobs that failed and the emails we could not send, each with what to do about it.' },
   manageStartingSoon: { path: `${MANAGE}/findings/starting-soon`, guard: 'rootAdmin', title: 'page.pageNames.manageStartingSoon' },
-  manageMapFindingParticipant: { path: `${MANAGE}/findings/:findingId/map-participant`, guard: 'rootAdmin', title: 'page.pageNames.manageMapFindingParticipant' },
+  manageMapFindingParticipant: { path: `${MANAGE}/findings/:findingId/map-participant`, guard: 'rootAdmin', title: 'page.pageNames.manageMapFindingParticipant', purpose: 'Maps a participant a feed sent under a name or id we do not know to one of the sport league\'s participants, which resolves the finding.' },
   manageSports: { path: `${MANAGE}/sports`, guard: 'rootAdmin', title: 'page.pageNames.manageSports', menuTitle: 'page.pageNames.manageSportsInMenu' },
   manageProfiles: { path: `${MANAGE}/sports/profiles`, guard: 'rootAdmin', title: 'page.pageNames.manageProfiles' },
   manageChampionshipYears: {
