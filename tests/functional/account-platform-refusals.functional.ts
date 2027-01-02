@@ -143,7 +143,7 @@ describe('Root admin platform refusals (#2687)', () => {
     const tierCopy = await createPlatformTierProfile({
       throwOnError: false,
       client: admin.client,
-      body: { type: 'EQUAL_GROUPS', tierCount: 4, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code: tier.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
+      body: { type: 'EQUAL_GROUPS', tierCount: 4, tierSize: 5, lastTier: 'ALL_REMAINING', code: tier.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
     });
 
     expectFunctionalError(tierCopy, { status: 409, code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN' });

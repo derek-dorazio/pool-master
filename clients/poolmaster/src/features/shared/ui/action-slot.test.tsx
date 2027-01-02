@@ -48,6 +48,20 @@ afterEach(() => {
   setDeviceWidth(PHONE);
 });
 
+describe("an action that changes its words", () => {
+  it("keeps the same button, and so the keyboard's place, when its label changes under one test id", () => {
+    const slot = (label: string) => <MemoryRouter><ActionSlot actions={actionOf.opens({ label, testId: "lifecycle", opens: vi.fn() })} place="row" /></MemoryRouter>;
+    const { rerender } = render(slot("Inactivate"));
+    const button = screen.getByRole("button", { name: "Inactivate" });
+    button.focus();
+
+    rerender(slot("Reactivate"));
+
+    expect(screen.getByRole("button", { name: "Reactivate" })).toBe(button);
+    expect(button).toHaveFocus();
+  });
+});
+
 describe("each builder draws its standard button", () => {
   it("draws edit, create, back and goes as links to their pages, with the button's own word unless a label names another noun", () => {
     setDeviceWidth(DESKTOP);
