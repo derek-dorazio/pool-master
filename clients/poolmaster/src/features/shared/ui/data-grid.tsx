@@ -45,6 +45,7 @@ import {
   type DataGridColumns,
 } from "./data-grid-filters";
 import { useDisplayPreferences } from "./display-preferences";
+import { LinedUpDates } from "./lined-up-dates";
 import { decodeGridState, encodeGridState, gridUrlColumns, type GridUrlState } from "./data-grid-url-state";
 
 /** One search box across the grid's text columns (rules/ux-rules.md §12 rule 7). */
@@ -807,12 +808,14 @@ function DataGridBody<TData>({
                               data-screen={screenOf(cell.column.columnDef.meta?.screen)}
                               key={cell.id}
                             >
-                              <DataGridCell
-                                cell={cell}
-                                gridTestId={tableTestId}
-                                gridUrlKey={urlKey}
-                                rowLink={link && cell.column.id === row.getVisibleCells()[0]?.column.id ? { ...linkProps, to: link } : undefined}
-                              />
+                              <LinedUpDates.Provider value>
+                                <DataGridCell
+                                  cell={cell}
+                                  gridTestId={tableTestId}
+                                  gridUrlKey={urlKey}
+                                  rowLink={link && cell.column.id === row.getVisibleCells()[0]?.column.id ? { ...linkProps, to: link } : undefined}
+                                />
+                              </LinedUpDates.Provider>
                             </td>
                           ))}
                           {hasEndColumn ? (

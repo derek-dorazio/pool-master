@@ -3,6 +3,7 @@ import { ContestStatus, PickOutcome } from "@poolmaster/contract";
 import { DataGrid } from "./data-grid";
 import { PeekCard } from "./details-peek";
 import { FactValue, type Fact } from "./fact-kinds";
+import { LinedUpDates } from "./lined-up-dates";
 import { SimpleTable, TableBody, TableCell, TableRow } from "./simple-table";
 import { TeamLine } from "./team-line";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -70,6 +71,23 @@ export const EveryKind: Story = {
           <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "name" in fact ? fact.name : "", "blank" in fact, "shows" in fact])}>
             <TableCell>{fact.kind}</TableCell>
             <TableCell><FactValue fact={fact} /></TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </SimpleTable>
+  ),
+};
+
+/** A date in a line of words, and in a grid, which pads each part so its rows line up. `DataGrid` provides that to its cells; a page has no way to ask for it. */
+export const DatesInALineAndInAGrid: Story = {
+  render: () => (
+    <SimpleTable>
+      <TableBody>
+        {FACTS.filter((fact) => (fact.kind === "date" || fact.kind === "datetime" || fact.kind === "dateRange") && fact.value !== null).map((fact) => (
+          <TableRow key={fact.kind}>
+            <TableCell>{fact.kind}</TableCell>
+            <TableCell><FactValue fact={fact} /></TableCell>
+            <TableCell><LinedUpDates.Provider value><FactValue fact={fact} /></LinedUpDates.Provider></TableCell>
           </TableRow>
         ))}
       </TableBody>
