@@ -9,12 +9,12 @@
  */
 
 import { ProviderSeasonType, type ProviderDateSpan, type Sport } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { BalldontlieQuery } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
 import { participantFeedId } from './participant-feed-id';
 import { dateSpanQuery, seasonTypeReads, startsInSpan, type DateSpanRequest, type SeasonTypeRequest } from './provider-slot-places';
-import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
 import {
   toPlayoffsEvent,
   toPlayoffsFieldParticipants,
@@ -75,7 +75,7 @@ export interface PlayoffsSource {
    * list takes no season and answers for the league's current Season, the only one the roster sync
    * reads; a season list (the NHL's) is asked for `season`. A league without it has no roster read.
    */
-  roster?(season: number | undefined): Promise<ProviderRosterPlayer[]>;
+  roster?(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>>;
 }
 
 /** A league's playoffs as one event a season. */
@@ -88,7 +88,7 @@ export class PlayoffsReader {
    * like the reader's other reads: a source may have no roster read, and `seasonSlateReader` wires a
    * league's `roster` only where this is defined, so a league without one keeps answering no roster.
    */
-  get roster(): ((season: number | undefined) => Promise<ProviderRosterPlayer[]>) | undefined {
+  get roster(): ((season: number | undefined) => Promise<FeedRows<ProviderRosterPlayer>>) | undefined {
     return this.source.roster?.bind(this.source);
   }
 
@@ -114,6 +114,7 @@ export class PlayoffsReader {
       ...toPlayoffsEvent(this.sport, providerSeasonId, games),
       participants: toPlayoffsFieldParticipants(this.sport, [...games.playIn, ...games.series]),
       games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series), ...toTeamlessGames(games.teamless)],
+      failedRows: [],
     };
   }
 
@@ -152,7 +153,7 @@ export class PlayoffsReader {
   }
 
   /** The scores of a rating window's week event's games (26.4d): every regular-season game of its weeks. */
-  async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<LiveScoreResult> {
+  async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<ProviderLiveScores> {
     return { category: 'GAME', games: toSingleGameScoreUpdates(await this.weekRows(season, weeks)) };
   }
 
@@ -180,7 +181,7 @@ export class PlayoffsReader {
   }
 
   /** Every game of a season's postseason, with its teams, state and score. */
-  async liveScores(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<LiveScoreResult> {
+  async liveScores(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<ProviderLiveScores> {
     const games = await this.postseasonGames(season, seasonTypes);
     return { category: 'GAME', games: toPlayoffsGameScoreUpdates(games) };
   }

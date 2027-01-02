@@ -1,3 +1,4 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { AdminEntryReach } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderSyncFindingAction, SeasonScheduleState, SeasonSlotStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
@@ -210,6 +211,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
 
     expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     expectFunctionalError(noNote, { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    expect(refusedFieldOf(noNote.error?.error)).toBe('note');
     expect(corrected.event.name).toBe('The Override Open');
     expect(standing).toMatchObject({ fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, note, where: { subject: AdminOverrideSubject.EVENT, sportEvent: { id: eventId } }, value: { fact: AdminOverrideFact.EVENT_NAME, name: 'The Override Open' } });
     expect(read.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: null, automaticResettle: null }]);

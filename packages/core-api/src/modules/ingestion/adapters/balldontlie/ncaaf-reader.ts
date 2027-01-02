@@ -6,8 +6,8 @@
  */
 
 import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport, DAY_MS } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient } from './balldontlie-client';
 import { ncaafGameListSchema, ncaafPlayerListSchema, ncaafRankingListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
 import { participantFeedId } from './participant-feed-id';
@@ -60,7 +60,7 @@ export class NcaafReader {
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.gamesOf(season);
     if (games.length === 0) return null;
-    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafScheduledGames(games, this.paths.games) };
+    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafScheduledGames(games, this.paths.games), failedRows: [] };
   }
 
   /**
@@ -69,7 +69,7 @@ export class NcaafReader {
    * their teams as its field.
    */
   slotDetails(season: number, games: readonly NcaafGame[]): SportEventDetail {
-    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafWeekGames(games, this.paths.games) };
+    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafWeekGames(games, this.paths.games), failedRows: [] };
   }
 
   /** Every college football team the vendor lists. */
@@ -83,7 +83,7 @@ export class NcaafReader {
    * through the one roster read. The endpoint lists the vendor's current players and takes no
    * season, so it answers for the league's current Season, the only one the roster sync reads.
    */
-  async roster(): Promise<ProviderRosterPlayer[]> {
+  async roster(): Promise<FeedRows<ProviderRosterPlayer>> {
     // The vendor states a college football player's position code in `position_abbreviation`.
     return readRoster(this.client, this.paths.activePlayers, {}, ncaafPlayerListSchema, (player) => ({
       id: player.id,
@@ -115,7 +115,7 @@ export class NcaafReader {
    * The games of yesterday, today and tomorrow (UTC), with their teams, state and score: the ones
    * that can be live now. The GAME writer links each only to the bracket match whose teams it has.
    */
-  async liveScores(): Promise<LiveScoreResult> {
+  async liveScores(): Promise<ProviderLiveScores> {
     const now = this.now();
     const dates = [now - DAY_MS, now, now + DAY_MS].map((moment) => calendarDate(new Date(moment)));
     const games = await this.client.getAllPages(this.paths.games, { 'dates[]': dates }, ncaafGameListSchema);

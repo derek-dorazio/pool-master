@@ -38,6 +38,8 @@ const TONE_CLASS_NAMES = {
  *
  * - Props that matter: each item's `depth` and `tone` (`heading`, `muted`), and `mark`, a small
  *   tick named on hover (`ChoiceMark`), such as Create contest's sports leagues used this year.
+ * - Don't: use it where each option needs a line to choose by and decides what the page below is
+ *   (`ChoiceCards`), or for a value a form sends (`field.choice`).
  */
 export function ChoiceList({
   "aria-label": ariaLabel,

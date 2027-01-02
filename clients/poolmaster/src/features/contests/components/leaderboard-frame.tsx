@@ -11,12 +11,13 @@ import { contestSchedule } from '../use-contest-schedule';
 export interface FinalStandings {
   /** Every entry on the board, as the API sent them. */
   entries: readonly ContestEntryStandingSummaryDto[];
-  isMine: (entry: ContestEntryStandingSummaryDto) => boolean;
+  /** How many entries the board ranks, as the API counts them. */
+  entryCount: number;
   /** An entry's total as the banner words it. */
   scoreOf: (totalText: string) => string;
 }
 
-function FinalWinners({ entries, isMine, scoreOf }: FinalStandings) {
+function FinalWinners({ entries, entryCount, myFinishes, scoreOf }: FinalStandings & Pick<ContestDetailDto, 'myFinishes'>) {
   return (
     <WinnersBanner
       kind="contest"
@@ -27,7 +28,7 @@ function FinalWinners({ entries, isMine, scoreOf }: FinalStandings) {
         score: { kind: 'text', text: totalText === null ? '' : scoreOf(totalText) },
       }))}
       testId="contest-winners"
-      yourFinish={{ rows: entries.filter(isMine).map(({ position }) => ({ position })), entryCount: entries.length }}
+      yourFinish={{ rows: myFinishes.map((position) => ({ position })), entryCount }}
     />
   );
 }
@@ -94,7 +95,7 @@ export function LeaderboardFrame({
       scheduledEvents={scheduledEvents}
       testId="contest-leaderboard"
     >
-      {isFinal && standings ? <FinalWinners {...standings} /> : null}
+      {isFinal && standings ? <FinalWinners {...standings} myFinishes={contest.myFinishes} /> : null}
       {children}
     </ContestPageFrame>
   );

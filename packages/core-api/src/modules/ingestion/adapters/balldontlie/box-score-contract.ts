@@ -20,7 +20,6 @@
 
 import { z } from 'zod';
 import { SportStat } from '@poolmaster/shared/domain';
-import { balldontliePaginationSchema } from './balldontlie-client';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A whole-number stat column, nullable where the vendor sends null for a stat not kept. */
@@ -108,10 +107,6 @@ const baseballStatRowSchema = z.object({ player: boxScorePlayerSchema.optional()
 /** Soccer names the player, the match and the team by id, with no name. */
 const soccerStatRowSchema = z.object({ player_id: z.number().int().optional(), match_id: z.number().int().optional(), team_id: z.number().int().optional(), ...statShape(SOCCER_COLUMNS) });
 
-function listSchema<Row extends z.ZodType>(row: Row) {
-  return z.object({ data: z.array(row), meta: balldontliePaginationSchema.optional() });
-}
-
 /** Where a box score row's ids are, whichever shape it takes. */
 export interface BoxScoreRowIds {
   gameId: number | undefined;
@@ -126,8 +121,7 @@ export interface BoxScoreEndpoint {
   path: string;
   /** The query parameter that takes the games' ids, as the endpoint names it. */
   gameIdsParam: string;
-  schema: z.ZodType<{ data: Array<Record<string, unknown>>; meta?: { next_cursor?: number | null } }>;
-  /** One row of the list, as `schema` reads it: the fields the contract test holds to the vendor's document. */
+  /** One row of the list: the fields the contract test holds to the vendor's document. */
   rowSchema: z.ZodObject;
   columns: StatColumns;
   ids(row: Record<string, unknown>): BoxScoreRowIds;
@@ -146,7 +140,7 @@ function nestedIds(row: Record<string, unknown>): BoxScoreRowIds {
 }
 
 function nestedEndpoint(path: string, gameIdsParam: string, columns: StatColumns, row: z.ZodObject): BoxScoreEndpoint {
-  return { path, gameIdsParam, schema: listSchema(row), rowSchema: row, columns, ids: nestedIds };
+  return { path, gameIdsParam, rowSchema: row, columns, ids: nestedIds };
 }
 
 /**
@@ -164,7 +158,6 @@ export const BOX_SCORE_ENDPOINTS: Readonly<Record<string, BoxScoreEndpoint>> = {
   mlb: {
     path: BALLDONTLIE_PATHS.mlb.stats,
     gameIdsParam: 'game_ids[]',
-    schema: listSchema(baseballStatRowSchema),
     rowSchema: baseballStatRowSchema,
     columns: BASEBALL_COLUMNS,
     ids: (row) => {
@@ -181,7 +174,6 @@ function soccerEndpoint(path: string, gameIdsParam: string): BoxScoreEndpoint {
   return {
     path,
     gameIdsParam,
-    schema: listSchema(soccerStatRowSchema),
     rowSchema: soccerStatRowSchema,
     columns: SOCCER_COLUMNS,
     ids: (row) => {

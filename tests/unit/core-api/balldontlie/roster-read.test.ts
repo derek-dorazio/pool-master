@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { BalldontlieContractError, type BalldontlieClient } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
+import { ProviderCode, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import type { BalldontlieClient } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { readRoster, type VendorRosterRow } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/roster-read';
+import { expectDefined } from '../../../support/expect-defined';
 
 /**
  * The one roster mapping every league's roster read goes through (#2777): a vendor player, in the
@@ -20,10 +22,11 @@ const row = (overrides: Partial<VendorRosterRow> = {}): VendorRosterRow => ({
 
 /** One vendor player already in the shared row's fields, read as a one-player page. */
 const pageSchema = z.object({ data: z.array(z.custom<VendorRosterRow>()) });
-const toProviderRosterPlayer = async (player: VendorRosterRow, path: string) => {
-  const client = { getAllPages: async () => [player] } as Pick<BalldontlieClient, 'getAllPages'>;
-  return (await readRoster(client as BalldontlieClient, path, {}, pageSchema, (each) => each))[0];
+const readOne = async (player: VendorRosterRow, path: string) => {
+  const client = { getAllRows: async () => ({ rows: [player], unread: [] }) } as Pick<BalldontlieClient, 'getAllRows'>;
+  return readRoster(client as BalldontlieClient, path, {}, pageSchema, (each) => each);
 };
+const toProviderRosterPlayer = async (player: VendorRosterRow, path: string) => expectDefined((await readOne(player, path)).rows[0]);
 
 describe('the shared roster read', () => {
   it('maps a player to their feed id, full name, team feed id and name, and position code', async () => {
@@ -53,9 +56,10 @@ describe('the shared roster read', () => {
     expect(await toProviderRosterPlayer(row(), PATH)).not.toHaveProperty('teamsUnstated');
   });
 
-  it('refuses a player with no id, or no name, as a broken reply naming the endpoint', async () => {
-    await expect(toProviderRosterPlayer(row({ id: undefined }), PATH)).rejects.toThrow(BalldontlieContractError);
-    await expect(toProviderRosterPlayer(row({ id: undefined }), PATH)).rejects.toThrow(/no id/);
-    await expect(toProviderRosterPlayer(row({ firstName: '', lastName: undefined }), PATH)).rejects.toThrow(/no name/);
+  it('answers a player with no id, or no name, as a failed row saying which, and no roster player (#4494)', async () => {
+    const failed = { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, providerCode: ProviderCode.BALLDONTLIE };
+
+    await expect(readOne(row({ id: undefined }), PATH)).resolves.toEqual({ rows: [], failedRows: [{ ...failed, error: 'a player has no id' }] });
+    await expect(readOne(row({ firstName: '', lastName: undefined }), PATH)).resolves.toEqual({ rows: [], failedRows: [{ ...failed, externalId: '175', error: 'a player has no name' }] });
   });
 });

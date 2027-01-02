@@ -12,7 +12,7 @@ describe('Text', () => {
     expect(text).not.toHaveAttribute('data-tone');
   });
 
-  it.each(['default', 'muted', 'danger', 'primary', 'onInverseMuted'] as const)('says the %s tone it was given', (tone) => {
+  it.each(['default', 'muted', 'danger', 'accent', 'onInverseMuted'] as const)('says the %s tone it was given', (tone) => {
     render(<Text tone={tone} variant="meta">Line</Text>);
 
     expect(screen.getByText('Line')).toHaveAttribute('data-tone', tone);

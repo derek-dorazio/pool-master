@@ -68,7 +68,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     expect(SuccessResponseSchema.safeParse(confirmed.data).success).toBe(true);
 
     expectFunctionalError(
-      await refreshToken({ throwOnError: false, client: createCookieSessionClient(user.login.tokens) }),
+      await refreshToken({ throwOnError: false, client: createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }) }),
       { status: 401, code: 'INVALID_REFRESH_TOKEN' },
     );
     expectFunctionalError(

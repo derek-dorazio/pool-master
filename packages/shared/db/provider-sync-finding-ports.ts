@@ -175,8 +175,8 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfEventAndMatch(question: OfEvent & { sportEventRoundMatchId: string }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these matches (#3656): the series a score sync found its Games fit. */
   resolveOpenOfEventMatches(question: OfEventAtProvider & { sportEventRoundMatchIds: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
-  resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; provider: ProviderRowRef; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  /** One sync's findings about its own outcome (#2092, #4494), of these kinds: its league, its event (null for a league's events sync), Provider and sync kind. */
+  resolveOpenOfSyncRun(question: { kinds: readonly ProviderSyncFindingKind[]; sportLeagueId: string; sportEventId: string | null; provider: ProviderRowRef; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings about one sync kind in these leagues (#3282): the leagues a load of the kind is for. */
   resolveOpenOfLeaguesAtSyncKind(question: OpenOfKind & { provider: ProviderRowRef; sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
   /**

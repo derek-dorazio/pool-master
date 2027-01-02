@@ -248,8 +248,9 @@ that folder: the contract package's build leaves it out, it has its own entry
   `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
   options is for a component that needs the data and is not a section, a page frame or a grid;
-  a page whose header names what is read gives its reads to `Page` the same way (#4242), and until
-  the grid takes `reads` (#4246) a list uses `QueryState`.
+  a page whose header names what is read gives its reads to `Page` the same way (#4242), a dialog whose
+  choices are read only when it opens gives them to `FormDialog` (#4583), and until the grid
+  takes `reads` (#4246) a list uses `QueryState`.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
@@ -318,7 +319,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
-  inside the question while that is open. A `Switch` given `action` saves its own flip the same
+  inside the question while that is open, unless the definition has `rereadsWhenRefused`: the
+  reread may take the row away, so the question closes and the app-level message gives the reason
+  (a button or a menu row only; a form always shows its refusal on the form).
+  A `Switch` given `action` saves its own flip the same
   way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
   `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
   shows where it is going, sends the presses of its group one at a time in the order pressed
@@ -811,6 +815,16 @@ Everything else has one home, and it is never a second copy:
 - Inline styles are reserved for genuinely dynamic values that cannot be
   represented by class names or CSS variables, such as measured positions,
   animation transforms, and third-party widget geometry.
+- **Words are gold only on navy** (#4585). On a page or a card, in light and dark mode, words take
+  the text colour, and words that are a link are underlined where nothing else says so. The gold fill (`bg-primary`,
+  `border-primary`) is not among the theme's text colours, so `text-primary` is no class; the
+  `accent` tone of `Text` and `Heading` is gold on navy and the text colour elsewhere. A piece
+  that paints its own navy ground says so with `data-surface="inverse"`.
+- **The full yellow on a light surface is for a drawn mark, never words** (#4585): an icon
+  (`Icon`'s `accent` tone) or a numeral (`AccentMark`, inside the shared layer), always beside
+  words that say the same. It is too pale for the 4.5:1 rule, so it is never the only way a fact is
+  said. The one exception is a standings count that opens what it counts, yellow by the owner's
+  choice, with its button saying the count to a screen reader.
 - New reusable theme tokens belong in the theme/shared UI layer before feature
   code consumes them.
 - The `poolmaster/no-raw-theme-colors` ESLint rule guards raw Tailwind colour-scale
@@ -843,8 +857,7 @@ Everything else has one home, and it is never a second copy:
   `page`, `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so no page types a heading's font, size or
   `title-card` class string by hand. Small labels over a title are `Eyebrow`, in label blue (`text-label`),
   or `tone="inverse"` on a navy panel (a `Tile` with `variant="inverse"` or `"inverseDeep"`, never hand-built). The gold pill is a `Chip` with `tone="brand"` (`asChild` when it is a link), and the outlined uppercase tagline pill is a `StatusBadge` with `tone="brandOutline"`. The selected tab is `bg-selected`. A leaderboard's total is a `DataGrid` column of the
-  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid, and in
-  `squad-standing-columns.tsx` until that page moves onto the kind), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
+  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
   `variant`), and a dropdown menu entry is a `DropdownMenuItem`. A `Button`, `LinkButton` or `DropdownMenuItem`
@@ -857,7 +870,7 @@ Everything else has one home, and it is never a second copy:
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
   (a small aside such as a timestamp), `label` (a column header or field caption, the muted
   eyebrow look), `value` (a number, with lined-up digits) or `strong` (a name that leads its
-  row), with an optional `tone` (`muted`, `danger`, `primary`), `weight` (`normal`,
+  row), with an optional `tone` (`muted`, `danger`, `accent`), `weight` (`normal`,
   `medium`, `semibold`, `bold`) and `size` (`inherit` keeps a name inside a larger line at that
   line's size). The header's display type (`wordmark`, `nav`, `displayLabel`,
   `display`) and its dark-band tones are `Text` variants too, and `hoverTone` gives a link its

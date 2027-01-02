@@ -7,7 +7,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemText,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './dropdown-menu';
@@ -17,7 +16,6 @@ function TestMenu({ name, onPick = () => undefined }: { name: string; onPick?: (
     <DropdownMenu>
       <DropdownMenuTrigger shape="pill" testId={`${name}-trigger`}>{name}</DropdownMenuTrigger>
       <DropdownMenuContent testId={`${name}-menu`} width="md">
-        <DropdownMenuLabel>Choices</DropdownMenuLabel>
         <DropdownMenuItem data-testid={`${name}-first`} onSelect={() => onPick('first')}>
           <DropdownMenuItemText detail="Second line" name="First" />
         </DropdownMenuItem>

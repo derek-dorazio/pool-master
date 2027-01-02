@@ -299,7 +299,7 @@ describe('SDK Functional: Leagues', () => {
     expect(invitationResponse.data.invitation.inviteCode).toBeTruthy();
     expect(invitationResponse.data.invitation).toMatchObject({ status: 'ACTIVE', canAccept: true, canResend: false, canRevoke: true });
     expect(invitationResponse.data.invitation.currentUses).toBe(0);
-    expect(invitationResponse.data.invitation.invitedBy).toBe(commissioner.userId);
+    expect(invitationResponse.data.invitation.sentBy?.id).toBe(commissioner.userId);
 
     const acceptResponse = await acceptInvitation({
       client: invitee.client,

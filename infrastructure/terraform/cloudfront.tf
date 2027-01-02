@@ -337,28 +337,6 @@ resource "aws_cloudfront_distribution" "webapp" {
     max_ttl     = 0
   }
 
-  # /apidoc* behavior: proxy API docs to ALB (no caching)
-  ordered_cache_behavior {
-    path_pattern           = "/apidoc*"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    target_origin_id       = "alb-api"
-    viewer_protocol_policy = "redirect-to-https"
-    compress               = true
-
-    forwarded_values {
-      query_string = true
-      headers      = ["Authorization", "Content-Type"]
-      cookies {
-        forward = "all"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 0
-    max_ttl     = 0
-  }
-
   # /health behavior: proxy to ALB
   ordered_cache_behavior {
     path_pattern           = "/health"
