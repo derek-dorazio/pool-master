@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ListSection, type DataGridColumns, type StatedRefusal } from '@/features/shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { ListSection, refusalOf, type DataGridColumns, type StatedRefusal } from '@/features/shared/ui';
 import type { LeagueInvitationDto, SendLeagueInvitationsResponse } from '@/lib/api';
-import { leagueInvitationsQueryOptions } from '../use-league-invitations-query';
+import { invitationSendRefusalQueryOptions, leagueInvitationsQueryOptions } from '../use-league-invitations-query';
 import { inviteDetail, inviteLabel } from './invite-words';
 import { InvitePeopleDialog } from './invite-people-dialog';
 import { inviteRowActions } from './invites-row-actions';
@@ -59,21 +60,24 @@ const COLUMNS: DataGridColumns<LeagueInvitationDto> = [
 export function InvitesWaitingSection({ leagueId, onSent, refusal }: {
   leagueId: string;
   onSent: (answer: SendLeagueInvitationsResponse) => void;
+  /** Why the league takes no changes now. */
   refusal: StatedRefusal | null;
 }) {
+  const { data: sendRefusal = null } = useQuery(invitationSendRefusalQueryOptions(leagueId));
+  const emailRefusal = refusal ?? refusalOf('InvitationSendRefusal', sendRefusal);
   return (
     <ListSection<LeagueInvitationDto>
       columns={COLUMNS}
       create={{
         dialog: (close) => <InvitePeopleDialog leagueId={leagueId} onClose={close} onSent={onSent} />,
         label: displayString('page.teams.invitePeopleInvitePeople'),
-        refusal,
+        refusal: emailRefusal,
       }}
       failed={displayString('page.teams.waitingInvitesWeCouldnT')}
       help={displayString('page.teams.waitingInvitesAcceptedInvitesLeave')}
       loading={displayString('page.teams.waitingInvitesLoadingInvites')}
       read={leagueInvitationsQueryOptions(leagueId)}
-      rowActions={(invitation) => inviteRowActions(invitation, refusal)}
+      rowActions={(invitation) => inviteRowActions(invitation, emailRefusal)}
       rowName={inviteLabel}
       rowNoun="page.shared.gridRowInvite"
       search={displayString('page.teams.waitingInvitesFindAnEmail')}

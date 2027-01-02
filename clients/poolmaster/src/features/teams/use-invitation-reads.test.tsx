@@ -23,8 +23,8 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe('a league\'s invitation reads', () => {
   it('reads the league\'s member and co-owner invitations, each as the list the API sends', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'member-invite-1' }], joinLinkId: null } });
-    listSquadOwnerInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'invite-1' }] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'member-invite-1' }], joinLinkId: null, sendRefusal: null } });
+    listSquadOwnerInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'invite-1' }], sendRefusal: null } });
 
     const { result: members } = renderHook(() => useQuery(leagueInvitationsQueryOptions('league-1')), { wrapper });
     const { result: coOwners } = renderHook(() => useQuery(teamOwnerInvitationsQueryOptions('league-1')), { wrapper });

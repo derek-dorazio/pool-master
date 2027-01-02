@@ -1,8 +1,9 @@
 /**
- * The clock-driven emails that help a commissioner set up contests (#845): "Coming up soon" (C1)
- * `comingUpDays` before an event starts, "Ready for contests" (C2) once it is released and starts
- * within `readyDays`, and "Your contest isn't open yet" (C4) when a contest is still a draft
- * `hoursBeforeClose` before its picks close: each a fact of its email's `EmailTemplateDefinition`.
+ * The clock-driven emails that help a commissioner set up contests (#845): the event notice
+ * (`EVENT_NOTICE`, #4562) at its two stages, "Coming up soon" (C1) `comingUpDays` before an event
+ * starts and "Ready for contests" (C2) once it is released and starts within `readyDays`, and
+ * "Your contest isn't open yet" (C4) when a contest is still a draft `hoursBeforeClose` before its
+ * picks close: each a fact of its email's `EmailTemplateDefinition`.
  *
  * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
  * (`NoticeOfferingsReader`, built and checked by the steps Create contest's offerings are, #3955),
@@ -25,7 +26,7 @@
  * any of them every five minutes and queues one LEAGUE_COMMISSIONER_NOTICES job per league (#2850);
  * the job, this class, reads and sends that league's own. Both find what is due through
  * `CommissionerNoticesDue` (#3415). Each email
- * is queued once: its outbox idempotency key is the slot set and league (C1, C2), the contest (C4)
+ * is queued once: its outbox idempotency key is the slot set, league and stage (C1, C2), the contest (C4)
  * or the Monday and the league (the digest) and the person, and a league or contest already told is skipped before any work. So if a
  * send fails partway through a league's commissioners, the rest of that league is not told.
  */
@@ -54,7 +55,7 @@ import {
   emailSlotSet,
   onlyOne,
   DAY_MS,
-  type EventNoticeKey,
+  EventNoticeStage,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import {
@@ -198,7 +199,7 @@ export class CommissionerNotices {
   private async sendEventNotices(run: NoticeRun, isTheSet: (set: SlotSet) => boolean): Promise<number> {
     const send = (await this.due.eventNotices(run)).find(({ set }) => isTheSet(set));
     if (send === undefined) return 0;
-    const { set, templateKey, untold } = send;
+    const { set, stage, untold } = send;
     try {
       // The job's league's commissioners, and the set's event, are read once for
       // the job, and not at all once the league has been told (#1255).
@@ -209,11 +210,11 @@ export class CommissionerNotices {
       // A job's run has its one league to tell.
       const league = onlyOne(untold, 'league to tell');
       // One per email sent, not per notice: a league with no active commissioner sends none.
-      return templateKey === 'EVENT_COMING_UP'
+      return stage === EventNoticeStage.COMING_UP
         ? await this.sendComingUp(about, league, pages)
         : await this.sendReadyForContests(about, league, pages);
     } catch (error) {
-      this.failedEventNotices(set, templateKey, error);
+      this.failedEventNotices(set, stage, error);
       throw error;
     }
   }
@@ -225,10 +226,10 @@ export class CommissionerNotices {
     return new Map(sportEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
   }
 
-  private failedEventNotices(set: SlotSet, templateKey: EventNoticeKey, error: unknown): void {
+  private failedEventNotices(set: SlotSet, stage: EventNoticeStage, error: unknown): void {
     this.deps.logger?.error({
       action: 'email.commissionerEventNotices.failed',
-      data: { slotSet: set.key, sportEventId: set.sportEventId, templateKey, error: errorMessage(error) },
+      data: { slotSet: set.key, sportEventId: set.sportEventId, stage, error: errorMessage(error) },
     }, 'Failed to queue commissioner emails for a slot set');
   }
 
@@ -327,11 +328,12 @@ export class CommissionerNotices {
     const users = await this.deps.users.findActiveCommissioners(league.id);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
-    await this.deps.email.sendMany('EVENT_COMING_UP', users.map((user) => ({
+    await this.deps.email.sendMany('EVENT_NOTICE', users.map((user) => ({
       to: emailRecipientOf(user),
-      about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
+      about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, stage: EventNoticeStage.COMING_UP, seasonSlotIds: set.seasonSlotIds },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       data: {
+        stage: EventNoticeStage.COMING_UP,
         userName: formatPersonName(user),
         leagueName: league.name,
         event,
@@ -409,11 +411,12 @@ export class CommissionerNotices {
     const users = await this.deps.users.findActiveCommissioners(league.id);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
-    await this.deps.email.sendMany('EVENT_READY_FOR_CONTESTS', users.map((user) => ({
+    await this.deps.email.sendMany('EVENT_NOTICE', users.map((user) => ({
       to: emailRecipientOf(user),
-      about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
+      about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, stage: EventNoticeStage.READY, seasonSlotIds: set.seasonSlotIds },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       data: {
+        stage: EventNoticeStage.READY,
         userName: formatPersonName(user),
         leagueName: league.name,
         event,

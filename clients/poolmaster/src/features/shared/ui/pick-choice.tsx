@@ -30,7 +30,8 @@ const ARROW_STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowLeft: 
 function moveBetweenChoices(event: KeyboardEvent<HTMLElement>) {
   const step = ARROW_STEPS[event.key];
   if (step === undefined) return;
-  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-pick-choice]"));
+  // A choice a list has hidden (a name search that does not match it) is not on the arrows' path.
+  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-pick-choice]")).filter((choice) => choice.closest("[hidden]") === null);
   // On a board, up and down keep to the cell's own column; left and right run through every cell.
   const column = event.key === "ArrowUp" || event.key === "ArrowDown" ? all.find((choice) => choice === document.activeElement)?.dataset["column"] : undefined;
   const choices = column === undefined ? all : all.filter((choice) => choice.dataset["column"] === column);

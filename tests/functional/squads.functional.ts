@@ -7,6 +7,7 @@ import {
   getTeamOwnerInvitationPreview,
   loginUser,
   listLeagueSquads,
+  listLeagues,
   registerWithTeamOwnerInvitation,
   leaveLeague,
 } from '@poolmaster/contract/sdk';
@@ -62,8 +63,6 @@ describe('SDK Functional: Squads', () => {
         body: { email: inviteEmail },
       });
 
-      // No account behind this address, so the invitation really is PENDING — unlike the
-      // existing-user case, which `createSquadOwnerInvitation` accepts on the spot.
       expect(inviteResponse.data.invitation.status).toBe('PENDING');
       const inviteCode = inviteResponse.data.invitation.inviteCode;
 
@@ -111,7 +110,7 @@ describe('SDK Functional: Squads', () => {
       expect(commissioner.userId).not.toBe(newUserId);
     });
 
-    it('refuses to register when the invited email already has an account', async () => {
+    it('invites an address that has an account without adding it to the team, refuses registering it again, and seats it when it signs in and accepts', async () => {
       const { league, commissionerClient } = await buildLeagueWithCommissioner({
         displayName: 'Existing User Commissioner',
         leagueName: 'Existing User League',
@@ -130,9 +129,10 @@ describe('SDK Functional: Squads', () => {
         body: { email: existing.email },
       });
 
-      // The existing-user path provisions immediately, so there is nothing left to register
-      // against. Asserted because it is the branch that makes this whole route's scope narrow.
-      expect(inviteResponse.data.invitation.status).toBe('ACCEPTED');
+      expect(inviteResponse.data.invitation.status).toBe('PENDING');
+      const owners = () => getFunctionalPrisma().squadMembership.count({ where: { squadId: commissionerSquadId, userId: existing.userId, status: 'ACTIVE' } });
+      expect(await owners()).toBe(0);
+      expect((await listLeagues({ client: existing.client })).data.leagues).toEqual([]);
 
       const registerResponse = await registerWithTeamOwnerInvitation({
         throwOnError: false,
@@ -147,9 +147,13 @@ describe('SDK Functional: Squads', () => {
       });
 
       expectFunctionalError(registerResponse, {
-        status: 400,
-        code: 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED',
+        status: 409,
+        code: 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS',
       });
+
+      const accepted = await acceptTeamOwnerInvitation({ client: existing.client, body: { inviteCode: inviteResponse.data.invitation.inviteCode } });
+      expect(accepted.data.invitation.status).toBe('ACCEPTED');
+      expect(await owners()).toBe(1);
     });
   });
 

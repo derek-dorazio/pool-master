@@ -201,6 +201,7 @@ export const API_ERROR_DEFINITIONS = {
   LEAGUE_FEATURE_SWITCHED_OFF: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', description: 'The league\'s commissioners switched the feature off.', kind: ApiErrorKind.NO_ACCESS, retryable: false },
   LEAGUE_INACTIVE: { code: 'LEAGUE_INACTIVE', description: 'The league is inactive, so it takes no new member or invitation.', kind: ApiErrorKind.CONFLICT, retryable: false },
   LEAGUE_INVITATION_ALREADY_ACCEPTED: { code: 'LEAGUE_INVITATION_ALREADY_ACCEPTED', description: 'The league invitation has already been accepted.', kind: ApiErrorKind.INVALID_LINK, retryable: false },
+  LEAGUE_INVITATION_DAILY_LIMIT_REACHED: { code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED', description: 'The send would take the league past the invitation emails it may send in one day.', kind: ApiErrorKind.CONFLICT, retryable: false },
   LEAGUE_INVITATION_EMAIL_MISMATCH: { code: 'LEAGUE_INVITATION_EMAIL_MISMATCH', description: 'The league invitation was sent to another email address than the signed-in user\'s.', kind: ApiErrorKind.NO_ACCESS, retryable: false },
   LEAGUE_INVITATION_EXHAUSTED: { code: 'LEAGUE_INVITATION_EXHAUSTED', description: 'The league invitation link has been used as many times as it allows.', kind: ApiErrorKind.INVALID_LINK, retryable: false },
   LEAGUE_INVITATION_EXPIRED: { code: 'LEAGUE_INVITATION_EXPIRED', description: 'The league invitation has expired.', kind: ApiErrorKind.INVALID_LINK, retryable: false },

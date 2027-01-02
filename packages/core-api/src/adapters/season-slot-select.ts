@@ -129,10 +129,14 @@ export const COVERED_SEASON_SLOT_SELECT = {
   locksAt: true,
   label: true,
   isTestData: true,
+  seriesFormat: true,
   definition: {
     select: {
       ...COVERED_SLOT_PLAY_ORDER_SELECT.definition.select,
       name: true,
+      canEndTied: true,
+      periodUnit: true,
+      periodCount: true,
       competition: { select: { ...SLOT_PLACE_SELECT.competition.select, name: true } },
     },
   },

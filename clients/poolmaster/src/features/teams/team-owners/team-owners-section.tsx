@@ -11,10 +11,11 @@ import {
   SectionRows,
   SectionStack,
   actionOf,
+  refusalOf,
   type StatedRefusal,
 } from '@/features/shared/ui';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
-import { teamOwnerInvitationsQueryOptions } from '../use-team-owner-invitations-query';
+import { ownerInvitationSendRefusalQueryOptions, teamOwnerInvitationsQueryOptions } from '../use-team-owner-invitations-query';
 import { commissionerChip } from './commissioner-chip';
 import { InviteOwnerDialog, ReplaceOwnerDialog } from './owner-email-dialog';
 import { ownerRowActions } from './owner-row-actions';
@@ -47,7 +48,8 @@ export function TeamOwnersSection({
   const auth = useAuth();
   const [isInviting, setIsInviting] = useState(false);
   const [replacing, setReplacing] = useState<Owner | null>(null);
-  const refusal = leagueRefusal ?? teamRefusal;
+  const { data: sendRefusal = null } = useQuery(ownerInvitationSendRefusalQueryOptions(leagueId));
+  const refusal = leagueRefusal ?? teamRefusal ?? refusalOf('InvitationSendRefusal', sendRefusal);
   const dialog = { leagueId, refusal, squadId: team.id, teamName: team.name };
 
   return (

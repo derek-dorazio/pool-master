@@ -39,7 +39,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const last = expectDefined(choosable.at(-1));
 
     const none = LeagueSettingsResponseSchema.parse(expectDefined((await getLeagueSettings({ client: commissioner.client, path: { id: league.id } })).data));
-    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], choosableSportLeagues: choosable.map(({ id, name }) => ({ id, name })), favoriteSportLeagueIds: [], comingUpEmailLeadDays: emailTemplateOf('EVENT_COMING_UP').comingUpDays, deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
+    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], choosableSportLeagues: choosable.map(({ id, name }) => ({ id, name })), favoriteSportLeagueIds: [], comingUpEmailLeadDays: emailTemplateOf('EVENT_NOTICE').comingUpDays, deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,
@@ -77,7 +77,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(2);
   });
 
-  it('refuses a request turning the weekly digest on for a league whose plan has no "Coming up soon" emails, keeps its settings, and still saves its favorites', async () => {
+  it('refuses a request turning the weekly digest on for a league whose plan has no event notice emails, keeps its settings, and still saves its favorites', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Free Bell', leagueName: `Free Digest ${RUN}` });
     const sportLeague = expectDefined(expectDefined((await listSportLeagues({ client: commissioner.client })).data).sportLeagues[0]);
     const save = (eventEmailDelivery: EventEmailDelivery) => updateLeagueEventEmailSettings({
@@ -90,7 +90,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
 
     const refused = await save(EventEmailDelivery.WEEKLY_DIGEST);
     expect(refused.response?.status).toBe(403);
-    expect(refused.error?.error).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+    expect(refused.error?.error).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_NOTICES } });
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(0);
     expect((await getFunctionalPrisma().league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
 
