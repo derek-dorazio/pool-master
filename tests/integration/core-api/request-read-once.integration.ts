@@ -221,7 +221,7 @@ describe('Joining a league by invitation (#1355)', () => {
 });
 
 describe('Adding a co-owner to a team (#1355)', () => {
-  it('reads the invitee and the team once and sends a fixed set of statements when inviting a co-owner who has an account', async () => {
+  it('reads the invitee and the team once and sends a fixed set of statements when inviting a co-owner who has an account, then when they accept', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithTeam();
     const invitee = await createTestUser();
 
@@ -233,23 +233,41 @@ describe('Adding a co-owner to a team (#1355)', () => {
     });
 
     expect(response.statusCode).toBe(201);
-    expect(response.json<TeamOwnerInvitationResponse>().invitation.status).toBe('ACCEPTED');
+    const { invitation } = response.json<TeamOwnerInvitationResponse>();
+    expect(invitation.status).toBe('PENDING');
     expect([readsWith(statements, 'users', invitee.user.email).length, pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
+    // Nobody is seated until the invitee accepts (#4627): the one write is the pending invitation.
     expectCountsWithin(requestCounts(statements), [
+      ['INSERT squad_owner_invitations', 1],
+      ['SELECT league_memberships', 1],
+      ['SELECT leagues', 2], // one of them the league's row lock (#2896)
+      ['SELECT squad_memberships', 1],
+      ['SELECT squad_owner_invitations', 1],
+      ['SELECT squads', 1],
+      ['SELECT users', 3], // one of them the unit of work's hold on the commissioner's account (#3580)
+    ]);
+
+    const accepted = await measureRequest({
+      method: 'POST',
+      url: '/api/v1/team-invitations/accept',
+      headers: invitee.headers,
+      payload: { inviteCode: invitation.inviteCode },
+    });
+
+    expect(accepted.response.statusCode).toBe(201);
+    expect([pointReads(accepted.statements, 'users', invitee.user.id), pointReads(accepted.statements, 'squads', squadId)]).toEqual([1, 1]);
+    expectCountsWithin(requestCounts(accepted.statements), [
       // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
-      ['INSERT squad_owner_invitations', 1],
-      // The commissioner's own membership is kept from setting up the team (#1438), and the
-      // invitee's is read once, under the league's row lock (#2896).
       ['SELECT league_memberships', 1],
-      ['SELECT leagues', 3], // two of them the league's row lock: taken before the account is seated (#2896), and again by the membership writer (#3503)
-      ['SELECT squad_memberships', 2],
-      ['SELECT squad_owner_invitations', 1],
+      ['SELECT leagues', 3], // two of them the league's row lock: taken before the account is seated, and again by the membership writer (#3503)
+      ['SELECT squad_memberships', 1],
+      ['SELECT squad_owner_invitations', 2],
       ['SELECT squads', 2], // the seat takes the team's row lock (#3024)
-      ['SELECT users', 3], // one of them the unit of work's hold on the commissioner's account (#3580)
-      // The invitation is written once, already accepted: no update follows (#2685).
+      ['SELECT users', 2], // one of them the unit of work's hold on the invitee's account (#3580)
+      ['UPDATE squad_owner_invitations', 1],
     ]);
   });
 
