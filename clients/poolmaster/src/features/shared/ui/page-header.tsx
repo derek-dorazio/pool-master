@@ -216,7 +216,7 @@ export function Breadcrumbs({
                   </span>
                 ) : (
                   <Link
-                    className={cn("font-medium text-foreground underline transition hover:opacity-80", PHONE_TAP_TARGET)}
+                    className={cn("rounded-sm font-medium text-foreground underline transition hover:opacity-80 focus-ring", PHONE_TAP_TARGET)}
                     to={breadcrumb.href}
                   >
                     {breadcrumb.label}

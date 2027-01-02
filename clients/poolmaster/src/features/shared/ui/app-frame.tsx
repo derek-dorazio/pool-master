@@ -50,7 +50,7 @@ export function AppFrame({ home, chooser, end, navigation, footerLinks, children
     <div className="flex min-h-screen flex-col bg-background text-foreground" data-testid="app-frame">
       {/* The press moves the keyboard to the page itself. It does not follow the link, so the address, Back and a form's unsaved-changes guard are left alone. */}
       <a
-        className="sr-only rounded-md bg-primary text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2"
+        className="sr-only rounded-md bg-primary text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus-ring"
         data-testid="app-frame-skip"
         href={`#${CONTENT_ID}`}
         onClick={(event) => {
@@ -64,7 +64,7 @@ export function AppFrame({ home, chooser, end, navigation, footerLinks, children
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6 sm:py-5 lg:flex lg:justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-5 max-lg:contents">
             {/* The brand goes home (#1395), so every page has a way back there. */}
-            <Link aria-label={displayString("page.appShell.appShellHome")} className="group block min-w-0 space-y-1" data-testid="app-shell-home" to={home}>
+            <Link aria-label={displayString("page.appShell.appShellHome")} className="group block min-w-0 space-y-1 rounded-sm focus-ring" data-testid="app-shell-home" to={home}>
               <span className="hidden sm:inline">
                 <StatusBadge tone="brandTagline">{PRODUCT_TAGLINE}</StatusBadge>
               </span>
@@ -81,7 +81,7 @@ export function AppFrame({ home, chooser, end, navigation, footerLinks, children
             {end.links !== undefined
               ? end.links.map((link) => (
                 <Text asChild hoverTone="accent" key={link.testId} variant="nav">
-                  <Link data-testid={link.testId} to={link.to}>{link.label}</Link>
+                  <Link className="rounded-sm focus-ring" data-testid={link.testId} to={link.to}>{link.label}</Link>
                 </Text>
               ))
               : end.account}

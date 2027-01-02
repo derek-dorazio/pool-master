@@ -2,11 +2,11 @@
  * A synced soccer league's weekly contests (test code): each league read by matchweek through the
  * one shared reader, the Premier League and MLS (#3857), from the fake vendor, a match in each of
  * the first three matchweeks and the last three, a pick'em on the third and a survivor over the
- * last three, the matches played
- * through the sync and the contests settled. MLS's feed also lists a match in no round, as a
- * playoff match can be, which the sync raises as unplaced and never puts in a matchweek. The last
- * matchweek's match is drawn, so every entry still in goes out on it: a survivor pick needs its
- * team to win. See `season.season.ts` for what the suite proves and `README.md` for how a run is
+ * last three, the matches played through the sync and the contests settled. MLS's feed also lists
+ * a match in no round, as a playoff match can be, which the sync raises as unplaced and never puts in a matchweek. The
+ * survivors' middle matchweek's match is drawn, so every entry still in goes out on it: a survivor
+ * pick needs its team to win. Each survivor ends once one entry or none is left, before its last
+ * matchweek. See `season.season.ts` for what the suite proves and `README.md` for how a run is
  * built.
  */
 import { survivorStandingOf } from '../support/opened-weekly-boards';
@@ -103,10 +103,10 @@ test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and surv
   }
 
   // The vendor brings every match forward to kick off now, then the home side wins every one but
-  // the last matchweek's, which is drawn; the sync reads it.
+  // the survivors' middle matchweek's, which is drawn; the sync reads it.
   const weekMatches = world.matches.filter((match) => match !== unnumbered);
   await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(weekMatches, to));
-  const drawn = weekMatches.at(-1);
+  const drawn = weekMatches.at(-2);
   for (const match of weekMatches) {
     if (match === drawn) world.finish(match, 1, 1);
     else world.finish(match, 2, 1);
@@ -126,14 +126,16 @@ test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and surv
   for (const { castLeague, pickEm, survivor, skipper } of plays) {
     const winners = await settledWinners(castLeague, year, [pickEm.id, survivor.id], 60_000);
     expect(winners(pickEm.id)).toEqual(keysLeaning(castLeague, 'BEST'));
-    expect(winners(survivor.id)).toEqual(keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key));
-    // Every entry is out: an away side's backers lose the first week, the skipper misses the second
-    // and the home sides' backers draw the third, which puts them out, two weeks survived.
+    expect(winners(survivor.id)).toEqual(keysLeaning(castLeague, 'BEST'));
+    // An away side's backers lose the first week. In North the skipper then misses the second and the
+    // other home side's backer draws it, which puts both out, so the contest ends with nobody left and
+    // the two share the win (#4625). In South one entry is left after the first week, which ends it
+    // there, before the draw.
     const board = await must(getSurvivorLeaderboard({ client: castLeague.commissioner.client, path: { contestId: survivor.id } }), 'Read the survivor board');
     const keyOf = (squadId: string) => castLeague.members.find((member) => member.squadId === squadId)?.key ?? squadId;
-    const outIn = (key: string) => (keysLeaning(castLeague, 'BEST').includes(key) ? (key === skipper?.key ? [2, '1'] : [3, '2']) : [1, '0']);
+    const endOf = (key: string) => (!keysLeaning(castLeague, 'BEST').includes(key) ? [false, 1, '0'] : skipper === undefined ? [true, null, '1'] : [false, 2, '1']);
     const byKey = (rows: ReadonlyArray<readonly [string, ...unknown[]]>) => [...rows].sort(([left], [right]) => left.localeCompare(right));
     expect(byKey(board.entries.map((entry) => [keyOf(entry.squad.id), survivorStandingOf(entry).alive, weekPlaceOf(board, survivorStandingOf(entry).eliminatedInSlotId), entry.totalText] as const)))
-      .toEqual(byKey(board.entries.map((entry) => [keyOf(entry.squad.id), false, ...outIn(keyOf(entry.squad.id))] as const)));
+      .toEqual(byKey(board.entries.map((entry) => [keyOf(entry.squad.id), ...endOf(keyOf(entry.squad.id))] as const)));
   }
 });

@@ -347,6 +347,10 @@ Form rules (#1598), for every member and signed-out form:
 
 - Do not rely on color alone to signal status or interactivity.
 - Keep semantic controls and keyboard accessibility intact.
+- The focus ring is one drawing everywhere (#4712): the theme's gold with a thin edge of the surface's
+  text colour, for the keyboard only. It is a class in `globals.css` (`focus-ring`, with a form for a
+  clipped piece, a gap and a frame) that every shared piece which can take the keyboard carries; a page
+  and a piece draw no focus of their own. Its two colours are set for each surface beside its others.
 - Icon-only actions require an accessible name.
 - Disabled or read-only states should still remain understandable to assistive
   technology users through visible copy and control semantics.
@@ -1051,9 +1055,9 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
    while its owner can still change it and its results after.
 4. **Shared pieces, not one-offs.** A default contest setup offered to a commissioner is a tile
    (its way to play's How to Play picture, the format, the setup and its description, the whole
-   tile one link, one tile per row). On the email the commissioner acts on (Ready for contests)
+   tile one link, one tile per row). On the email the commissioner acts on (the event notice when its event is ready for contests)
    a tile prefills Create contest with the setup and event and never creates anything; before
-   the event is released (Coming up soon) it links to the event's page, else the league's
+   the event is released (the same email while the event is only coming up) it links to the event's page, else the league's
    contest types page. One contest is a contest card (its format's picture, name, rules,
    entry limit). In any leaderboard the reader's rows are tinted gold and marked "YOU", and the
    reader's best place sits in a callout above the table ("3rd", "T2" on a tie). A new email

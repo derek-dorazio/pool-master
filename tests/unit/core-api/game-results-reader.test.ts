@@ -102,6 +102,14 @@ describe('GameResultsReader', () => {
     expect(reads).toEqual([`games:${ids.join(',')}`]);
   });
 
+  it('answers several named matches with their games\' scores in one read, and reads nothing for none', async () => {
+    const { results, reads } = reader();
+
+    await expect(results.resultsOfMatches(['chiefs-raiders', 'no-such-match'])).resolves.toEqual([STORED[1]]);
+    await expect(results.resultsOfMatches([])).resolves.toEqual([]);
+    expect(reads).toEqual(['matches:chiefs-raiders,no-such-match']);
+  });
+
   it('answers one match with its games\' scores, asking for that match alone, and null for a match that is gone (#4195)', async () => {
     const { results, reads } = reader();
 

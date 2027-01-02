@@ -1482,8 +1482,8 @@ describe('Favorite sports and event emails', () => {
     }));
   });
 
-  it('greys the delivery choice with the plan that has it on a plan without "Coming up soon", and saves an email for each event even if the digest was chosen before', async () => {
-    primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
+  it('greys the delivery choice with the plan that has it on a plan without the event notices, and saves an email for each event even if the digest was chosen before', async () => {
+    primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
@@ -1532,7 +1532,7 @@ describe('Favorite sports and event emails', () => {
     expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
   });
 
-  it('keeps Favorite sports on every plan, and shows Event emails beneath as a locked section naming the lowest plan with either email, linking to the plans', async () => {
+  it('keeps Favorite sports on every plan, and shows Event emails beneath as a locked section naming the lowest plan with them, linking to the plans', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'], favoriteSportEmailsUnlockedBy: 'PRO' }) } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
@@ -1546,27 +1546,7 @@ describe('Favorite sports and event emails', () => {
     expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
   });
 
-  it('offers the choice on a plan with only "Ready for contests", promising only that email', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
-
-    fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    const help = screen.getByTestId('edit-event-emails-page-help-callout');
-    expect(help).toHaveTextContent('commissioners get an email once each of their events is ready for contests');
-    expect(help).not.toHaveTextContent('days before');
-  });
-
-  it('promises only the "Coming up soon" email on a plan without "Ready for contests"', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_COMING_UP'] }) } });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
-
-    fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events. With no favorites');
-  });
-
-  it('promises both emails on a plan with both', async () => {
+  it('promises both event emails on a plan with the event notices', async () => {
     primeMocks();
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');

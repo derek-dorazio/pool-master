@@ -9,7 +9,7 @@ export function SectionFooterLink({ label, testId, to }: { label: string; testId
   return (
     <div className="flex justify-end border-t border-border px-4 py-2.5">
       <Link
-        className={cn("inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-button text-label hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", PHONE_TAP_TARGET)}
+        className={cn("inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-button text-label hover:underline focus-ring", PHONE_TAP_TARGET)}
         data-testid={testId}
         to={to}
       >

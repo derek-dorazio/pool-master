@@ -7,7 +7,7 @@
 import { unexercised } from './unexercised';
 import type { BackgroundJobClaim, BackgroundJobDelivery, BackgroundJobRepository, JobItemClaim } from '@poolmaster/shared/db';
 import { backgroundJobTypeDefinitions } from './background-job-type-definitions';
-import { BackgroundJobStatus, BackgroundJobStep, BackgroundJobType, initialBackgroundJobStep, JobItemStatus, canCloseBackgroundJob, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobErrorType, type JobItem, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobStep, BackgroundJobType, initialBackgroundJobStep, JobItemStatus, canCloseBackgroundJob, REQUEUE_FAILED_JOB, RETRY_FAILED_ITEMS_OF_JOB, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobErrorType, type JobItem, type JobStart } from '@poolmaster/shared/domain';
 import { JobStartMissingError, JobStarts, WEBHOOK_START } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
@@ -31,7 +31,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
   function markItem(claim: JobItemClaim, changes: Partial<JobItem>): boolean {
     const row = itemRows.find((candidate) => candidate.id === claim.id);
     if (!row) throw new Error(`No job item ${claim.id}`);
-    if (row.status !== JobItemStatus.RUNNING || row.attempts !== claim.attempts) return false;
+    if (row.status !== JobItemStatus.RUNNING || row.attempts !== claim.attempts || row.startedAt?.getTime() !== claim.startedAt.getTime()) return false;
     Object.assign(row, changes);
     return true;
   }
@@ -43,7 +43,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
   function markClaimed(claim: BackgroundJobClaim, changes: Partial<InMemoryBackgroundJobs['rows'][number]>): boolean {
     const row = rows.find((candidate) => candidate.id === claim.id);
     if (!row) throw new Error(`No background job ${claim.id}`);
-    if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== claim.step) return false;
+    if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== claim.step || row.startedAt?.getTime() !== claim.startedAt?.getTime()) return false;
     Object.assign(row, changes);
     return true;
   }
@@ -78,6 +78,18 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     return { written: true, job };
   }
 
+  /** A root admin's retry of failed items (#4495): the job waits on them again, as the adapter writes it. */
+  function retryItems(jobId: string, failed: JobItem[], at: Date): BackgroundJob | null {
+    const row = rows.find((candidate) => candidate.id === jobId);
+    if (row === undefined || failed.length === 0 || row.step !== BackgroundJobStep.CLOSE || !(RETRY_FAILED_ITEMS_OF_JOB.from as readonly BackgroundJobStatus[]).includes(row.status)) return null;
+    Object.assign(row, { status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.ITEMS, runAt: at, startedAt: at, attempts: 0, leaseUntil: undefined, completedAt: undefined, itemErrorCount: 0 });
+    for (const item of failed) Object.assign(item, { status: JobItemStatus.QUEUED, runAt: at, attempts: 0, leaseUntil: undefined, completedAt: undefined });
+    return { ...row };
+  }
+  /** Postgres orders an enum column by the order its values are declared in. */
+  const declaredAt = (status: JobItemStatus) => Object.values(JobItemStatus).indexOf(status);
+  const failedItemsOf = (jobId: string) => itemRows.filter((item) => item.jobId === jobId && item.status === JobItemStatus.FAILED);
+
   return {
     rows,
     claimLimits,
@@ -91,7 +103,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
         for (const item of due) Object.assign(item, { status: JobItemStatus.RUNNING, attempts: item.attempts + 1, startedAt: at, leaseUntil });
         return Promise.resolve(due.flatMap((item) => {
           const job = rows.find((row) => row.id === item.jobId);
-          return job === undefined ? [] : [{ item: { ...item }, job: { ...job } }];
+          return job === undefined ? [] : [{ item: { ...item, startedAt: at }, job: { ...job } }];
         }));
       },
       markSucceeded: (claim, completedAt, { changedCount }) =>
@@ -123,7 +135,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     markListed: (claim, items, at) => {
       const row = rows.find((candidate) => candidate.id === claim.id);
       if (!row) throw new Error(`No background job ${claim.id}`);
-      if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== BackgroundJobStep.LIST) return Promise.resolve(false);
+      if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== BackgroundJobStep.LIST || row.startedAt?.getTime() !== claim.startedAt?.getTime()) return Promise.resolve(false);
       if (items.length === 0) {
         Object.assign(row, { step: BackgroundJobStep.CLOSE, itemCount: 0 });
         return Promise.resolve(true);
@@ -195,10 +207,33 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     requeueFailed: (jobId, now) => {
       const row = rows.find((candidate) => candidate.id === jobId);
       if (!row) return Promise.resolve({ outcome: 'NOT_FOUND' as const });
-      if (!canRetryBackgroundJob(row.status)) return Promise.resolve({ outcome: 'NOT_FAILED' as const });
+      if (!(REQUEUE_FAILED_JOB.from as readonly BackgroundJobStatus[]).includes(row.status)) return Promise.resolve({ outcome: 'NOT_FAILED' as const });
       Object.assign(row, { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: undefined, completedAt: undefined });
       return Promise.resolve({ outcome: 'REQUEUED' as const, job: { ...row } });
     },
+    requeueFailedItems: (jobId, at) => {
+      const failed = failedItemsOf(jobId);
+      const job = retryItems(jobId, failed, at);
+      return Promise.resolve(job === null ? { outcome: 'NO_FAILED_ITEMS' as const } : { outcome: 'REQUEUED' as const, job, itemsToRun: failed.length });
+    },
+    requeueFailedItem: ({ jobId, itemId }, at) => {
+      const job = retryItems(jobId, failedItemsOf(jobId).filter((item) => item.id === itemId), at);
+      if (job !== null) return Promise.resolve({ outcome: 'REQUEUED' as const, job, itemsToRun: 1 });
+      return Promise.resolve({ outcome: itemRows.some((item) => item.id === itemId && item.jobId === jobId) ? 'NOT_FAILED' as const : 'NOT_FOUND' as const });
+    },
+    findJob: (jobId) => {
+      const row = rows.find((candidate) => candidate.id === jobId);
+      return Promise.resolve(row === undefined ? null : { ...row });
+    },
+    countItemsByStatus: (jobId) => {
+      const counts = { [JobItemStatus.QUEUED]: 0, [JobItemStatus.RUNNING]: 0, [JobItemStatus.SUCCEEDED]: 0, [JobItemStatus.FAILED]: 0 };
+      for (const item of itemRows) if (item.jobId === jobId) counts[item.status] += 1;
+      return Promise.resolve(counts);
+    },
+    findItems: (jobId, statuses) => Promise.resolve(itemRows
+      .filter((item) => item.jobId === jobId && statuses.includes(item.status))
+      .sort((a, b) => declaredAt(b.status) - declaredAt(a.status) || a.name.localeCompare(b.name))
+      .map((item) => ({ ...item }))),
     closeFailed: (jobId, { now: at }) => {
       const row = rows.find((candidate) => candidate.id === jobId);
       if (!row) return Promise.resolve({ outcome: 'NOT_FOUND' as const });
@@ -214,7 +249,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     deleteClaimed: (claim) => {
       const row = rows.find((candidate) => candidate.id === claim.id);
       if (!row) throw new Error(`No background job ${claim.id}`);
-      if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== claim.step) return Promise.resolve(false);
+      if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== claim.step || row.startedAt?.getTime() !== claim.startedAt?.getTime()) return Promise.resolve(false);
       rows.splice(rows.indexOf(row), 1);
       return Promise.resolve(true);
     },

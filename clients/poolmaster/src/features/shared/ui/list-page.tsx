@@ -195,7 +195,7 @@ function FirstUseWords({ children, takeFocus, testId }: { children: ReactNode; t
   useLayoutEffect(() => {
     if (takeFocus()) wordsRef.current?.focus();
   }, [takeFocus]);
-  return <div className="rounded-lg" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
+  return <div className="rounded-lg focus-ring" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
 }
 
 /** How the list tells its rows apart: by what it was given, else by `id`, which a row without `rowId` has (`RowKey`). */

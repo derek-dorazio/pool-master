@@ -21,7 +21,7 @@ export type ViewLink = { isChosen: boolean; label: string; testId?: string; to: 
 // A long name wraps onto a second line where the row is short, so no name is ever cut.
 const TRACK_CLASS_NAME = "inline-flex max-w-full rounded-md border border-border bg-muted p-0.5";
 const PART_CLASS_NAME =
-  "inline-flex min-h-8 items-center justify-center gap-1.5 rounded border border-transparent px-3 text-left text-sm font-semibold leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:px-2.5";
+  "inline-flex min-h-8 items-center justify-center gap-1.5 rounded border border-transparent px-3 text-left text-sm font-semibold leading-tight transition focus-ring max-sm:min-h-11 max-sm:px-2.5";
 const CHOSEN_CLASS_NAME = "border-border bg-card text-foreground shadow-sm";
 // Not `muted-foreground`: on the grey track it falls just under the 4.5 to 1 small text needs.
 const UNCHOSEN_CLASS_NAME = "text-foreground/75 hover:text-foreground";

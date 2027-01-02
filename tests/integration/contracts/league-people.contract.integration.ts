@@ -144,10 +144,10 @@ async function leagueInvite(w: LeaguePeople, inLeague: League, { status, ...over
 }
 
 async function ownerInvite(w: LeaguePeople, onSquad: Squad, email: string, status: SquadOwnerInvitationStatus = SquadOwnerInvitationStatus.PENDING) {
-  // An invitation is created PENDING or ACCEPTED; a revoked one is made by revoking a pending one.
-  const createdIn = status === SquadOwnerInvitationStatus.ACCEPTED ? status : SquadOwnerInvitationStatus.PENDING;
-  const created = await w.ownerInvitations.create({ leagueId: onSquad.leagueId, squadId: onSquad.id, email, inviteCode: `CTO${tag().toUpperCase()}`, status: createdIn, invitedBy: null });
+  // An invitation is created PENDING; a revoked or an accepted one is made by moving a pending one.
+  const created = await w.ownerInvitations.create({ leagueId: onSquad.leagueId, squadId: onSquad.id, email, inviteCode: `CTO${tag().toUpperCase()}`, invitedBy: null });
   if (status === SquadOwnerInvitationStatus.REVOKED) return expectDefined(await w.ownerInvitations.revokePending(created.id), 'revoked owner invitation');
+  if (status === SquadOwnerInvitationStatus.ACCEPTED) return expectDefined(await w.ownerInvitations.acceptPending(created.id, { acceptedBy: (await user(w)).id, acceptedAt: JOINED }), 'accepted owner invitation');
   return created;
 }
 

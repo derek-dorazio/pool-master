@@ -223,28 +223,54 @@ by its window instead, `from` to `to`, which defaults to the last 24 hours, or t
 kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Retry declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
-`POST /api/v1/activity/jobs/:jobId/retry` (`retryActivityJob`, root admin, #2432) runs a `FAILED`
-job again: one fenced update on `{ id, status: FAILED }` makes it `QUEUED`, due now, with its
-tries reset, so it gets the runner's automatic retries once more; its payload, trigger and starter
-are kept, so a `RESETTLE_CONTEST` stays part of its Re-settle and the close job then resolves its
-findings. Every type may be run again: each row of the table above says why a repeat is safe, as
-the runner already assumes. The last error stays until the next try, and a success clears it. The
-queue wakes the runner after the requeue. Two retries at once write once: a job not `FAILED`
-answers 409 `ACTIVITY_JOB_NOT_FAILED`, and one that does not exist 404 `ACTIVITY_JOB_NOT_FOUND`.
-The retry is logged (`activity.job.retried`, with the root admin), not stored. One address may ask
-20 times a minute. Each row's `canRetry` says whether the route takes it, and the job dialog's
-**Retry** button reads that flag, then asks for a yes, as does Retry in a failed job's "⋯" on Findings, beside **Close job**.
+`GET /api/v1/activity/jobs/:jobId` (`getActivityJob`, root admin, #4495) answers one job a root admin
+opened: its Activity row, how many of its items are queued, running, done and failed (the one grouped
+count its close takes too), and what a retry would do (`retryConsequence`, null when it would be refused; the row's `canRetry` is not repeated here).
+`GET /api/v1/activity/jobs/:jobId/items/not-done` (`listActivityJobItemsNotDone`) answers its items with
+work left, failed first, and `.../items/done` (`listActivityJobItemsDone`) those that are done, asked
+for apart. A job's items are read only when it is opened; no list carries them, only `itemCount` and
+`itemErrorCount`.
+
+`POST /api/v1/activity/jobs/:jobId/retry` (`retryActivityJob`, root admin, #2432, #4495) runs again
+what a job did not do, and nothing it did:
+
+- **A job with failed items**, which ended `COMPLETED_WITH_ITEM_ERRORS` or `FAILED` with not one item
+  done, runs those items on the same job. In the route's one unit of work the job is `RUNNING` again at step
+  `ITEMS`, and each failed item `QUEUED`, due now, with its tries reset. Items that are done do not
+  run again, and none is added or dropped. When the last has ended the job closes again, by the
+  same rule. An item whose wait has a stated end counted from its listing (the final box scores)
+  keeps that end, so one retried after it fails at once, in the same words, unless what it waited
+  on has come.
+- **Any other `FAILED` job** is `QUEUED` again whole: one fenced update, due now, with its tries
+  reset, so it gets the runner's automatic retries once more.
+
+Its payload, trigger and starter are kept either way, so a `RESETTLE_CONTEST` stays part of its
+Re-settle and the close job then resolves its findings. Every type may be run again: each row of
+the table above says why a repeat is safe, as the runner already assumes. The last error stays
+until the next try, and a success clears it. The queue wakes the runner after the requeue. Two
+retries at once write once: any other job, one still running included, answers 409
+`ACTIVITY_JOB_NOT_FAILED`, and one that does not exist 404 `ACTIVITY_JOB_NOT_FOUND`. The answer is
+the job's row and the retry's `consequence` (`JobRetryRuns`: the whole job, or its failed items with
+how many run and how many are done and do not), worked out by the function the offer uses
+(`jobRetryConsequence`). `POST /api/v1/activity/jobs/:jobId/items/:itemId/retry`
+(`retryActivityJobItem`) does the same for one failed item and leaves the job's other failed items
+failed; an item not failed, or whose job is running or closed, answers 409
+`ACTIVITY_JOB_ITEM_NOT_FAILED`. A retry is logged (`activity.job.retried`, `activity.jobItem.retried`,
+with the root admin), not stored. One address may ask 20 times a minute. Each row's `canRetry` says
+whether the route takes it, and the job dialog's **Retry** button reads that flag, then asks for
+a yes, as does Retry in a failed job's "⋯" on Findings, beside **Close job**.
 
 **A job that failed for good, on Findings (#3309).** Each type declares what its final failure
 means (`finalFailure` on its `BackgroundJobTypeDefinition`, exhaustive over the type, so
 a new type cannot compile without one): `NEXT_RUN_REPLACES` when its next scheduled run does the
 same work (the syncs, the clock-driven sweeps and checks), or `NEEDS_ADMIN` when nothing will run
 it again (an email, a settle, a re-settle, a follow-up a write queued). A `NEEDS_ADMIN` job that is
-`FAILED` and still open is a Findings row: one ERROR row needing action, read beside the sync
+still open is a Findings row needing action: an ERROR when it `FAILED`, a WARNING when it ended
+`COMPLETED_WITH_ITEM_ERRORS` (#4495), one row per job and never one per item, read beside the sync
 findings by `listFindings` and counted by `countProviderSyncFindings` (in its league's share, or
 in `withoutSportLeague` for a job about no league), so the Sports page's Issues number counts it
 too. There is no finding row for it: the job row is the record. It leaves Findings when it is run
-again (`retryActivityJob`), when a root admin closes it, or, for a type whose failure a newer
+again (`retryActivityJob`; a retry that leaves items failed brings it back when the job ends), when a root admin closes it, or, for a type whose failure a newer
 success of the same subject replaces, when a newer job of that type and subject succeeds. Which
 of the two a `NEEDS_ADMIN` type is, and its subject, is `BACKGROUND_JOB_SUBJECTS` in
 `background-job-payloads.ts`, typed over every type so a `NEEDS_ADMIN` type cannot compile
@@ -254,9 +280,10 @@ names (a contest, a Season slot, an event, a sport league, a game or a cup). The
 on the row as `subject_kind` and `subject_id` when the job is requested; never from the dedupe
 key, which a request time or run time can make differ between two jobs of the same subject.
 `POST /api/v1/activity/jobs/:jobId/close` (`closeActivityJob`, root admin) is the job status
-owner's `CLOSE_FAILED_JOB` move: one fenced update makes a `FAILED` job `CLOSED`, which is final,
+owner's `CLOSE_FAILED_JOB` move: one fenced update makes a job that is `FAILED` or
+`COMPLETED_WITH_ITEM_ERRORS` `CLOSED`, which is final,
 with `closed_at` and the root admin who closed it (a CHECK constraint keeps `closed_at` set exactly
-when the job is `CLOSED`); nothing runs. A job not `FAILED` answers 409 `ACTIVITY_JOB_NOT_FAILED`,
+when the job is `CLOSED`); nothing runs, and its items stay as they ended. Any other job answers 409 `ACTIVITY_JOB_NOT_FAILED`,
 and one that does not exist 404 `ACTIVITY_JOB_NOT_FOUND`. Each row's `canClose` says whether the
 route takes it. The close is logged (`activity.job.closed`).
 
@@ -326,7 +353,7 @@ request: its own reads, no request query budget.
 |---|---|
 | Claimed | `RUNNING`, one more attempt, leased for 5 minutes |
 | The handler finishes | `SUCCEEDED`, with its changed count and its result if it returned one |
-| The handler of a type with items finishes and answers item errors (#4476) | By the one rule, `endOfItems`: `COMPLETED_WITH_ITEM_ERRORS` when at least one item was done, with `item_error_count` and the failed items on its result (`itemErrors`, at most 50 kept); nothing runs it again by itself. `FAILED` when not one item was done, with error type `NO_ITEM_DONE` (or the items' own kind when every one says the source did not answer), and what runs it again is as for a handler that throws |
+| The handler of a type with items finishes and answers item errors (#4476) | By the one rule, `endOfItems`: `COMPLETED_WITH_ITEM_ERRORS` when at least one item was done, with `item_error_count` and the failed items on its result (`itemErrors`, at most 50 kept); nothing runs it again by itself, and a root admin retries the failed items of a job that holds them (#4495). `FAILED` when not one item was done, with error type `NO_ITEM_DONE` (or the items' own kind when every one says the source did not answer), and what runs it again is as for a handler that throws |
 | The handler of a feed sync finishes and answers the rows its feed sent (`feedRows`, #4494) | By the same rule, as its sync run ended: `COMPLETED_WITH_ITEM_ERRORS` when some rows were used and some could not be, `FAILED` (`NO_ITEM_DONE`) when none was. The rows and their count are the run's; `item_error_count` stays 0 |
 | The handler returns `DISCARD_BACKGROUND_JOB` | deleted, fenced to this attempt like every mark: the try did nothing worth a row in Activity (#1865) |
 | The handler throws | What its type's definition says of a failed job (`rerunBy`, read through `whoRerunsFailedJob`). `QUEUE` (follow-up work queued once): `QUEUED` again, due 1, 5 then 30 minutes later; on the fourth failure, `FAILED`. `STARTER` (only a person starts it): `FAILED` at once. `SCHEDULE` (the sync tick or a sweep queues it again: the five feed syncs, the draws, the sweeps' jobs) goes by why this job was queued, its `startedAs` (#4529): a run of the schedule is `FAILED` at once and the next run is the rerun; a person's own request (a root admin's Sync now) is `FAILED` at once and theirs to run again; a follow-up to a change (a field sync a bracket write or a result entry queued) is tried again like a `QUEUE` type, since no schedule is sure to read its subject |
@@ -379,7 +406,7 @@ A type whose definition says its items run together (`itemsRun: TOGETHER`) regis
 |---|---|---|
 | `LIST` | The claimed job runs `list` and, in one unit of work, inserts its `job_items` rows, sets `item_count`, and clears its lease and its attempts | `RUNNING` at step `ITEMS` with no lease: it waits on its items and no job slot holds it. A `list` that throws is a failed try of the job, by the rules above, and inserts nothing. A job that lists nothing goes straight to its close in the same try |
 | `ITEMS` | Each item is claimed by an item slot (`jobs.itemConcurrency`, apart from the job slots), leased, and runs `item` in a unit of work of its own | Unchanged while any item is queued or running. An item ends `SUCCEEDED` or `FAILED` by the same try rules as a job (`JobTries`: a throw is retried after 1, 5 then 30 minutes by the type's `rerunBy`, `PermanentBackgroundJobError` fails it at once, `JobItemWait` hands the try back until the wait's stated end, where the runner fails the item with the wait's words; a lapsed lease makes it due again). The jobs an item answers (`JobItemQueues`) are written with its end |
-| `CLOSE` | Once no item is queued or running the job is due again: the runner that ended the last item claims it at once, and the poll is the net. It runs the handler's `close`, if it has one, and writes the job's end, in one unit of work | `SUCCEEDED` when every item succeeded; `COMPLETED_WITH_ITEM_ERRORS` when some failed, with `item_error_count`; `FAILED` when every item failed. Nothing requeues the job for a failed item. A close that throws is a failed try at step `CLOSE`, so a `close` is safe to run twice |
+| `CLOSE` | Once no item is queued or running the job is due again: the runner that ended the last item claims it at once, and the poll is the net. It runs the handler's `close`, if it has one, and writes the job's end, in one unit of work | `SUCCEEDED` when every item succeeded; `COMPLETED_WITH_ITEM_ERRORS` when some failed, with `item_error_count`; `FAILED` when every item failed. Nothing requeues the job for a failed item but a root admin's Retry (#4495). A close that throws is a failed try at step `CLOSE`, so a `close` is safe to run twice |
 
 The end comes from one grouped count of the job's own items (`jobEndOfItems`); no reader works
 it out. The set of items is fixed at the list: the unique key on a job's item subject makes a
@@ -392,20 +419,14 @@ connection while its work runs, so where `DATABASE_URL` states the pool's size
 Measured on a developer container (4 cores, local Postgres): one slot's settle of 200 pick'em
 contests took 10 s with 1 item slot, 6 s with 2 and 4 s with 4, about 50 ms an item.
 
-**Until failed items can be retried (#4495).** A failed item has no Retry. Three things follow, and
-each ends with #4495:
+**Retry failed items** puts a finished job back at step `ITEMS` for the items that failed (*Activity*
+above, #4495), so a job's close may run more than once, each time over how all its items stand.
 
-- A root admin settles a contest whose item failed by a Re-settle of the slot, from the event's page.
-- **Run again** on a job that failed at its close closes it again over the same failed items, so it
-  fails again. It is still offered; use Re-settle.
-- A job that ended `COMPLETED_WITH_ITEM_ERRORS` (some contests settled, one did not) is not on
-  Findings, which reads only `FAILED` jobs. It shows in Activity and in the logs
-  (`backgroundJobs.completedWithItemErrors`, `backgroundJobs.item.failed`).
-
-A claim of a job is its id, its attempt and its step. A job's list and its close count their tries
-apart, so every write fenced to a claim checks all three: a list try that outlived its lease
-cannot end the job's close. A second close of one job (Retry failed items) must not start its
-attempts again at the same step without a further guard.
+A claim of a job is its id, its attempt, its step and when its try started. A job's list and its
+close count their tries apart, and a retry counts them from the start again, so every write fenced
+to a claim checks all four: a list try that outlived its lease cannot end the job's close, and a try
+from before a retry cannot end one made after it. An item's claim carries its start for the same
+reason.
 
 **Copy this** for the next type that moves to items:
 
@@ -435,7 +456,7 @@ Every line carries `action` and the job's id, type and attempt (`docs/LOGGING-OP
 |---|---|---|
 | `backgroundJobs.succeeded` | info | Done, with its `durationMs` |
 | `backgroundJobs.waiting` | info | Not done yet: what it waits on is unfinished, so it runs again at `runAt` (its `reason` says why); no error |
-| `backgroundJobs.completedWithItemErrors` | warn | Done, with `itemErrorCount` of its items not done; nothing runs it again by itself. The items are on the job's result |
+| `backgroundJobs.completedWithItemErrors` | warn | Done, with `itemErrorCount` of its items not done; nothing runs it again by itself. Its items say which and why (`getActivityJob`); those of a job in parts are on its result |
 | `backgroundJobs.partFailed` | error | One part of an in-parts job failed (`part` names it); its other parts still run |
 | `backgroundJobs.retry` | warn | Failed; tried again in `retryInMs`. Every failed-try line (this, `deferred` and `failed`) carries `error`, `errorType`, `rerunBy` and `itemErrorCount` |
 | `backgroundJobs.failed` | error | Failed, and the runner will not run it again: its last try for a `QUEUE` type, its first for any other. This is the alert: look at the job's `last_error` |
@@ -447,11 +468,11 @@ Every line carries `action` and the job's id, type and attempt (`docs/LOGGING-OP
 
 ## Retention
 
-The nightly cleanup (`BackgroundJobRetention`) deletes every `SUCCEEDED`, `COMPLETED_WITH_ITEM_ERRORS` or `CLOSED` job, and
-every `FAILED` job of a type its next run replaces, 30 days after it finishes, so Activity reaches
-back the same 30 days for them. A `FAILED` job that needs a root admin (#3309) is kept while it is
-open, however old, so Findings never loses one; once a newer success of its subject has done it,
-it goes 30 days after it failed, a page at a time.
+The nightly cleanup (`BackgroundJobRetention`) deletes every `SUCCEEDED` or `CLOSED` job, and every `FAILED` or
+`COMPLETED_WITH_ITEM_ERRORS` job of a type its next run replaces, 30 days after it finishes, so
+Activity reaches back the same 30 days for them. One that needs a root admin (#3309, #4495) is kept
+while it is open, however old, so Findings never loses one; once a newer success of its subject has
+done it, it goes 30 days after it ended, a page at a time.
 
 ## Testing
 

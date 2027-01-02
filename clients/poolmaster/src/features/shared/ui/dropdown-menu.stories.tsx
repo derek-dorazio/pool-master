@@ -36,7 +36,7 @@ function AccountActions() {
 const meta = {
   title: "Navigation/DropdownMenu",
   component: AccountActions,
-  decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],
+  decorators: [(Story) => <div className="bg-surface-inverse p-4" data-surface="inverse"><Story /></div>],
   parameters: {
     inventory: [
       {

@@ -57,6 +57,7 @@ export type SharedEnums = {
   PickWindow: Enums.PickWindow;
   LeagueChangeRefusal: Enums.LeagueChangeRefusal;
   LeagueDeleteRefusal: Enums.LeagueDeleteRefusal;
+  InvitationSendRefusal: Enums.InvitationSendRefusal;
   SlotWindowRefusal: Enums.SlotWindowRefusal;
   SquadChangeRefusal: Enums.SquadChangeRefusal;
   SlotPicksRefusal: Enums.SlotPicksRefusal;
@@ -189,6 +190,7 @@ export type SharedEnums = {
   EmailMessageStatus: Enums.EmailMessageStatus;
   ContestEventChangeKind: Enums.ContestEventChangeKind;
   EmailSubjectKind: Enums.EmailSubjectKind;
+  EventNoticeStage: Enums.EventNoticeStage;
   EmailTemplateStatus: Enums.EmailTemplateStatus;
   BackgroundJobType: Enums.BackgroundJobType;
   BackgroundJobKind: Enums.BackgroundJobKind;
@@ -197,6 +199,7 @@ export type SharedEnums = {
   JobItemKind: Enums.JobItemKind;
   BackgroundJobStep: Enums.BackgroundJobStep;
   JobItemStatus: Enums.JobItemStatus;
+  JobRetryRuns: Enums.JobRetryRuns;
   JobItemsRun: Enums.JobItemsRun;
   BackgroundJobRerunBy: Enums.BackgroundJobRerunBy;
   JobStartedAs: Enums.JobStartedAs;

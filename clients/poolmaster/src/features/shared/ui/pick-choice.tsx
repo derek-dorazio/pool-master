@@ -262,7 +262,7 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
               isRefused && "aria-disabled:opacity-100")
         : look === "row"
           // 48px: ten rows to a phone screen, each still a full tap target.
-          ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
+          ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium focus-ring-inset", isChosen && "bg-primary/10 hover:bg-primary/15")
           // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
           : cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")}
       data-column={cell?.column}
