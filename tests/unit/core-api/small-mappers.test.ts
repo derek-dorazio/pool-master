@@ -40,7 +40,7 @@ import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, 
 import { ALL_CONTESTS_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
-import { toBoardReadResponse } from '../../../packages/core-api/src/mappers/contest-board.mapper';
+import { toBoardReadResponse, toContestTopStandingsResponse } from '../../../packages/core-api/src/mappers/contest-board.mapper';
 import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/email-test.mapper';
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
@@ -526,6 +526,27 @@ describe('the stored leaderboards answer with the board they hold', () => {
 
     expect(toBoardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: soon } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: soon.toISOString() });
     expect(toBoardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: null } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: null });
+  });
+});
+
+describe('toContestTopStandingsResponse', () => {
+  it('sends a few values of each board row in the board\'s order, marked as the viewer\'s or not, with no place or total for an entry not yet ranked', () => {
+    const row = { squad: { id: 'squad-1', name: 'Aces' }, podiumPlace: null, standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 10, champion: null } };
+    const leader = { ...row, id: 'entry-1', name: 'Aces 1', position: 1, tied: true, displayPosition: 'T1', totalText: '+3' };
+    const unranked = { ...row, id: 'entry-2', name: 'Aces 2', position: null, tied: false, displayPosition: null, totalText: null };
+
+    expect(toContestTopStandingsResponse({
+      contestId: 'contest-1', ranksEntries: true, standings: [{ entry: leader, isMine: false }, { entry: unranked, isMine: true }], times: { answeredAt: AT, checkAgainAt: null },
+    })).toEqual({
+      contestId: 'contest-1',
+      ranksEntries: true,
+      entries: [
+        { entryId: 'entry-1', name: 'Aces 1', displayPosition: 'T1', totalText: '+3', isMine: false },
+        { entryId: 'entry-2', name: 'Aces 2', displayPosition: null, totalText: null, isMine: true },
+      ],
+      answeredAt: ISO,
+      checkAgainAt: null,
+    });
   });
 });
 
