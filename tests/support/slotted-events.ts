@@ -93,7 +93,7 @@ export async function createEventOnSlots(
     return created;
   });
   await createEventRounds(prisma, event.id, input.rounds ?? 0);
-  // Its slots lock from their starts, as the lock-time job the event's creation queues locks them (#3078).
+  // Its slots lock from their starts, as the lock-time step of the event's creation locks them (#3078).
   await refreshEventLockRows(prisma, [event.id]);
   return prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id } });
 }

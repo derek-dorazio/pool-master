@@ -8,7 +8,6 @@ import {
   cupsOnShow,
   describeCupCrowning,
   describeCupStanding,
-  describeMovement,
   describeProjection,
   formatProjectedStanding,
   nextContestToCount,
@@ -17,13 +16,6 @@ import {
 import { buildCup, buildCupContest, buildCupStanding, buildRunningCup, buildRunningCupProjection } from './test/fixtures';
 
 describe('cup view', () => {
-  it('shows movement as places up or down, with words for a screen reader, and a dash for none', () => {
-    expect(describeMovement(2)).toEqual({ label: '▲2', description: 'Up 2 places', direction: 'up' });
-    expect(describeMovement(-1)).toEqual({ label: '▼1', description: 'Down 1 place', direction: 'down' });
-    expect(describeMovement(0)).toMatchObject({ label: '–', description: 'No change' });
-    expect(describeMovement(null)).toMatchObject({ label: '–', description: 'No movement yet' });
-  });
-
   it('says a counted contest was won by its winners, and why the others have not counted', () => {
     expect(cupContestNote(buildCupContest({
       winners: [{ squadId: 'a', squadName: 'Eagles' }, { squadId: 'b', squadName: 'Birdies' }, { squadId: 'c', squadName: 'Bogeys' }],

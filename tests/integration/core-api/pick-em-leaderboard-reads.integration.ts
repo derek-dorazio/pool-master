@@ -120,7 +120,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
   }))));
-  // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
+  // The Games and the week lock from their kickoffs, as the lock-time step of a Game write locks them (#3078).
   await refreshEventLocks([event.id]);
   // The week's last kickoff is its tiebreaker game, as the rule names it (#2048).
   await applySlotTiebreakerRule(event.id);

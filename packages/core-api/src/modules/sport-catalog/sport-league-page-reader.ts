@@ -7,6 +7,7 @@
  * fixed number of reads however many runs, events, participants and slots there are.
  */
 import type {
+  ChampionshipSeasonReader,
   ContestSetupRepository,
   PlatformTierProfileRepository,
   ProviderDefinitionMappingRepository,
@@ -71,6 +72,7 @@ export interface SportLeaguePageReaderDeps {
   tierProfiles: Pick<PlatformTierProfileRepository, 'findSources'>;
   templates: Pick<ContestSetupRepository, 'hasSetupPickingPlayers'>;
   eventPages: Pick<EventPageReader, 'findActiveOfEvents'>;
+  years: Pick<ChampionshipSeasonReader, 'findFrozen'>;
 }
 
 /** What `SportLeaguePageReader` answers: the type its callers and their tests name. */
@@ -224,6 +226,11 @@ export class SportLeaguePageReader {
   /** The events covering Season slots, by id (#3409): each one asked about that exists, with its shown name. Called by: `SportLeaguePageService`. */
   async readSlotEvents(sportEventIds: readonly string[]): Promise<SeasonSlotEvent[]> {
     return this.deps.events.findSlotEvents(sportEventIds);
+  }
+
+  /** Which of these Seasons are in a championship year that takes no change any more (#4017), by id. Called by: `SportLeaguePageService`. Don't use for: one place, before a write to it (`requireYearOpen`). */
+  async readYearClosedSeasonIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlySet<string>> {
+    return (await this.deps.years.findFrozen({ seasonSlotIds: [], sportLeagueSeasonIds })).sportLeagueSeasonIds;
   }
 
   /** The league's participants, by name, each with its shown feed id and a player's row on the current Season's roster (#2025); null for no such league. Called by: `SportLeaguePageService`. */
