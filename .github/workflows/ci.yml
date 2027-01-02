@@ -185,18 +185,22 @@ jobs:
   # see the deleted plan 145 (`git log --all -- 'plans/145-*'`), phase 1, where the client is deliberately red while the service tier
   # is brought into line.
   #
-  # #3674 — lint and typecheck run as parallel jobs, not one chain: on one runner the five lint
-  # passes, then the three typechecks, took 7.7 to 13.1 min (lint alone 4.6 to 7.9, varying ~1.7x
-  # by runner) and PR 3649's hit the 15-minute limit mid-typecheck with nothing wrong.
-  # `service-lint-typecheck` below is the required check and what the gated jobs need; it passes
-  # only when every pass and every typecheck job succeeded.
+  # Lint is one job and typecheck is one job, side by side. From #3674 to 2027-01 every lint pass
+  # and every typecheck part was a job of its own, nine in all: each paid about a minute of setup,
+  # and when the account's runners were busy each waited for a runner of its own. Inside a job
+  # the passes are still separate processes, one after another (each needs most of the heap,
+  # #3323), each is its own step that runs even when an earlier one failed, and the job summary
+  # says which passed. The two jobs stay apart so that neither is the one chain that hit the
+  # 15-minute limit on PR 3649. `service-lint-typecheck` below is the required check; it passes
+  # only when both jobs succeeded.
   service-lint:
-    name: service-lint (${{ matrix.pass }})
+    name: service-lint
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # One pass took at most ~3 min of the old job's lint step; setup is ~2 to 3 min.
-    timeout-minutes: 15
+    # The five passes together take 6 to 10 min (the largest alone up to 5), varying about 1.7x
+    # by runner; setup is about 1 min.
+    timeout-minutes: 30
     needs: [contract-output, changes]
     # #300 — see docs/CI-AND-QUALITY-GATES.md. A documentation-only change cannot break lint or typecheck.
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
@@ -209,12 +213,6 @@ jobs:
     # rather than skipping it (#778). `contract-output` stays a real gate.
     if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
-    strategy:
-      # Every pass reports, so one red pass does not hide another.
-      fail-fast: false
-      matrix:
-        # The five ESLint processes of `npm run lint:service`, in its order (#1184, #3323).
-        pass: [core-api, packages, tests-unit, tests-integration, tests-rest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -224,23 +222,66 @@ jobs:
       - run: npm ci
       - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
-      - run: npm run build --workspace @poolmaster/shared
+      - id: setup
+        run: npm run build --workspace @poolmaster/shared
       # Type-aware ESLint outgrew Node's default ~4 GB heap on the runner (#787 slice 4), so each
       # pass gets 6 GB. Measured per process on #3323: core-api ~5.5 GB, the other packages +
       # scripts/ ~2.6, tests/unit ~4.3, tests/integration ~3.7, the rest of tests/ ~5.3.
-      - name: service - lint ${{ matrix.pass }}
-        run: npm run lint:service:${{ matrix.pass }}
+      # The five ESLint processes of `npm run lint:service`, in its order (#1184, #3323).
+      - id: core-api
+        name: service - lint core-api
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run lint:service:core-api
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      - id: packages
+        name: service - lint packages
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run lint:service:packages
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - id: tests-unit
+        name: service - lint tests-unit
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run lint:service:tests-unit
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - id: tests-integration
+        name: service - lint tests-integration
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run lint:service:tests-integration
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - id: tests-rest
+        name: service - lint tests-rest
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run lint:service:tests-rest
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Say which part passed and which failed
+        if: ${{ always() }}
+        env:
+          CORE_API: ${{ steps.core-api.outcome }}
+          PACKAGES: ${{ steps.packages.outcome }}
+          TESTS_UNIT: ${{ steps.tests-unit.outcome }}
+          TESTS_INTEGRATION: ${{ steps.tests-integration.outcome }}
+          TESTS_REST: ${{ steps.tests-rest.outcome }}
+        run: |
+          echo "| Part | Result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| core-api | $CORE_API |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| packages | $PACKAGES |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| tests-unit | $TESTS_UNIT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| tests-integration | $TESTS_INTEGRATION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| tests-rest | $TESTS_REST |" >> "$GITHUB_STEP_SUMMARY"
 
   service-typecheck:
     name: service-typecheck
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Its steps took 2.4 to 4.2 min together with the type check of tests/, which is now
-    # service-typecheck-tests below; setup is ~2 to 3 min.
-    timeout-minutes: 15
+    # Its steps take 7 to 9 min together; setup is about 1 min.
+    timeout-minutes: 30
     needs: [contract-output, changes]
     # The same condition as service-lint, for the same reasons (#300, #350, #778).
     if: ${{ !cancelled() && needs.contract-output.result == 'success'
@@ -254,54 +295,62 @@ jobs:
       - run: npm ci
       - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
-      - run: npm run build --workspace @poolmaster/shared
-      - name: service - typecheck
+      - id: setup
+        run: npm run build --workspace @poolmaster/shared
+      - id: service
+        name: service - typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run typecheck:service
       # clients/poolmaster/tsconfig.json includes only `src`, so the Playwright specs were
       # typechecked by nothing: Playwright strips their types without checking them, and a
       # type error only surfaced as a runtime failure. #84 added ~500 lines there.
-      - name: webapp - typecheck e2e specs
+      - id: e2e
+        name: webapp - typecheck e2e specs
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run typecheck:e2e
-
-  # turbo typecheck compiles packages/ only (#181), so tests/ was never type-checked anywhere.
-  # Both CI fallouts on #197 were tests importing modules the change had deleted.
-  # tests/ is checked in three parts, each its own job: as one program it passed the 6 GB heap
-  # (PR 4051 ran out in this step on 2026-12-27). Each part is 5 to 6 GB, most of it packages/,
-  # which every part reads. docs/CI-AND-QUALITY-GATES.md has the sizes.
-  service-typecheck-tests:
-    name: service-typecheck-tests (${{ matrix.part }})
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    # One part takes 1 to 1.5 min; setup is about 1 min.
-    timeout-minutes: 15
-    needs: [contract-output, changes]
-    # The same condition as service-lint, for the same reasons (#300, #350, #778).
-    if: ${{ !cancelled() && needs.contract-output.result == 'success'
-        && needs.changes.outputs.code != 'false' }}
-    strategy:
-      # Every part reports, so one red part does not hide another.
-      fail-fast: false
-      matrix:
-        # The three parts of `npm run typecheck:tests`, in its order.
-        part: [integration, unit, rest]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: 'npm'
-      - run: npm ci
-      - uses: ./.github/actions/contract-output
-      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
-      - run: npm run build --workspace @poolmaster/shared
-      - name: service - typecheck tests ${{ matrix.part }}
-        run: npm run typecheck:tests:${{ matrix.part }}
+      # turbo typecheck compiles packages/ only (#181), so tests/ was never type-checked anywhere.
+      # Both CI fallouts on #197 were tests importing modules the change had deleted.
+      # tests/ is checked in three parts, each its own process: as one program it passed the
+      # 6 GB heap (PR 4051 ran out in this step on 2026-12-27). Each part is 5 to 6 GB, most of
+      # it packages/, which every part reads. docs/CI-AND-QUALITY-GATES.md has the sizes.
+      # The three parts of `npm run typecheck:tests`, in its order.
+      - id: tests-integration
+        name: service - typecheck tests integration
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run typecheck:tests:integration
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      - id: tests-unit
+        name: service - typecheck tests unit
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run typecheck:tests:unit
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - id: tests-rest
+        name: service - typecheck tests rest
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: npm run typecheck:tests:rest
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Say which part passed and which failed
+        if: ${{ always() }}
+        env:
+          SERVICE: ${{ steps.service.outcome }}
+          E2E: ${{ steps.e2e.outcome }}
+          TESTS_INTEGRATION: ${{ steps.tests-integration.outcome }}
+          TESTS_UNIT: ${{ steps.tests-unit.outcome }}
+          TESTS_REST: ${{ steps.tests-rest.outcome }}
+        run: |
+          echo "| Part | Result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| service | $SERVICE |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| e2e | $E2E |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| tests-integration | $TESTS_INTEGRATION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| tests-unit | $TESTS_UNIT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| tests-rest | $TESTS_REST |" >> "$GITHUB_STEP_SUMMARY"
 
-  # The required check (protect-main) and what the gated jobs need: green only when every lint
-  # pass, the typecheck job and every part of the tests typecheck succeeded (#3674). `always()`,
+  # The required check (protect-main): green only when the lint job and the typecheck job, and so
+  # every pass and part in them, succeeded (#3674). `always()`,
   # so it runs even when a pass failed or the run was cancelled, and fails then: a required check
   # that is skipped counts as passing, which would let a red lint through. Where a
   # documentation-only change skips the passes it is skipped as the single job was, and a failed
@@ -313,18 +362,17 @@ jobs:
     permissions: {}
     # The ten-minute floor every job's limit keeps (docs/CI-AND-QUALITY-GATES.md); it takes seconds.
     timeout-minutes: 10
-    needs: [contract-output, changes, service-lint, service-typecheck, service-typecheck-tests]
+    needs: [contract-output, changes, service-lint, service-typecheck]
     if: ${{ always() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     steps:
-      - name: service - every lint pass and every typecheck succeeded
+      - name: service - the lint job and the typecheck job succeeded
         env:
           LINT: ${{ needs.service-lint.result }}
           TYPECHECK: ${{ needs.service-typecheck.result }}
-          TYPECHECK_TESTS: ${{ needs.service-typecheck-tests.result }}
         run: |
-          echo "service-lint: $LINT, service-typecheck: $TYPECHECK, service-typecheck-tests: $TYPECHECK_TESTS"
-          test "$LINT" = success && test "$TYPECHECK" = success && test "$TYPECHECK_TESTS" = success
+          echo "service-lint: $LINT, service-typecheck: $TYPECHECK"
+          test "$LINT" = success && test "$TYPECHECK" = success
 
   # =========================================================================
   # Service test suites (#294)
@@ -353,8 +401,11 @@ jobs:
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
     # rather than skipping it (#778). `contract-output` stays a real gate.
+    # On `code`, not `service`: it runs for a web-app-only change too. Some of its tests read
+    # web-app files (tests/unit/poolmaster), and it is the service suite that still runs when a
+    # page changes only the display strings (scripts/ci-changed-areas.mjs).
     if: ${{ !cancelled() && needs.contract-output.result == 'success'
-        && needs.changes.outputs.service != 'false' }}
+        && needs.changes.outputs.code != 'false' }}
     env:
       # Required at bootstrap with no fallback (#134, core/config.ts). The test
       # helpers set it too, but CI is explicit so a suite that bootstraps outside
@@ -832,10 +883,12 @@ jobs:
     name: service-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [service-lint-typecheck, changes]
+    needs: [contract-output, changes]
     # A web-app-only change cannot change what this builds, so it is skipped with the service
-    # suites (`service`); on main it always runs (#778). Lint must still have passed.
-    if: ${{ !cancelled() && needs.service-lint-typecheck.result == 'success'
+    # suites (`service`); on main it always runs (#778). It does not wait for lint: behind
+    # service-lint-typecheck it waited for a runner a third time, 15 to 25 min on a busy day.
+    # Publishing still needs lint (deploy-publish-images needs service-lint-typecheck).
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -858,9 +911,9 @@ jobs:
     name: service-image-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [service-lint-typecheck, changes]
+    needs: [contract-output, changes]
     # Skipped with the service suites for a web-app-only change; see service-build.
-    if: ${{ !cancelled() && needs.service-lint-typecheck.result == 'success'
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     services:
       postgres:
@@ -893,10 +946,12 @@ jobs:
     name: service-mock-provider-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [service-lint-typecheck, changes]
+    needs: [contract-output, changes]
     # A web-app-only change cannot change what this builds, so it is skipped with the service
-    # suites (`service`); on main it always runs (#778). Lint must still have passed.
-    if: ${{ !cancelled() && needs.service-lint-typecheck.result == 'success'
+    # suites (`service`); on main it always runs (#778). It does not wait for lint: behind
+    # service-lint-typecheck it waited for a runner a third time, 15 to 25 min on a busy day.
+    # Publishing still needs lint (deploy-publish-images needs service-lint-typecheck).
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -1182,9 +1237,9 @@ jobs:
           echo "- Specs: all, on the test data the load step sends (#3291): first the specs that only add rows, then the world-moving ones (\`*.moves-world.e2e.ts\`: golden, racing and knockout journeys, screens match the API)" >> $GITHUB_STEP_SUMMARY
 
   # The full-season suite and its required check `season-suite` are not run here: they run from
-  # .github/workflows/season-gate.yml when a pull request is opened, again when it is marked ready
-  # before merge, and on each push to main, not on every push to a pull request (Derek 2026-12-23,
-  # #3260).
+  # .github/workflows/season-gate.yml, which for now plays no rows on a pull request, and main's
+  # run from .github/workflows/season.yml once for every three backend merges (Derek 2027-01-02,
+  # #3260; season-gate.yml's opening note).
 
   # =========================================================================
   # QA deploy: publish images -> migrate -> roll out -> browser e2e.
@@ -1197,8 +1252,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The three service suite jobs; coverage reporting gates nothing and is not here (#294, #302).
-    # service-lint-typecheck is also reached through service-build; it is listed so the lint
-    # gate stays visible now that the test jobs no longer wait on it. A deploy is a separate
+    # service-lint-typecheck is listed because nothing else here waits on it: neither the test
+    # jobs nor the build jobs do. A deploy is a separate
     # decision on main's current state, so every required check gates it, the contract gates,
     # the migration drift check and the local browser e2e included: a main that two clashing
     # merges turned red does not reach QA.
