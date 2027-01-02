@@ -22,7 +22,7 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { AdminOverrideBadges, AdminOverrideConfirm } from './admin-override-confirm';
-import { seasonSlotRowsOf } from './league-structure-rows';
+import { seasonSlotsOf } from './league-structure-rows';
 import { SeasonSlotDialog } from './season-slot-dialog';
 import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { upcomingStartName, type UpcomingStartGame, type UpcomingStartRow, type UpcomingStartSlot } from './upcoming-starts-rows';
@@ -249,8 +249,8 @@ function WaiveChosenFindingDialog({ row, first, onClose }: { row: UpcomingStartR
 }
 
 /**
- * The Season tab's own slot dialogs, opened from a slot's line: Set window opens the slot to
- * read with Edit for its window, Confirm games its feed games to tick. Each reads the league's
+ * The Season tab's own slot dialogs, opened from a slot's line: Set window opens its date window to
+ * set, Confirm games its feed games to tick. Each reads the league's
  * Seasons for the slot as the Season tab shows it; the watch's own row carries the league's time
  * zone. Closing reads the watch again.
  */
@@ -270,12 +270,12 @@ export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | '
       testId="root-admin-upcoming-start-slot"
     >
       {(loaded) => {
-        const row = seasonSlotRowsOf(loaded).find((candidate) => candidate.id === slot.seasonSlotId);
+        const row = seasonSlotsOf(loaded).find((candidate) => candidate.id === slot.seasonSlotId);
         if (row === undefined) {
           return <Notice data-testid="root-admin-upcoming-start-slot-missing" tone="danger">The slot is not among its league&apos;s Seasons.</Notice>;
         }
-        if (kind === 'games') return <SeasonSlotGamesDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} />;
-        return <SeasonSlotDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} timeZone={slot.sportLeague.timeZone} />;
+        if (kind === 'games') return <SeasonSlotGamesDialog onClose={close} slot={row} />;
+        return <SeasonSlotDialog onClose={close} slot={row} timeZone={slot.sportLeague.timeZone} />;
       }}
     </QueryState>
   );

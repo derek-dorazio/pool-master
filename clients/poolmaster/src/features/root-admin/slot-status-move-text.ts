@@ -1,7 +1,6 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { SeasonSlotStatus } from '@poolmaster/contract';
 import type { ConsequenceContestReachDto, SlotStatusMoveConsequenceDto } from '@/lib/api';
-import { plural } from '@/lib/plural';
 
 /**
  * The words for a slot's status moves by hand (#3300, rules/ux-rules.md §12 item 17): the API
@@ -24,24 +23,49 @@ type MoveWords = {
   dismiss: string;
 };
 
+/** What each move is called: on its line, on its button, and in the question it asks. */
 export const SLOT_STATUS_MOVE_WORDS: Record<MoveStatus, MoveWords> = {
-  [SeasonSlotStatus.IN_PROGRESS]: { name: 'Start', open: 'Start…', title: (slot) => `Start ${slot}?`, confirm: 'Start', dismiss: 'Cancel' },
-  [SeasonSlotStatus.COMPLETED]: { name: 'Complete', open: 'Complete…', title: (slot) => `Complete ${slot}?`, confirm: 'Complete and settle', dismiss: 'Cancel' },
-  [SeasonSlotStatus.CANCELLED]: { name: 'Cancel slot', open: 'Cancel slot…', title: (slot) => `Cancel ${slot}?`, confirm: 'Cancel slot and settle', dismiss: 'Keep the slot' },
+  [SeasonSlotStatus.IN_PROGRESS]: {
+    name: displayString('page.rootAdmin.slotStartName'),
+    open: displayString('page.rootAdmin.slotStartOpen'),
+    title: (slot) => displayString('page.rootAdmin.slotStartAsk', { slot }),
+    confirm: displayString('page.rootAdmin.slotStartConfirm'),
+    dismiss: displayString('page.shared.buttonCancel'),
+  },
+  [SeasonSlotStatus.COMPLETED]: {
+    name: displayString('page.rootAdmin.slotCompleteName'),
+    open: displayString('page.rootAdmin.slotCompleteOpen'),
+    title: (slot) => displayString('page.rootAdmin.slotCompleteAsk', { slot }),
+    confirm: displayString('page.rootAdmin.slotCompleteConfirm'),
+    dismiss: displayString('page.shared.buttonCancel'),
+  },
+  [SeasonSlotStatus.CANCELLED]: {
+    name: displayString('page.rootAdmin.slotCancelName'),
+    open: displayString('page.rootAdmin.slotCancelOpen'),
+    title: (slot) => displayString('page.rootAdmin.slotCancelAsk', { slot }),
+    confirm: displayString('page.rootAdmin.slotCancelConfirm'),
+    dismiss: displayString('page.rootAdmin.slotCancelDismiss'),
+  },
 };
 
-function reach(value: ConsequenceContestReachDto): string {
-  return `${plural(value.contests, 'contest')} in ${plural(value.leagues, 'league')}`;
+/** "9 contests in 6 leagues", as the API counted them. */
+function reach({ contests, leagues }: ConsequenceContestReachDto): string {
+  return displayString('page.rootAdmin.slotMoveReach', {
+    contests: displayString('page.rootAdmin.slotMoveContests', { count: contests }),
+    leagues: displayString('page.rootAdmin.slotMoveLeagues', { count: leagues }),
+  });
 }
 
+type FinishingConsequence = Extract<SlotStatusMoveConsequenceDto, { toStatus: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED }>;
+
 /** The contests a finished slot settles, and those of them that go Final with it. */
-function finishSentences(verb: string, consequence: Extract<SlotStatusMoveConsequenceDto, { toStatus: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED }>): string[] {
-  if (consequence.settles.contests === 0) return [`${verb} settles no contest.`];
+function finishSentences(words: { none: string; settles: (reached: string) => string }, { finishes, settles }: FinishingConsequence): string[] {
+  if (settles.contests === 0) return [words.none];
   return [
-    `${verb} settles ${reach(consequence.settles)}.`,
-    consequence.finishes.contests === 0
-      ? 'None of them goes Final yet, so no results emails go out.'
-      : `${reach(consequence.finishes)} go Final with it, and their leagues are emailed the results.`,
+    words.settles(reach(settles)),
+    finishes.contests === 0
+      ? displayString('page.rootAdmin.slotMoveNoneFinal')
+      : displayString('page.rootAdmin.slotMoveFinal', { reach: reach(finishes) }),
   ];
 }
 
@@ -49,20 +73,26 @@ function moveSentences(consequence: SlotStatusMoveConsequenceDto): string[] {
   switch (consequence.toStatus) {
     case SeasonSlotStatus.IN_PROGRESS:
       return [
-        ...(consequence.startsNow ? ['The test slot\'s start and locks move to now.'] : []),
+        ...(consequence.startsNow ? [displayString('page.rootAdmin.slotStartNow')] : []),
         consequence.goesLive.contests === 0
-          ? 'Starting takes no contest live.'
-          : `Starting locks ${reach(consequence.goesLive)} and takes them live, and their leagues are emailed.`,
+          ? displayString('page.rootAdmin.slotStartLiveNone')
+          : displayString('page.rootAdmin.slotStartLive', { reach: reach(consequence.goesLive) }),
       ];
     case SeasonSlotStatus.COMPLETED:
       return [
         consequence.resultsFinal
-          ? 'The slot\'s results are final.'
-          : `The slot's results are not final: ${String(consequence.matchesNotDecided)} of ${String(consequence.matches)} not decided. Contests are scored on the results as they stand.`,
-        ...finishSentences('Completing', consequence),
+          ? displayString('page.rootAdmin.slotCompleteResultsFinal')
+          : displayString('page.rootAdmin.slotCompleteResultsNotFinal', { matches: consequence.matches, open: consequence.matchesNotDecided }),
+        ...finishSentences({
+          none: displayString('page.rootAdmin.slotCompleteSettlesNone'),
+          settles: (reached) => displayString('page.rootAdmin.slotCompleteSettles', { reach: reached }),
+        }, consequence),
       ];
     case SeasonSlotStatus.CANCELLED:
-      return finishSentences('Cancelling', consequence);
+      return finishSentences({
+        none: displayString('page.rootAdmin.slotCancelSettlesNone'),
+        settles: (reached) => displayString('page.rootAdmin.slotCancelSettles', { reach: reached }),
+      }, consequence);
   }
 }
 
@@ -70,7 +100,7 @@ function moveSentences(consequence: SlotStatusMoveConsequenceDto): string[] {
 export function slotStatusMoveText(consequence: SlotStatusMoveConsequenceDto): string {
   return [
     ...moveSentences(consequence),
-    ...(consequence.eventBecomes === null ? [] : [`The event becomes ${enumLabel('SportEventStatus', consequence.eventBecomes)}.`]),
-    consequence.undoable ? 'This can be undone.' : 'This cannot be undone.',
+    ...(consequence.eventBecomes === null ? [] : [displayString('page.rootAdmin.slotMoveEventBecomes', { status: enumLabel('SportEventStatus', consequence.eventBecomes) })]),
+    displayString(consequence.undoable ? 'page.rootAdmin.slotMoveUndoable' : 'page.rootAdmin.slotMoveNotUndoable'),
   ].join(' ');
 }

@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { DisplayPreferences } from '@/features/shared/ui';
 import type { SportLeagueParticipantOverviewDto, SportLeagueSyncDto } from '@/lib/api';
 import { defaultSeasonId } from './league-event-columns';
 import { isSyncedLeague } from './league-page-context';
 import { leagueParticipantColumnIds } from './league-participant-columns';
-import { lastRunText, syncModeText } from './league-syncs-text';
+import { syncRowWords } from './league-syncs-text';
 import { syncProvidersFixture } from './sport-test-fixtures';
 
 // The League page's rules (#1866) that need no screen: its tabs, its grids' columns and defaults,
 // and what its dialogs send.
-
-const PREFERENCES: DisplayPreferences = { timeZone: 'UTC', locale: 'en-US', hour12: true };
 
 function participant(overrides: Partial<SportLeagueParticipantOverviewDto> = {}): SportLeagueParticipantOverviewDto {
   return {
@@ -88,29 +85,35 @@ describe('sync row text', () => {
     changedCount: 3,
   };
 
-  it('says how the last run went from its codes and counts: what it changed, why it read nothing, its error, or that none ran', () => {
-    expect(lastRunText({ lastRun: run }, PREFERENCES)).toMatch(/^Last run .* · done · 3 changed$/);
-    expect(lastRunText({ lastRun: { ...run, outcomeCode: 'NOTHING_MAPPED', changedCount: 0 } }, PREFERENCES)).toMatch(/· done · nothing mapped to read · 0 changed$/);
-    expect(lastRunText({ lastRun: { ...run, status: 'FAILED', changedCount: null, errorMessage: '429 rate limit' } }, PREFERENCES)).toMatch(/· failed · 429 rate limit$/);
-    expect(lastRunText({ lastRun: { ...run, status: 'FAILED', changedCount: null, outcomeCode: 'INTERRUPTED' } }, PREFERENCES)).toMatch(/· failed · stopped before it finished$/);
-    expect(lastRunText({ lastRun: null }, PREFERENCES)).toBe('Never run');
+  it('says when the last run was and how it went from its codes and counts: what it changed, why it read nothing, its error, or that none ran', () => {
+    const row = (lastRun: Partial<typeof run> | null) => syncRowWords({
+      kind: 'EVENTS', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: null, expectedGapMinutes: null, documentDownloads: [],
+      lastRun: lastRun === null ? null : { ...run, ...lastRun },
+    });
+    expect(row({})).toMatchObject({ value: { kind: 'labelledDate', label: 'Last run', value: run.createdAt }, note: 'done · 3 changed' });
+    expect(row({ outcomeCode: 'NOTHING_MAPPED', changedCount: 0 })).toMatchObject({ note: 'done · nothing mapped to read · 0 changed' });
+    expect(row({ status: 'FAILED', changedCount: null, errorMessage: '429 rate limit' })).toMatchObject({ note: 'failed · 429 rate limit' });
+    expect(row({ status: 'FAILED', changedCount: null, outcomeCode: 'INTERRUPTED' })).toMatchObject({ note: 'failed · stopped before it finished' });
+    expect(row(null)).toMatchObject({ valueNone: 'Never run' });
   });
 
-  const sync = { offReason: null, providerName: 'BALLDONTLIE', expectedGapMinutes: null } as const;
+  const sync = {
+    kind: 'EVENTS', health: 'OK', offReason: null, providerName: 'BALLDONTLIE', action: null, expectedGapMinutes: null, documentDownloads: [], lastRun: null,
+  } satisfies Partial<SportLeagueSyncDto>;
 
   it('names a sync\'s provider and says whether the webhook or the ingestion schedule drives it', () => {
-    expect(syncModeText({ ...sync, mode: 'SCHEDULE' })).toBe('BALLDONTLIE · Runs on the ingestion schedule');
-    expect(syncModeText({ ...sync, mode: 'WEBHOOK' })).toBe('BALLDONTLIE · Follows the webhook, with a poll while an event is live');
+    expect(syncRowWords({ ...sync, mode: 'SCHEDULE' }).facts).toBe('BALLDONTLIE · Runs on the ingestion schedule');
+    expect(syncRowWords({ ...sync, mode: 'WEBHOOK' }).facts).toBe('BALLDONTLIE · Follows the webhook, with a poll while an event is live');
   });
 
   it('says a sync of a provider of loaded documents runs when a document is loaded, with the gap expected between loads where one is set', () => {
-    expect(syncModeText({ ...sync, providerName: 'Poolmaster documents', mode: 'ON_LOAD' })).toBe('Poolmaster documents · Runs when a document is loaded');
-    expect(syncModeText({ ...sync, providerName: 'Poolmaster documents', mode: 'ON_LOAD', expectedGapMinutes: 30 }))
+    expect(syncRowWords({ ...sync, providerName: 'Poolmaster documents', mode: 'ON_LOAD' }).facts).toBe('Poolmaster documents · Runs when a document is loaded');
+    expect(syncRowWords({ ...sync, providerName: 'Poolmaster documents', mode: 'ON_LOAD', expectedGapMinutes: 30 }).facts)
       .toBe('Poolmaster documents · Runs when a document is loaded · Expected every 30 min while an event is in play');
   });
 
   it('says an off sync is off and why, as the API answers it, never that a schedule runs it', () => {
-    expect(syncModeText({ ...sync, providerName: null, mode: 'SCHEDULE', offReason: 'NO_PROVIDER' })).toBe('Off: no provider');
-    expect(syncModeText({ ...sync, mode: 'SCHEDULE', offReason: 'LEAGUE_OFF' })).toBe('Off: the sport league is off');
+    expect(syncRowWords({ ...sync, providerName: null, mode: 'SCHEDULE', offReason: 'NO_PROVIDER' }).facts).toBe('Off: no provider');
+    expect(syncRowWords({ ...sync, mode: 'SCHEDULE', offReason: 'LEAGUE_OFF' }).facts).toBe('Off: the sport league is off');
   });
 });

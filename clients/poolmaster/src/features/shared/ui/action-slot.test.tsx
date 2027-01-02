@@ -248,6 +248,19 @@ describe("the slot decides the order and the fold", () => {
     expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
   });
 
+  it.each(["header", "hero", "state"] as const)("draws a live main action in the main look, and a refused one in the plain look, in a %s", (place) => {
+    const remind = { label: "Send reminder", action: { write: plainWrite(() => Promise.resolve(answer)), request } };
+    inApp(
+      <>
+        <ActionSlot actions={actionOf.runs({ ...remind, testId: "live" })} place={place} />
+        <ActionSlot actions={actionOf.runs({ ...remind, testId: "held", refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED") })} place={place} />
+      </>,
+    );
+
+    expect(screen.getByTestId("live")).toHaveAttribute("data-variant", "primary");
+    expect(screen.getByTestId("held")).toHaveAttribute("data-variant", "secondary");
+  });
+
   it("keeps the main action as a button and folds the rest into the menu when there are more than two", async () => {
     setDeviceWidth(DESKTOP);
     inApp(<ActionSlot actions={three()} place="header" />);
