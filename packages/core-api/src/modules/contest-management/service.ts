@@ -727,8 +727,9 @@ export class ContestManagementService {
    * The Games a contest of one preset can be played on, on one event, for a league (#4655): what
    * Create contest's game picker lists once such a preset is chosen. Any contest type played on one
    * chosen Game (`playedOnOneGame`); a preset of another is refused, never answered empty, as is
-   * an event or a preset createContest would not take. Each Game says whether the league already has
-   * the preset there, by create's own rule, with the one default (`chosenGameChoicesOf`) and its suggested name. The event,
+   * an event or a preset createContest would not take. The free Games, each with its
+   * suggested name, and those the league already has the preset on come apart, by create's own rule,
+   * with the one default (`chosenGameChoicesOf`). The event,
    * the preset, the Games, the event's team names, the Season's slots the preset covers and the league's current contests:
    * the same reads however many Games and contests.
    * Don't use for: whether a league can set up an event page's offer (use `offeringAtSlot`).
@@ -757,7 +758,7 @@ export class ContestManagementService {
       this.contestRepo.findRunningShapesByLeague(input.leagueId, now),
     ]);
     const choices = chosenGameChoicesOf({ template, sportEventId: event.id, coverable, contests, games, teamNames });
-    this.logger.debug({ ...input, gameCount: choices.games.length, defaultGameId: choices.defaultGameId, setUpRefusal: choices.setUpRefusal }, 'contest management game choices read');
+    this.logger.debug({ ...input, gameCount: choices.games.length, usedGameCount: choices.usedGames.length, defaultGameId: choices.defaultGameId, setUpRefusal: choices.setUpRefusal }, 'contest management game choices read');
     return choices;
   }
 

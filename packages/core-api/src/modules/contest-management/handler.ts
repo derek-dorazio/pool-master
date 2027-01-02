@@ -86,7 +86,7 @@ export function createContestManagementHandlers(
     const { sportEventId, templateId } = request.query;
     logger.debug({ leagueId: request.params.id, sportEventId, templateId }, 'contest management game choices route start');
     const choices = await contestManagementService.chosenGameChoices({ leagueId: request.params.id, sportEventId, templateId });
-    logger.info({ leagueId: request.params.id, sportEventId, templateId, gameCount: choices.games.length, setUpRefusal: choices.setUpRefusal }, 'contest management game choices route completed');
+    logger.info({ leagueId: request.params.id, sportEventId, templateId, gameCount: choices.games.length, usedGameCount: choices.usedGames.length, setUpRefusal: choices.setUpRefusal }, 'contest management game choices route completed');
     return reply.send(toChosenGameChoicesResponse(choices));
   }
 
