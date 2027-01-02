@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Button } from "./action-button";
 import { DeleteButton } from "./named-buttons";
 import { actionOf } from "./action-of";
+import { ListSection } from "./list-section";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Toaster } from "./toaster";
 import { refusalOf } from "./refusal";
@@ -324,31 +325,29 @@ describe("a menu row that asks, whose list is read again", () => {
   const LIST = ["asked-write-test-invites"];
 
   /** A list of invites as the API would answer it, each with a "Cancel invite" that asks. */
-  function inviteList(send: (request: Request) => Promise<Answer>, reads: string[][], listRead: { invalidates: boolean; rereadsWhenRefused: boolean }, drawnAs: "menu" | "button" = "menu") {
+  function inviteList(send: (request: Request) => Promise<Answer>, reads: string[][], { rereadsWhenRefused }: { rereadsWhenRefused: boolean }) {
     const write = apiWrite(mutationOf(send), {
-      invalidates: () => (listRead.invalidates ? [LIST] : []),
-      ...(listRead.rereadsWhenRefused ? { rereadsWhenRefused: () => [LIST] } : {}),
+      invalidates: () => [],
+      ...(rereadsWhenRefused ? { rereadsWhenRefused: () => [LIST] } : {}),
       asks: { title: () => "Cancel this invite?", confirmLabel: "Cancel invite", cancelLabel: "Keep it", tone: "danger" },
       log,
     });
-    function Invites() {
-      const { data = [] } = useQuery({ queryKey: LIST, queryFn: () => Promise.resolve(reads.length > 1 ? reads.shift() ?? [] : reads[0] ?? []) });
-      return (
-        <section>
-          <button type="button">Invite people</button>
-          <table><tbody>
-            {data.map((name) => (
-              <tr key={name}><td>{name}</td><td>
-                {drawnAs === "button"
-                  ? <Button action={{ write, request }} aria-label={`Cancel ${name}`} data-testid={`cancel-${name}`}>Cancel invite</Button>
-                  : <RowActionsMenu actions={[actionOf.remove({ action: { write, request }, label: "Cancel invite", testId: "cancel" })]} label={`Actions for ${name}`} />}
-              </td></tr>
-            ))}
-          </tbody></table>
-        </section>
-      );
-    }
-    inApp(<Invites />);
+    const answerOf = (names: string[] = []) => names.map((name) => ({ id: name, name }));
+    inApp(
+      <ListSection<{ id: string; name: string }>
+        columns={[{ accessorKey: "name", header: "Invited", id: "name", meta: { type: { kind: "name" } } }]}
+        empty="No invites yet."
+        failed="The invites did not load."
+        loading="Loading invites…"
+        read={queryOptions({ queryKey: LIST, queryFn: () => Promise.resolve(answerOf(reads.length > 1 ? reads.shift() : reads[0])) })}
+        rowActions={() => [actionOf.remove({ action: { write, request }, label: "Cancel invite", testId: "cancel" })]}
+        rowName={({ name }) => name}
+        rowNoun="page.shared.gridRowInvite"
+        testId="invites"
+        title="Invites"
+        urlKey="invites"
+      />,
+    );
   }
   async function cancelInvite(name: string) {
     await userEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
@@ -357,7 +356,7 @@ describe("a menu row that asks, whose list is read again", () => {
   }
 
   it("closes the question and keeps the reason on screen when the refusal's reread takes the row away, with the keyboard on the next row", async () => {
-    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"], ["kim"]], { invalidates: false, rereadsWhenRefused: true });
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"], ["kim"]], { rereadsWhenRefused: true });
 
     await cancelInvite("sam");
 
@@ -368,7 +367,7 @@ describe("a menu row that asks, whose list is read again", () => {
   });
 
   it("keeps the reason inside the question when the write reads nothing again on a refusal", async () => {
-    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { invalidates: false, rereadsWhenRefused: false });
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { rereadsWhenRefused: false });
 
     await cancelInvite("sam");
 
@@ -376,71 +375,14 @@ describe("a menu row that asks, whose list is read again", () => {
     expect(getShownToasts()).toEqual([]);
   });
 
-  it("moves the keyboard to the row before when the last row goes, and to the list's own button when none is left", async () => {
-    inviteList(vi.fn(() => Promise.resolve(answer)), [["sam", "kim"], ["sam"], []], { invalidates: true, rereadsWhenRefused: false });
-
-    await cancelInvite("kim");
-    await waitFor(() => expect(screen.queryByText("kim")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for sam" })).toHaveFocus());
-
-    await cancelInvite("sam");
-    await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Invite people" })).toHaveFocus());
-  });
-
   it("closes the question and gives the reason in the app-level message when the refusal's reread still holds the row", async () => {
-    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { invalidates: false, rereadsWhenRefused: true });
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { rereadsWhenRefused: true });
 
     await cancelInvite("sam");
 
     expect(await screen.findByText("That did not go through.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Actions for sam" })).toHaveFocus());
-  });
-
-  /** A list whose rows the test takes away itself, as a reread of the page's own would. */
-  function rowsOf() {
-    const write = apiWrite(mutationOf(vi.fn(() => Promise.resolve(answer))), { invalidates: () => [], log });
-    const client = new QueryClient();
-    const drawn = (names: string[]) => (
-      <MemoryRouter><QueryClientProvider client={client}>
-        <input aria-label="Find an email" />
-        <ul>{names.map((name) => <li key={name}><RowActionsMenu actions={[actionOf.runs({ action: { write, request }, label: "Resend" })]} label={`Actions for ${name}`} /></li>)}</ul>
-      </QueryClientProvider></MemoryRouter>
-    );
-    const view = render(drawn(["sam", "kim"]));
-    return (names: string[]) => { view.rerender(drawn(names)); };
-  }
-  const framesPass = () => new Promise((resolve) => { window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)); });
-
-  it("leaves the keyboard on the control a person moved to just as their row went", async () => {
-    const draw = rowsOf();
-    screen.getByRole("button", { name: "Actions for sam" }).focus();
-
-    draw(["kim"]);
-    screen.getByRole("textbox", { name: "Find an email" }).focus();
-    await framesPass();
-
-    expect(screen.getByRole("textbox", { name: "Find an email" })).toHaveFocus();
-  });
-
-  it("does not pull the keyboard into a list when a row goes that the person was not on", async () => {
-    const draw = rowsOf();
-
-    draw(["kim"]);
-    await framesPass();
-
-    expect(document.body).toHaveFocus();
-  });
-
-  it("moves the keyboard to the next row's button when a row with a plain Remove button goes", async () => {
-    inviteList(vi.fn(() => Promise.resolve(answer)), [["sam", "kim"], ["kim"]], { invalidates: true, rereadsWhenRefused: false }, "button");
-
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel sam" }));
-    await userEvent.click(await screen.findByTestId("cancel-sam-confirm"));
-
-    await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel kim" })).toHaveFocus());
   });
 });
 

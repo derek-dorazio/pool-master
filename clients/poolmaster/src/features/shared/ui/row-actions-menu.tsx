@@ -10,7 +10,6 @@ import {
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
 import { Icon } from "./icon";
-import { useFocusAfterRow } from "./focus-after-row";
 import { ActionData, type ActionInMenu, type ActionRun } from "./action-data";
 
 type RowActionsMenuProps = {
@@ -29,8 +28,7 @@ type RowActionsMenuProps = {
  * Its rows are the actions a slot takes, made with `actionOf`: one that saves (`runs`, `remove`,
  * `delete`) asks, runs and reports as a `Button` given the same write would; one that opens a
  * form or another page is `edit`, `opens` or `goes`. A row that cannot be chosen now stays in
- * the menu and says why. When a row goes while the keyboard is on its "⋯" (an invite cancelled),
- * the keyboard moves to the next row's.
+ * the menu and says why.
  *
  * Do not use it for: a page's own actions (the page header's `actions`), or a press that runs a
  * write or opens a question the page draws: that is `runs`, `remove` or `delete`.
@@ -42,7 +40,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
   // Where each writing row's write stands, by the row's place in the list: told by its runner, which holds the run.
   const [standing, setStanding] = useState<Record<number, { isBusy: boolean; isHeld: boolean } | undefined>>({});
   const runners = useRef(new Map<number, ActionRun>());
-  const { button: triggerRef, owes, props: keepsFocus } = useFocusAfterRow();
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   if (actions.length === 0) {
     return null;
@@ -56,7 +54,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
     <>
       <DropdownMenu closes={closes}>
         <DropdownMenuTriggerSlot>
-          <Button aria-label={label} data-testid={testId} size="iconSm" {...keepsFocus} type="button" variant="ghost">
+          <Button aria-label={label} data-testid={testId} ref={triggerRef} size="iconSm" type="button" variant="ghost">
             <Icon icon={Ellipsis} size={18} />
           </Button>
         </DropdownMenuTriggerSlot>
@@ -105,7 +103,6 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
                     // where it returns when the question closes: the row it was on is gone by then.
                     setCloses((count) => count + 1);
                     triggerRef.current?.focus();
-                    owes();
                   }
                   // A write that asks nothing keeps the menu open, its row busy from its run, until it lands.
                   runner.press();

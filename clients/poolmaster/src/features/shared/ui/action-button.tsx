@@ -2,7 +2,6 @@ import { useId } from "react";
 import type { WriteRequest } from "@/lib/api-writes";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
-import { useFocusAfterRow } from "./focus-after-row";
 import { HELD } from "./held-button";
 import { cn } from "./class-names";
 import { AskedQuestion } from "./modal-templates";
@@ -43,8 +42,7 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *   still being saved; the press is ignored, not queued), asks first when the
  *   write's definition says it asks, and says how it went in the app-level message: the write's
  *   confirmation, or the refusal in words, which stays until dismissed. While its question is
- *   open, a refusal shows inside the question. In a list, when its row goes with the press (a
- *   Remove), the keyboard moves to the next row's button.
+ *   open, a refusal shows inside the question.
  * - `refusal`: the API says it cannot be pressed now, and why.
  *
  * Use it for: one action that saves at once (Start entry, Send reminder, New join link), and any
@@ -102,15 +100,10 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   ...look
 }: WritingButtonProps<TAnswer, TRequest, TShown>) {
   const asked = useAskedWrite(action, { testId: (look as { "data-testid"?: string })["data-testid"] });
-  const { owes, props: keepsFocus } = useFocusAfterRow();
-  const press = () => {
-    if (asked.asksFirst) owes();
-    asked.press();
-  };
   return (
     <>
       {/* Held is off without the busy mark: the work under way is another piece's, which shows its own. */}
-      <BaseButton {...look} {...keepsFocus} {...(asked.isHeld ? HELD : null)} busy={asked.isBusy} onClick={press}>
+      <BaseButton {...look} {...(asked.isHeld ? HELD : null)} busy={asked.isBusy} onClick={asked.press}>
         {children}
       </BaseButton>
       {asked.question === null ? null : <AskedQuestion {...asked.question} />}
