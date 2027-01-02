@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useAuth } from '@/features/auth/auth-context';
 import { actionOf, HelpTip, ListPage, type ActionData, type FactByKind } from '@/features/shared/ui';
 import type { SystemEmailDto } from '@/lib/api';
-import { EmailSettingsDialog } from './email-settings-dialog';
 import { lastSavedFact } from './settings-write';
 import { SYSTEM_EMAIL_COLUMNS } from './system-email-columns';
 import { SystemEmailDialog } from './system-email-dialog';
 import { SystemEmailPreviewDialog } from './system-email-preview-dialog';
-import type { EmailSettingsGroup } from './use-email-settings-form';
-import { useSettingsGroupQuery } from './use-settings-groups';
+import { useSettingsGroupQuery, type EmailSettingsGroup } from './use-settings-groups';
 import { checkDeliveryWrite, sendLatestToMeWrite, systemEmails } from './use-system-emails';
 
 /** What the header says of the settings every email obeys: that none is sent, and who last changed them. */
@@ -26,15 +25,14 @@ function settingsFacts(group: EmailSettingsGroup): FactByKind[] {
 export function RootAdminNotificationsPage() {
   const group = useSettingsGroupQuery('EMAIL_CONFIG').data;
   const { user } = useAuth();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [previewed, setPreviewed] = useState<SystemEmailDto | null>(null);
 
   const actions: ActionData[] = [
-    ...(group ? [actionOf.opens({
+    actionOf.goes({
       label: displayString('page.rootAdmin.emailSettings'),
-      opens: () => setSettingsOpen(true),
+      to: pathTo('manageEmailSettings'),
       testId: 'root-admin-email-settings-open',
-    })] : []),
+    }),
     ...(user ? [actionOf.runs({
       label: displayString('page.rootAdmin.emailCheckDelivery'),
       action: { write: checkDeliveryWrite, request: { body: { to: user.email } } },
@@ -80,7 +78,6 @@ export function RootAdminNotificationsPage() {
         urlKey="emails"
       />
       {previewed ? <SystemEmailPreviewDialog email={previewed} onClose={() => setPreviewed(null)} /> : null}
-      {group && settingsOpen ? <EmailSettingsDialog group={group} onClose={() => setSettingsOpen(false)} /> : null}
     </>
   );
 }

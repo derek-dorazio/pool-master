@@ -171,11 +171,6 @@ export function isDeadLink(error: unknown): boolean {
   return meaningOfError(error) === 'deadLink';
 }
 
-/** Whether it was refused for what is stored now, such as a save by someone else since this was read. */
-export function isConflict(error: unknown): boolean {
-  return meaningOfError(error) === 'conflict';
-}
-
 /** The code of a "not now" answer, whose own words say what to do; undefined for any other error. */
 export function notNowCodeOf(error: unknown): ApiErrorCode | undefined {
   return error instanceof ApiError && meaningOfError(error) === 'notNow' ? refusalCodeOf(error) : undefined;

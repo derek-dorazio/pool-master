@@ -60,6 +60,7 @@ export const MANAGE_PAGES = {
   managePlans: { path: `${MANAGE}/plans`, guard: 'rootAdmin', title: 'page.pageNames.managePlans' },
   manageActivity: { path: `${MANAGE}/activity`, guard: 'rootAdmin', title: 'page.pageNames.manageActivity' },
   manageNotifications: { path: `${MANAGE}/notifications`, guard: 'rootAdmin', title: 'page.pageNames.manageNotifications' },
+  manageEmailSettings: { path: `${MANAGE}/notifications/email-settings`, guard: 'rootAdmin', title: 'page.pageNames.manageEmailSettings' },
   manageProviders: { path: `${MANAGE}/providers`, guard: 'rootAdmin', title: 'page.pageNames.manageProviders' },
   manageLoadDocument: { path: `${MANAGE}/providers/load-document`, guard: 'rootAdmin', title: 'page.pageNames.manageLoadDocument' },
   managePricing: { path: `${MANAGE}/pricing`, guard: 'rootAdmin', title: 'page.pageNames.managePricing' },

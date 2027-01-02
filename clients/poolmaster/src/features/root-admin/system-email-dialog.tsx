@@ -6,8 +6,7 @@ import { FormDialog } from '@/features/shared/ui';
 import type { EmailConfig, SystemEmailDto } from '@/lib/api';
 import { saveEmailStatusWrite, settingsSave } from './settings-write';
 import { SystemEmailPreviewDialog } from './system-email-preview-dialog';
-import type { EmailSettingsGroup } from './use-email-settings-form';
-import { useSettingsGroupQuery } from './use-settings-groups';
+import { useSettingsGroupQuery, type EmailSettingsGroup } from './use-settings-groups';
 import { useSystemEmailsQuery } from './use-system-emails';
 
 type SwitchableKey = keyof EmailConfig['templates'];
