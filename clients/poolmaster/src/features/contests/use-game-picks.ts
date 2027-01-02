@@ -15,7 +15,7 @@ import type { PickAction } from '@/features/shared/ui';
 import { apiSaveOnPress, apiWrite, writesThatWait } from '@/lib/api-writes';
 import { timedRead } from '@/lib/timed-read';
 import type { ToastMessage } from '@/lib/toast-store';
-import { leaderboardReads } from './use-contest-leaderboard';
+import { entrySubmitEffects } from './entry-submit-effects';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { gamePickErrorValues } from './contest-sport';
 import type { BracketTeam, GameSidePress } from './components';
@@ -79,8 +79,7 @@ function detailsSavedTitle({ entryName, tiebreakerValue }: SaveGamePicksRequest)
 export const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.submit' },
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
-  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
-  saved: () => ({ title: displayString('page.contests.picksSubmitted'), tone: 'success' }),
+  ...entrySubmitEffects,
 });
 
 /**

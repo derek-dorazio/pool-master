@@ -1,0 +1,26 @@
+{
+  "$owners": {
+    "EntryFinishCard": "epic #4236: #4271: EntryFinishSection, the shared form in a section with the name, the tiebreaker guess and Submit or Save",
+    "entryFinishStatus": "epic #4236: #4271: submitRefusal on the picks room, said by the held Submit",
+    "entryTiebreakerUi": "epic #4236: #4271: tiebreaker kind, min and max on the picks room, given to the form's number field",
+    "lineupSubmitRefusalHint": "epic #4236: #4271: submitRefusal on the picks room through refusalOf",
+    "rosterProgressItems": "epic #4236: #4271: each pick list's own progress, from the room's group",
+    "getNextIncompleteGroupId": "epic #4236: #4271: every tier's list is open; nothing picks a next tier",
+    "withTapped": "epic #4236: #4271: the pick write's own answer fills the room (`roomPick`)",
+    "withGroupSelection": "epic #4236: #4271: the pick write's own answer fills the room (`roomPick`)",
+    "ParticipantChoiceRow": "epic #4236: #4271: PickRow in a PickList (LineupPickList)",
+    "EditableSelectionGroup": "epic #4236: #4271: LineupPickList",
+    "LockedSelectionGroup": "epic #4236: #4271: LockedLineupPickList"
+  },
+  "EntryFinishCard": 0,
+  "entryFinishStatus": 0,
+  "entryTiebreakerUi": 0,
+  "lineupSubmitRefusalHint": 0,
+  "rosterProgressItems": 0,
+  "getNextIncompleteGroupId": 0,
+  "withTapped": 0,
+  "withGroupSelection": 0,
+  "ParticipantChoiceRow": 0,
+  "EditableSelectionGroup": 0,
+  "LockedSelectionGroup": 0
+}

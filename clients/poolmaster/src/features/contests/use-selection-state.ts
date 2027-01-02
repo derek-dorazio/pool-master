@@ -13,7 +13,7 @@ import { readsOf } from '@/lib/api-reads';
 import { apiSaveOnPress, apiWrite, writesThatWait } from '@/lib/api-writes';
 import type { PickAction } from '@/features/shared/ui';
 import { mergePickChange } from './contest-entry-lineup';
-import { leaderboardReads } from './use-contest-leaderboard';
+import { entrySubmitEffects } from './entry-submit-effects';
 import { contestEntryWriteReads } from './use-contest-entries';
 
 /** Every entry's room in one contest: what a draw, a pick or a contest change makes stale. */
@@ -22,7 +22,7 @@ export function selectionStateReads(contestId: string) {
 }
 
 /** What the selection room read is asked with: the hook's options, and the key a write to the room updates. */
-export function selectionStateAsked(contestId: string, entryId: string | null, sportEventId?: string) {
+function selectionStateAsked(contestId: string, entryId: string | null, sportEventId?: string) {
   return {
     path: { contestId },
     ...(entryId === null ? {} : { query: sportEventId === undefined ? { entryId } : { entryId, sportEventId } }),
@@ -88,8 +88,7 @@ export const submitLineupWrite = apiWrite(submitContestEntryMutation, {
   caches: (answer, request, _fill, merge) => [
     merge(getSelectionStateOptions, roomsOfEntry(request.path), (room) => (room.sportEventId === answer.sportEventId ? answer : room)),
   ],
-  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
-  saved: () => ({ title: displayString('page.contests.picksSubmitted'), tone: 'success' }),
+  ...entrySubmitEffects,
 });
 
 /**
