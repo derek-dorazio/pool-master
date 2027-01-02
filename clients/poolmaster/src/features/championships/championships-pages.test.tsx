@@ -687,13 +687,32 @@ describe('Championships › Trophy case', () => {
     expect(screen.getByTestId('trophy-case-empty')).toBeInTheDocument();
   });
 
+  it('lists the cups the API shows and leaves out one it does not, beside them', async () => {
+    primeViewer([NHL_CUP, NFL_CUP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    expect(await screen.findByTestId('cup-card-cup-nfl')).toBeInTheDocument();
+    expect(screen.queryByTestId('cup-card-cup-nhl')).not.toBeInTheDocument();
+  });
+
+  it('shows cups without perpetual trophies on a plan with cup standings and no trophy shelf', async () => {
+    primeViewer([NFL_CUP], undefined, 'MEMBER', Object.values(PlanFeature).filter((feature) => feature !== PlanFeature.TROPHY_SHELF));
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    expect(await screen.findByTestId('cup-card-cup-nfl')).toBeInTheDocument();
+    expect(screen.queryByTestId('perpetual-trophies')).not.toBeInTheDocument();
+    expect(listPerpetualTrophiesMock).not.toHaveBeenCalled();
+  });
+
   it('says so when the cups cannot be loaded', async () => {
     primeViewer();
     listCupsMock.mockRejectedValue(new Error('down'));
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
-    expect(await screen.findByTestId('trophy-case-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('trophy-case-error')).toHaveTextContent("We couldn't load this year's cups.");
   });
 
   it('announces a cup the API says was crowned recently, naming its winner, to every member', async () => {
@@ -1196,6 +1215,38 @@ describe('Championships › All years', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: '2026 Championship Race' })).toBeInTheDocument();
     expect(screen.getByTestId('championships-tab-trophies')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('says the record book could not load when its read fails, beside the history that did', async () => {
+    primeViewer();
+    getHistorySummaryMock.mockResolvedValue(apiSuccess({ summary: SUMMARY }));
+    listRecordsMock.mockRejectedValue(new Error('down'));
+
+    renderChampionships('/league/BIGDAWGS/history');
+
+    expect(await screen.findByTestId('record-book-error')).toHaveTextContent("We couldn't load the record book.");
+    expect(screen.getByTestId('all-years-list')).toBeInTheDocument();
+  });
+
+  it('says the league\'s history could not load when its read fails', async () => {
+    primeViewer();
+    getHistorySummaryMock.mockRejectedValue(new Error('down'));
+
+    renderChampionships('/league/BIGDAWGS/history');
+
+    expect(await screen.findByTestId('all-years-error')).toHaveTextContent("We couldn't load the league's history.");
+  });
+
+  it('leads back to Welcome from the All years of a league that is not there', async () => {
+    primeViewer();
+    getLeagueByCodeMock.mockResolvedValue({
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found' } },
+      response: { status: 404 },
+    });
+
+    renderChampionships('/league/NOSUCH/history');
+
+    expect(await screen.findByTestId('all-years-page-not-found-back')).toHaveAttribute('href', '/welcome');
   });
 
   it('shows the most championships and cups won, naming every squad tied, and nobody on a tile nobody has', async () => {
