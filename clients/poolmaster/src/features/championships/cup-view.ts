@@ -1,8 +1,15 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
+import { CupContestCount, CupStatus, PodiumPlace } from '@poolmaster/contract';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import type { RaceSeries } from './components';
 import { formatAndList, formatCupPoints, formatDateDisplay, formatDayDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
+
+/** Which podium place the words name as leading. Words only: who holds a place is the API's to say. */
+const IS_LEADING: Readonly<Record<PodiumPlace, boolean>> = {
+  [PodiumPlace.FIRST]: true,
+  [PodiumPlace.SECOND]: false,
+  [PodiumPlace.THIRD]: false,
+};
 
 /** How many lines fit the race chart: one per chart colour. Layout only; the API's order says which squads come first. */
 export const RACE_CHART_SQUADS = 5;
@@ -57,13 +64,9 @@ export function recentlyCrownedCups(cups: CupDto[]): CupDto[] {
   return cups.filter((cup) => cup.isRecentlyCrowned);
 }
 
-/**
- * The cup an old Points race link named by its sports league opens (#2036): that sports league's
- * Season Cup, else its first cup. Links now name the cup itself.
- */
-export function cupOfOldLink(cups: CupDto[], sportLeagueId: string): CupDto | undefined {
-  const ofLeague = cups.filter((cup) => cup.sportLeagueId === sportLeagueId);
-  return ofLeague.find((cup) => cup.nameKind === CupName.SEASON) ?? ofLeague.at(0);
+/** The cup an old Points race link named by its sports league opens (#2036): the one the API marks as its default. */
+export function sportLeagueDefaultCup(cups: CupDto[], sportLeagueId: string): CupDto | undefined {
+  return cups.find((cup) => cup.sportLeagueId === sportLeagueId && cup.isSportLeagueDefault);
 }
 
 /**
@@ -85,16 +88,14 @@ export function describeCupCrowning(cup: CupDto, preferences: DisplayPreferences
   return cup.expectedCrowningEvent === null ? displayString('page.championships.cupCrownedOn', { date }) : displayString('page.championships.cupCrownedAfter', { event: eventNameLabel(cup.expectedCrowningEvent), date });
 }
 
-/** The squads in 1st, once any contest has counted; nobody leads a cup still at 0. */
-export function cupLeaders(cup: CupDto): CupStandingRowDto[] {
-  return cup.standings.filter((row) => row.position === 1 && row.points > 0);
+/** Whether the API places the row 1st. */
+export function isLeading({ podiumPlace }: Pick<CupStandingRowDto, 'podiumPlace'>): boolean {
+  return podiumPlace !== null && IS_LEADING[podiumPlace];
 }
 
-/** The contest that will count next: a live one first, then the next to open, by first event start. */
-export function nextContestToCount(cup: CupDto): CupContestRowDto | null {
-  return cup.contests.find((contest) => contest.count === CupContestCount.LIVE)
-    ?? cup.contests.find((contest) => contest.count === CupContestCount.OPEN)
-    ?? null;
+/** The squads in 1st as the API places them, which is nobody while a cup is still at 0. */
+export function cupLeaders(cup: CupDto): CupStandingRowDto[] {
+  return cup.standings.filter(isLeading);
 }
 
 /** The race chart's lines: the top squads' running totals, from 0 before the first counted contest. */

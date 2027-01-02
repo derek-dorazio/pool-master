@@ -12,27 +12,6 @@ const IS_LEADING: Readonly<Record<PodiumPlace, boolean>> = {
   [PodiumPlace.THIRD]: false,
 };
 
-/** One step of a podium: its place and every squad sharing it. */
-export type PodiumStep = {
-  place: 1 | 2 | 3;
-  squads: { squadId: string; squadName: string; points: number }[];
-};
-
-/**
- * The podium: 1st, 2nd and 3rd with every squad on each, squads at 0 left off. A shared place
- * leaves the next step empty (two tied 1sts and the next squad is 3rd), so that step is left out.
- */
-export function buildPodium(rows: { squadId: string; squadName: string; position: number; points: number }[]): PodiumStep[] {
-  return ([1, 2, 3] as const)
-    .map((place) => ({
-      place,
-      squads: rows
-        .filter((row) => row.position === place && row.points > 0)
-        .map(({ squadId, squadName, points }) => ({ squadId, squadName, points })),
-    }))
-    .filter((step) => step.squads.length > 0);
-}
-
 /**
  * The line under the championship's name while it runs: who leads and by how much, and how many
  * contests are still to count. Once the year is over the winners banner says who won, so there is

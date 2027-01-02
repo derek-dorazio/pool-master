@@ -4,14 +4,13 @@ import {
   buildRaceSeries,
   cupContestNote,
   cupLeaders,
-  cupOfOldLink,
   cupsOnShow,
   describeCupCrowning,
   describeCupStanding,
   describeMovement,
   describeProjection,
   formatProjectedStanding,
-  nextContestToCount,
+  sportLeagueDefaultCup,
   recentlyCrownedCups,
 } from './cup-view';
 import { buildCup, buildCupContest, buildCupStanding, buildRunningCup, buildRunningCupProjection } from './test/fixtures';
@@ -42,14 +41,12 @@ describe('cup view', () => {
     expect(recentlyCrownedCups([shown, crowned, hidden])).toEqual([crowned]);
   });
 
-  it('opens an old sports league link on that sports league\'s Season Cup, else its first cup, and nothing for a sports league with none', () => {
-    const majors = buildCup({ id: 'majors', nameKind: 'MAJORS' });
+  it('opens an old sports league link on the cup the API marks as that sports league\'s default, and nothing for a sports league with none', () => {
+    const majors = buildCup({ id: 'majors', isSportLeagueDefault: false });
     const season = buildCup({ id: 'season' });
-    const atp = buildCup({ id: 'atp-slams', sportLeagueId: 'sport-league-atp', nameKind: 'GRAND_SLAM' });
 
-    expect(cupOfOldLink([majors, season, atp], 'sport-league-pga')?.id).toBe('season');
-    expect(cupOfOldLink([majors, atp], 'sport-league-atp')?.id).toBe('atp-slams');
-    expect(cupOfOldLink([majors], 'sport-league-nfl')).toBeUndefined();
+    expect(sportLeagueDefaultCup([majors, season], 'sport-league-pga')?.id).toBe('season');
+    expect(sportLeagueDefaultCup([majors, season], 'sport-league-nfl')).toBeUndefined();
   });
 
   it('says when a cup crowns: after its last event while open, crowning now once over, the date once crowned, and nothing while its last end is unknown', () => {
@@ -71,12 +68,12 @@ describe('cup view', () => {
     }
   });
 
-  it('names no leader while every squad is still at 0, and every squad sharing 1st once points are in', () => {
+  it('names no leader while the API places nobody 1st, and every squad it places 1st', () => {
     expect(cupLeaders(buildCup({ standings: [buildCupStanding()] }))).toEqual([]);
     const shared = buildCup({
       standings: [
-        buildCupStanding({ squadId: 'a', squadName: 'Eagles', points: 1000, tied: true, displayPosition: 'T1' }),
-        buildCupStanding({ squadId: 'b', squadName: 'Birdies', points: 1000, tied: true, displayPosition: 'T1' }),
+        buildCupStanding({ squadId: 'a', squadName: 'Eagles', points: 1000, tied: true, displayPosition: 'T1', podiumPlace: 'FIRST' }),
+        buildCupStanding({ squadId: 'b', squadName: 'Birdies', points: 1000, tied: true, displayPosition: 'T1', podiumPlace: 'FIRST' }),
         buildCupStanding({ squadId: 'c', squadName: 'Bogeys', position: 3, points: 650 }),
       ],
     });
@@ -97,25 +94,14 @@ describe('cup view', () => {
     const shared = buildCup({
       status: 'CROWNED',
       standings: [
-        buildCupStanding({ squadId: 'a', squadName: 'Eagles', position: 1, tied: true, displayPosition: 'T1', points: 100 }),
-        buildCupStanding({ squadId: 'b', squadName: 'Birdies', position: 1, tied: true, displayPosition: 'T1', points: 100 }),
+        buildCupStanding({ squadId: 'a', squadName: 'Eagles', position: 1, tied: true, displayPosition: 'T1', points: 100, podiumPlace: 'FIRST' }),
+        buildCupStanding({ squadId: 'b', squadName: 'Birdies', position: 1, tied: true, displayPosition: 'T1', points: 100, podiumPlace: 'FIRST' }),
       ],
     });
 
     expect(describeCupStanding(cup, { squadId: 'team-1', isViewer: true }, 'en-US')).toBe('Birdie Bandits won · you were 2nd');
     expect(describeCupStanding(cup, { squadId: 'team-3', isViewer: false }, 'en-US')).toBe('Birdie Bandits won · Bogey Men was 3rd');
     expect(describeCupStanding(shared, { squadId: null, isViewer: true }, 'en-US')).toBe('Eagles and Birdies share the cup');
-  });
-
-  it('picks a live contest as the next to count before an open one that starts sooner', () => {
-    const cup = buildCup({
-      contests: [
-        buildCupContest({ contestId: 'open', count: 'OPEN' }),
-        buildCupContest({ contestId: 'live', count: 'LIVE' }),
-      ],
-    });
-    expect(nextContestToCount(cup)?.contestId).toBe('live');
-    expect(nextContestToCount(buildCup({ contests: [buildCupContest()] }))).toBeNull();
   });
 
   it('draws the top squads\' running totals from 0 before the first counted contest', () => {
