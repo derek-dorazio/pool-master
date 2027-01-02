@@ -6,7 +6,7 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { type FastifyInstance } from 'fastify';
 import type { EventPageListResponse, EventPageResponse, EventPageScoringProfilesResponse } from '@poolmaster/shared/dto';
-import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode, LeaguePhase, MatchFormat, SlotKind, type ContestTemplateSlot } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode, LeaguePhase, MatchFormat, SlotKind, SeriesFormat, type ContestTemplateSlot } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageService, type EventPageServiceDeps, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
@@ -25,7 +25,7 @@ const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
 /** A slot definition a setup lists. */
 function listedSlot(id: string): ContestTemplateSlot {
-  return { id: id, key: id, name: null, slotKind: SlotKind.SEMIFINAL, weekNumber: null, sportLeagueCompetitionId: 'postseason', competitionCode: 'POSTSEASON', competitionOrderIndex: 1, phase: LeaguePhase.POSTSEASON, matchFormat: MatchFormat.HEAD_TO_HEAD };
+  return { id: id, key: id, name: null, slotKind: SlotKind.SEMIFINAL, weekNumber: null, sportLeagueCompetitionId: 'postseason', competitionCode: 'POSTSEASON', competitionOrderIndex: 1, phase: LeaguePhase.POSTSEASON, matchFormat: MatchFormat.HEAD_TO_HEAD, seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null };
 }
 
 const OFFER: EventPageOffer = {

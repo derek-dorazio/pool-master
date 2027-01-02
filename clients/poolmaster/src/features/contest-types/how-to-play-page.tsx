@@ -133,6 +133,7 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
       testId={testId}
     >
       <StepList steps={guide.steps} />
+      {guide.note === null ? null : <Text as="p" data-testid={`${testId}-note`} size="inherit" tone="muted">{guide.note}</Text>}
       {featured ? (
         <Text as="p" size="inherit" tone="muted">
           <Text size="inherit" variant="strong" weight="semibold">{`${featured.name}.`}</Text> {featured.description}

@@ -42,6 +42,7 @@ are covered by the `sports/` row, not one row each.
 | Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots` |
 | A sport league's setup checks: each check's verdict, action and target, judged by its one function before switch-on and by the open findings of its home kinds after | `sport-league-setup-checks.ts` | `sportLeagueSetupChecksOf`; which check a finding kind is, and the action that fixes it, is the kind's own (`ProviderSyncFindingKindDefinition.setupCheck`) |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
+| What the games a contest covers are like, for its rules sentence: whether a match can finish level, and the periods they share | `contest-games.ts` | `canMatchEndTied`, `contestGamesOf` |
 | Regular-season calendar weeks: Week k's local Monday-to-Monday bounds from the first game | `calendar-weeks.ts` | `calendarWeek`; never a week date stored or computed elsewhere; `FIRST_GAME_READ_WEEKS`, how far from a Season's start its first game is looked for |
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName`; `SLOT_GAMES_MAX`, the most games a slot holds; `CONFIRMED_GAMES_MATCH_TYPES`, `WINDOW_PLACED_MATCH_TYPES`, `PLACE_MATCH_TYPES`, how a mapping's match type places a slot |
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |

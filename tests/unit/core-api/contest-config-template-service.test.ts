@@ -4,7 +4,7 @@
  */
 import type { ContestCatalogEntry, ContestSetupRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { CodedError, GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { CodedError, GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, SeriesFormat, ScoringDefinition, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { ContestConfigTemplateService } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { leaguePollSizesOf } from '../../support/week-polls';
@@ -15,7 +15,7 @@ import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
   return {
     key: overrides.id.toUpperCase(), name: null, slotKind: SlotKind.TOURNAMENT, weekNumber: null,
-    sportLeagueCompetitionId: 'pga-regular', competitionCode: 'REGULAR', competitionOrderIndex: 1, phase: LeaguePhase.REGULAR, matchFormat: MatchFormat.FIELD,
+    sportLeagueCompetitionId: 'pga-regular', competitionCode: 'REGULAR', competitionOrderIndex: 1, phase: LeaguePhase.REGULAR, matchFormat: MatchFormat.FIELD, seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null,
     ...overrides,
   };
 }

@@ -18,7 +18,7 @@ import {
   MatchFormat,
   ScoringDefinition,
   SeasonSlotStatus,
-  SeriesFormat,
+  SeriesFormat, PeriodUnit,
   SlotKind,
   SlotPairing,
   SportEventStatus,
@@ -66,6 +66,7 @@ function definition(id: string, overrides: Partial<ContestTemplateSlot> = {}): C
     competitionOrderIndex: 0,
     phase: LeaguePhase.REGULAR,
     matchFormat: MatchFormat.HEAD_TO_HEAD,
+    seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null,
     ...overrides,
   };
 }
@@ -167,6 +168,19 @@ describe('eventLevelOfferingsOf', () => {
       startsAt: new Date('2026-12-08T18:00:00.000Z'),
       endsAt: new Date('2026-12-09T03:00:00.000Z'),
       opening: ContestOpening.OPEN,
+    });
+  });
+
+  it('says of each offering\'s games what the slots it covers say, never what the template\'s other slots do (#4623)', () => {
+    const quarters = { unit: PeriodUnit.QUARTER, count: 4 };
+    const halves = { unit: PeriodUnit.HALF, count: 2 };
+    const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [{ ...WEEK_2, canEndTied: true, periods: quarters }, { ...WEEK_3, periods: halves }]);
+
+    const offerings = eventLevelOfferingsOf([pickEm], [seasonSlot(WEEK_2, 'event-2'), seasonSlot(WEEK_3, 'event-3')], eventsOf(event('event-2', 7), event('event-3', 14)), NOW);
+
+    expect(Object.fromEntries(offerings.map((offering) => [offering.sportEventId, offering.games]))).toEqual({
+      'event-2': { canEndTied: true, periods: quarters },
+      'event-3': { canEndTied: false, periods: halves },
     });
   });
 
@@ -369,6 +383,7 @@ describe('an offering on the wire', () => {
     needsGame: false,
     previewRefusal: PickPreviewRefusal.PICKS_NOT_TIERED,
     tierSet: null,
+    games: { canEndTied: true, periods: { unit: PeriodUnit.QUARTER, count: 4 } },
     participantCount: 32,
     existingContestId: 'contest-running',
   } as const;

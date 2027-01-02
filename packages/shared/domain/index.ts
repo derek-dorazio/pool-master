@@ -112,6 +112,7 @@ export * from './sport-league-overview';
 export * from './sport-league-page';
 export * from './sport-league-structure';
 export * from './slot-periods';
+export * from './contest-games';
 export * from './sport-league-seasons';
 export * from './sport-league-setup-checks';
 export * from './slot-matching';

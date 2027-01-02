@@ -1233,7 +1233,7 @@ describe('Commissioner tools › Contests › one bracket contest', () => {
     primeBracketMocks();
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
-    await waitFor(() => expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('Fill in the whole bracket before the first game'));
+    await waitFor(() => expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('Fill in the whole bracket before play starts'));
     expect(screen.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'true');
     fireEvent.click(screen.getByTestId('contest-status-card-help'));
     expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until entries close, just before the opening tip-off');
@@ -1246,7 +1246,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: bracketManagedContest() }));
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    expect(await screen.findByTestId('contest-bracket-rules')).toHaveTextContent('Fill in the whole bracket before the first game');
+    expect(await screen.findByTestId('contest-bracket-rules')).toHaveTextContent('Fill in the whole bracket before play starts');
     fireEvent.change(screen.getByTestId('contest-max-entries'), { target: { value: '2' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 

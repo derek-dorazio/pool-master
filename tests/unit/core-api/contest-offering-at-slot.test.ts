@@ -75,6 +75,7 @@ function definition(id: string, name: string, slotKind: SlotKind, competitionOrd
     competitionOrderIndex,
     phase: LeaguePhase.POSTSEASON,
     matchFormat: MatchFormat.HEAD_TO_HEAD,
+    seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null,
   };
 }
 
@@ -396,7 +397,7 @@ describe('ContestManagementService.listContestStarts', () => {
     return buildContest({
       id: 'contest-moving', leagueId: 'league-1', contestType: ContestType.CLUTCH_CARD, sportLeagueSeasonId: SEASON, status: ContestStatus.DRAFT,
       coveredSeasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl'],
-      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, seriesFormat: wildCard.seriesFormat, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt, isTestData: false, gamesSettled: false, isAfterEnd: false, sportEventId: PLAYOFFS, competitionCode: 'PLAYOFFS', competitionName: null, playOrder: 0 }],
+      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, seriesFormat: wildCard.seriesFormat, canEndTied: false, periods: null, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt, isTestData: false, gamesSettled: false, isAfterEnd: false, sportEventId: PLAYOFFS, competitionCode: 'PLAYOFFS', competitionName: null, playOrder: 0 }],
       ...overrides,
     });
   }

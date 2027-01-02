@@ -117,6 +117,7 @@ function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingD
     needsGame: offering.needsGame,
     previewRefusal: offering.previewRefusal,
     tierSet: offering.tierSet === null ? null : { tierCount: offering.tierSet.tierCount, tieredRosterChoices: offering.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
+    games: offering.games,
     participantCount: offering.participantCount,
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),

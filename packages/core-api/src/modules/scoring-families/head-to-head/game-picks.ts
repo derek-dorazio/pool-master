@@ -4,10 +4,8 @@
  *
  * - **A correct pick** names the game's winner. It earns 1 point in a straight-up pool, and its
  *   confidence value in a confidence pool.
- * - **A pick on a lost game, or a team pick on a tie,** earns nothing. A tie has no winner, so every
- *   team pick on it is wrong (an NFL tie scores 0).
- * - **A tie pick** (#792), in a sport that offers one (soccer's draw), is correct when the game ends
- *   level and wrong when either team wins. It is worth what a team pick is.
+ * - **A pick on a lost game, or on a tie,** earns nothing. A tie has no winner, so every
+ *   pick on it is wrong, in every sport: there are no tie picks (#2016).
  * - **Against the spread** (#720) a correct pick names the team that covers: side 1's score plus
  *   its spread (the spread is side 1's, #2046) beats side 2's. A game that lands exactly on the spread is a
  *   push, and every pick on it earns nothing, as does a game completed without its scores, which
@@ -161,8 +159,6 @@ export function scoreGamePicks(
     const game = gamesById.get(pick.sportEventRoundMatchId);
     if (!game) continue;
     const value = pickValue(pick, scoring);
-    // A sport with tie picks has no spread pools (contest setup refuses them), so a pick against
-    // the spread always names a team.
     const cover = againstTheSpread && game.status === MatchStatus.COMPLETED ? coverOf(resultOf(game, results)) : undefined;
     if (game.status !== MatchStatus.COMPLETED) {
       scored.set(game.id, { outcome: PickOutcome.PENDING, points: null });

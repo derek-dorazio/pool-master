@@ -18,7 +18,7 @@ import {
   type ContestConfigTemplate,
   LeaguePhase,
   MatchFormat,
-  SlotKind,
+  SlotKind, SeriesFormat,
   type ContestTemplateSlot,
   type EventPage,
   type EventPageNextSlot,
@@ -35,7 +35,7 @@ const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
 
 /** A slot definition a template lists. */
 function listedSlot(id: string): ContestTemplateSlot {
-  return { id, key: id, name: null, slotKind: SlotKind.SEMIFINAL, weekNumber: null, sportLeagueCompetitionId: 'postseason', competitionCode: 'POSTSEASON', competitionOrderIndex: 1, phase: LeaguePhase.POSTSEASON, matchFormat: MatchFormat.HEAD_TO_HEAD };
+  return { id, key: id, name: null, slotKind: SlotKind.SEMIFINAL, weekNumber: null, sportLeagueCompetitionId: 'postseason', competitionCode: 'POSTSEASON', competitionOrderIndex: 1, phase: LeaguePhase.POSTSEASON, matchFormat: MatchFormat.HEAD_TO_HEAD, seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null };
 }
 
 /** A setup listing the page's slot, unless a case names others. */

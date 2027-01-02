@@ -72,6 +72,7 @@ import {
   shootoutScoreOf,
   getSportDefinition,
   periodNoun,
+  canMatchEndTied,
   rankSortedScores,
   eventPlaysMatches,
   eventTakesAdminResults,
@@ -600,9 +601,8 @@ export class MatchResultService {
       // tournament's group matchday plays none (`SlotKindDefinition.playsKnockoutRounds`, #2241), so its games end level
       // where their slot lets them.
       inBracket: match.slot.kindDefinition.playsKnockoutRounds && !formsNoBracket(bracket, linksOn),
-      // A slot's canEndTied is its games'. A match of more Games never ends level as a whole: a
-      // best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
-      canEndTied: match.slot.seriesGames === 1 && match.slot.canEndTied,
+      // A best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
+      canEndTied: canMatchEndTied(match.slot),
     }) ?? describeWalkoverPeriods(match, ending);
     if (scoreProblem) {
       this.deps.logger?.warn({ sportEventId, ...place, scoreProblem }, 'Refused a match result with invalid scores');

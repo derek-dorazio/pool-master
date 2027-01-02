@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PicksSubmitRefusal } from '@poolmaster/contract';
+import { PicksSubmitRefusal, Sport } from '@poolmaster/contract';
 import {
   confidenceOptions,
   pickGameName,
@@ -65,7 +65,7 @@ describe('pick\'em week helpers', () => {
   });
 
   it('says how many games are still to pick when the API refuses the submit for an unpicked game', () => {
-    expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.PICKS_INCOMPLETE)).toBe('Pick every game to submit: 3 still to pick.');
+    expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.PICKS_INCOMPLETE, Sport.FOOTBALL)).toBe('Pick every game to submit: 3 still to pick.');
   });
 
   it('says how many picks are still to rank, or to use each value once, by which of the two the API refuses for', () => {
@@ -74,8 +74,8 @@ describe('pick\'em week helpers', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: confidence[1] }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: confidence[2] }) },
     }) });
-    expect(weekSubmitRefusalHint(ranked([1, null, null]), PicksSubmitRefusal.CONFIDENCE_MISSING)).toBe('Rank every pick from 1 to 3: 2 still to rank.');
-    expect(weekSubmitRefusalHint(ranked([1, 1, 2]), PicksSubmitRefusal.CONFIDENCE_INVALID)).toBe('Use each value from 1 to 3 once.');
+    expect(weekSubmitRefusalHint(ranked([1, null, null]), PicksSubmitRefusal.CONFIDENCE_MISSING, Sport.FOOTBALL)).toBe('Rank every pick from 1 to 3: 2 still to rank.');
+    expect(weekSubmitRefusalHint(ranked([1, 1, 2]), PicksSubmitRefusal.CONFIDENCE_INVALID, Sport.FOOTBALL)).toBe('Use each value from 1 to 3 once.');
   });
 
   it('names the range the API answers when a voided game keeps its place, not the count of games left to pick', () => {
@@ -84,12 +84,12 @@ describe('pick\'em week helpers', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: null }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
     });
-    expect(weekSubmitRefusalHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 }), PicksSubmitRefusal.CONFIDENCE_MISSING))
+    expect(weekSubmitRefusalHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 }), PicksSubmitRefusal.CONFIDENCE_MISSING, Sport.FOOTBALL))
       .toBe('Rank every pick from 1 to 4: 2 still to rank.');
   });
 
   it('says a ranked week waits for its poll, rather than asking for picks it has no games for', () => {
-    expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.SLATE_NOT_SET)).toBe('This week’s games are set once its poll is out.');
+    expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.SLATE_NOT_SET, Sport.FOOTBALL)).toBe('This week’s picks open once its poll is out.');
   });
 });
 
@@ -101,8 +101,8 @@ describe('survivor week helpers', () => {
   });
 
   it('asks for the week\'s one pick when the API refuses the submit for want of it, and says a used team must change', () => {
-    expect(weekSubmitRefusalHint(survivorWeekFixture(), PicksSubmitRefusal.ONE_PICK_REQUIRED)).toBe('Pick one team to submit.');
-    expect(weekSubmitRefusalHint(survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) }), PicksSubmitRefusal.TEAM_ALREADY_USED))
+    expect(weekSubmitRefusalHint(survivorWeekFixture(), PicksSubmitRefusal.ONE_PICK_REQUIRED, Sport.FOOTBALL)).toBe('Pick one team to submit.');
+    expect(weekSubmitRefusalHint(survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) }), PicksSubmitRefusal.TEAM_ALREADY_USED, Sport.FOOTBALL))
       .toBe('Your pick was used in another week or round. Pick another before you submit.');
   });
 

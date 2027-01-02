@@ -7,6 +7,7 @@
  * until they are rebuilt or removed.
  */
 
+import type { SlotPeriods } from './slot-periods';
 import type {
   SeriesFormat,
   TemplateCoverageMode,
@@ -444,6 +445,10 @@ export interface ContestCoveredSlot {
   slotKind: SlotKind;
   /** How a match of the slot is won, the Season slot's own: what a bracket board's tiebreaker line reads of its final (#4622). */
   seriesFormat: SeriesFormat;
+  /** Whether a game of the slot can finish level, its definition's: what a pick'em's rules line reads (`contestGamesOf`, #4623). */
+  canEndTied: boolean;
+  /** What a game of the slot is played in, its definition's (#2047): what a squares contest's rules line reads (`contestGamesOf`, #4623). Null for a game kept by no period. */
+  periods: SlotPeriods | null;
   /** For a WEEK slot, its week. */
   weekNumber: number | null;
   status: SeasonSlotStatus;

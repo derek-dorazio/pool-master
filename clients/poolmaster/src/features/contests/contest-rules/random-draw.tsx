@@ -54,5 +54,5 @@ export const randomDrawRules: ContestRulesModule<typeof ContestType.RANDOM_DRAW>
   },
   toValues: (configuration) => ({ countedScores: String(configuration.countedScores), picksPerEntry: String(configuration.picksPerEntry) }),
   preview: () => null,
-  words: (configuration) => configuration,
+  words: (configuration, scoring) => ({ ...configuration, scoring }),
 };

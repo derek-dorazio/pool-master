@@ -260,7 +260,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(byUser.get(drafting.user.id)?.textBody).toContain('Your The Masters entry is saved as a draft.');
     expect(byUser.get(drafting.user.id)?.textBody).toContain(`Make your picks: https://app.example.test/league/OFFICE24/contests/${contest.id}`);
     expect(byUser.get(drafting.user.id)?.textBody).toContain('Picks close soon\nThe Masters (PGA Tour), Thu, Apr 9, 2026');
-    expect(byUser.get(drafting.user.id)?.textBody).toContain('Masters Pick 6 (Tiered)\nPick 1 golfer from each of the event\'s tiers. The best 4 scores count.\n1 entry so far');
+    expect(byUser.get(drafting.user.id)?.textBody).toContain('Masters Pick 6 (Tiered)\nPick 1 golfer from each of the event\'s tiers. The best 4 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par.\n1 entry so far');
     expect(outbox.rows.every((row) => row.templateKey === 'CONTEST_ENTRY_REMINDER' && row.fromName === 'Office League')).toBe(true);
   });
 

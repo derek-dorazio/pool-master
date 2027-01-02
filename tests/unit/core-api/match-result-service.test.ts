@@ -674,7 +674,7 @@ describe('MatchResultService side outcomes (#2046)', () => {
   it('rolls a 4-2 series up to the side with four wins WON, leaving its Games as they were', async () => {
     const { service, event, store } = await setup();
     // The first round is played as best-of-seven series, its matches' slot says so.
-    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 };
     const before = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).games;
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 2 });
@@ -691,7 +691,7 @@ describe('MatchResultService on a series, whose Games no squares contest is play
 
   it('writes no squares settling job for a series result, and checks its result and a correction to it against its slot alone, naming no Game', async () => {
     const { store, event } = await setup();
-    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 };
     const matches = store.matchRepo();
     const applyResult = jest.spyOn(matches, 'applyResults');
     const checked: unknown[][] = [];
@@ -710,7 +710,7 @@ describe('MatchResultService on a series, whose Games no squares contest is play
 
   it('refuses a series game\'s status 422 GAME_STATUS_INVALID and writes nothing: only a single game is called off by hand (#3284)', async () => {
     const { store, event } = await week();
-    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 };
     const matches = store.matchRepo();
     const applyResult = jest.spyOn(matches, 'applyResults');
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
@@ -1291,7 +1291,7 @@ describe('MatchResultService calling off a round (#3700)', () => {
   it('refuses a knockout round, whose winners go on, with 422 MATCH_IN_BRACKET, and a round of series with 422 ROUND_CALL_OFF_NOT_SUPPORTED, whose call-off is not supported yet', async () => {
     const bracket = await setup();
     const series = await week();
-    for (const match of series.store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    for (const match of series.store.matchRows) match.slot = { ...match.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 };
 
     expect((await bracket.service.roundToCallOff(bracket.event.id, 1)).refusal?.code).toBe('MATCH_IN_BRACKET');
     expect((await series.service.roundToCallOff(series.event.id, 1)).refusal).toMatchObject({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED', status: 422 });
@@ -2029,7 +2029,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
 
   it('names what a side\'s final in a series changes only once that Game is decided, naming the Game alone (#3284)', async () => {
     const { event, match, game } = await weekWithSettledSlots();
-    const series = { ...match, slot: { ...match.slot, seriesGames: 7 } };
+    const series = { ...match, slot: { ...match.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 } };
 
     expect(sideFinalChangeOf(series, game, [])).toBeNull();
     expect(sideFinalChangeOf(series, { ...game, status: MatchStatus.COMPLETED }, [])).toEqual({ sportEventId: event.id, seasonSlotIds: [], changedGames: [expect.objectContaining({ id: game.id })] });
@@ -2065,7 +2065,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   it('raises a decided series Game\'s changed final for its settled slot and decides it again, written as the Game\'s score (#3284)', async () => {
     const { store, event, service, match, game, raised, settlement } = await weekWithSettledSlots();
     const row = expectDefined(store.matchRows.find((each) => each.id === match.id));
-    row.slot = { ...row.slot, seriesGames: 7 };
+    row.slot = { ...row.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 };
     row.games = row.games.map((each) => (each.id === game.id ? { ...each, status: MatchStatus.COMPLETED } : each));
 
     await service.saveSideFinal(event.id, game.id, 1, { score: 3, shootoutScore: null }, ADMIN_SOURCE);
@@ -2083,7 +2083,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     async function series(oneWins: readonly number[], status: MatchStatus, winner: number | null = null, played = 4) {
       const { store, event, match, game } = await weekWithSettledSlots();
       const row = expectDefined(store.matchRows.find((each) => each.id === match.id));
-      row.slot = { ...row.slot, seriesGames: 7 };
+      row.slot = { ...row.slot, seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7 };
       row.status = status;
       row.sides = row.sides.map((side) => ({ ...side, outcome: winner === null ? MatchSideOutcome.PENDING : side.sideNumber === winner ? MatchSideOutcome.WON : MatchSideOutcome.LOST }));
       row.games = Array.from({ length: played }, (_, index) => index + 1).map((gameNumber) => ({

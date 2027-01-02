@@ -252,6 +252,7 @@ describe('CommissionerNotices', () => {
           startingSlotId: first.slot.id,
           seasonSlotIds: covered.map((row) => row.slot.id),
           coveredSlotDefinitionIds: covered.map((row) => row.slot.slotDefinitionId),
+          games: { canEndTied: false, periods: null },
           label,
           suggestedName: `${label} ${offered.name}`,
           startsAt: first.slot.startsAt,

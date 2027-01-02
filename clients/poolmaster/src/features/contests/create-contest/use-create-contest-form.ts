@@ -339,12 +339,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   }, [form, isNameEdited, suggestedName]);
 
   // The sentence members read about the contest: its rules, how picks score, and its entries.
-  const memberRules = parsedRules?.configuration && setup !== null && parsedScoring?.draft
+  const memberRules = parsedRules?.configuration && setup !== null && selectedOffering !== null && parsedScoring?.draft
     ? membersWillSeeRules(parsedRules.configuration, parsedScoring, {
       participant,
       salaryCap,
       // The roster the typed picks per tier make, as the API's choices for the event say.
       tiers: { tierCount, rosterSize: tieredRosterSizeFor(values.picksPerTier, rulesBounds.tieredRosterChoices) },
+      games: selectedOffering.games,
       byeCountsAsWin: setup.byeCountsAsWin,
     })
     : null;

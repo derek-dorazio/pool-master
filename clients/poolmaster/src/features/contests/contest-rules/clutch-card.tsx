@@ -24,5 +24,5 @@ export const clutchCardRules: ContestRulesModule<typeof ContestType.CLUTCH_CARD>
   toValues: byTierValues,
   // A Clutch Card's pick screen is #2054's: there is no preview of it yet.
   preview: () => null,
-  words: (configuration) => configuration,
+  words: (configuration, scoring) => ({ ...configuration, scoring }),
 };

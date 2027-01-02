@@ -22,7 +22,7 @@ export const tieredRules: ContestRulesModule<typeof ContestType.TIERED> = {
     kind: 'roster',
     rules: { contestType: ContestType.TIERED, picksPerTier: configuration.picksPerTier, countedScores: configuration.countedScores },
   }),
-  words: (configuration) => configuration,
+  words: (configuration, scoring) => ({ ...configuration, scoring }),
   // "Scores that count" starts at the default for the chosen event's tiers. A preset whose picks
   // per tier the form still holds keeps its own count over the formula.
   followEvent: (values, preset, bounds) => {

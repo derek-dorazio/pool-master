@@ -67,5 +67,5 @@ export const budgetPickRules: ContestRulesModule<typeof ContestType.BUDGET_PICK>
     kind: 'roster',
     rules: { contestType: ContestType.BUDGET_PICK, rosterSize: configuration.rosterSize, countedScores: configuration.countedScores },
   }),
-  words: (configuration) => configuration,
+  words: (configuration, scoring) => ({ ...configuration, scoring }),
 };

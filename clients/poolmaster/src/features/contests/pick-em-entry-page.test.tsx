@@ -442,7 +442,7 @@ describe('Pick\'em contest entry page', () => {
 
   it.each([
     ['PICKS_CLOSED', 'These picks can’t be submitted any more.'],
-    ['SLATE_NOT_SET', 'This week’s games are set once its poll is out.'],
+    ['SLATE_NOT_SET', 'This week’s picks open once its poll is out.'],
   ] as const)('keeps Submit week off for the server\'s reason %s, and says "%s", though every game is picked and the tiebreaker saved', async (submitRefusal, words) => {
     const picked = week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers) },
@@ -866,5 +866,16 @@ describe('Playoff survivor entry page', () => {
     expect(await screen.findByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Tap the one player you think wins this round\..*Your pick locks when its match starts\./);
+    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
+    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick one player to submit.');
+  });
+
+  it('never says game or team in the reason a tennis pick\'em week cannot be submitted', async () => {
+    primeMocks();
+    getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ sport: 'TENNIS' }) } });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('Pick every match to submit: 3 still to pick.');
+    expect(screen.getByTestId('pick-em-finish-status')).not.toHaveTextContent(/\bgames?\b|\bteams?\b/);
   });
 });

@@ -157,6 +157,7 @@ export function ManageContestPage() {
     { tierCount: managedContest.tierCount, rosterSize: managedContest.rosterSize },
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
+    managedContest.games,
   );
   const eventLabel = event.venue ? `${eventNameLabel(event)} · ${event.venue}` : eventNameLabel(event);
   const isMultiEvent = contest.sportEvents.length > 1;

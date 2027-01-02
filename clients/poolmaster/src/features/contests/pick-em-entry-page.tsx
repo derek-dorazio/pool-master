@@ -137,7 +137,7 @@ function WeekPicks({ closes, contest, entryId, gamePicks, slot, switcher }: {
     errorMessage,
     gamePicks,
     name,
-    refusalHint: (refusal) => weekSubmitRefusalHint(gamePicks, refusal),
+    refusalHint: (refusal) => weekSubmitRefusalHint(gamePicks, refusal, contest.sport),
     submitFallback: displayString('page.contests.pickEmSubmitFailed'),
     submits,
     tiebreakerDraft: tiebreakerGameOpen ? tiebreaker.draft : null,

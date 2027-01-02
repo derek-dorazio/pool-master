@@ -25,7 +25,7 @@ import type {
   UnfinishedRankedContest,
   ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, markSlotsAfterEnd, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, markSlotsAfterEnd, slotPeriodsOf, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -902,6 +902,8 @@ function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): Omit<Contest
     name: slot.label === null ? slot.definition.name : testSlotName({ ...slot.definition, label: slot.label }),
     slotKind: slot.definition.slotKind,
     seriesFormat: slot.seriesFormat,
+    canEndTied: slot.definition.canEndTied,
+    periods: slotPeriodsOf(slot.definition),
     weekNumber: slot.definition.weekNumber,
     status: slot.status,
     startsAt: slot.startsAt,
