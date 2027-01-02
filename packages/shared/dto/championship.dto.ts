@@ -181,9 +181,7 @@ export const ChampionshipProfilesResponseSchema = z.object({
   championshipProfiles: z.array(ChampionshipProfileDtoSchema).describe('Every championship profile.'),
   finalContestCount: z.number().int().describe('The year\'s final contests that can count in the championship (squares never do): the "15" of "12 of 15 contests".'),
   previewEntryCount: z.number().int().describe('The field each profile\'s preview is scored in, since FIELD_BEATEN\'s points depend on how many entered.'),
-  customPointsMaxPlaces: z.number().int().describe(`The most places custom points can list (${String(CUSTOM_POINTS_MAX_PLACES)}); a save with more is refused with 400.`),
-  customPointsMax: z.number().int().describe(`The most whole points one place can earn on custom points (${String(CUSTOM_POINTS_MAX)}); a save above it is refused with 400.`),
-}).describe('The league\'s choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, the points it is on now, and the bounds custom points must keep.');
+}).describe('The league\'s choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, and the points it is on now.');
 export type ChampionshipProfilesResponse = z.infer<typeof ChampionshipProfilesResponseSchema>;
 
 registerSchema('PointsProfilePlaceDto', PointsProfilePlaceDtoSchema);

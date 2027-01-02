@@ -3792,15 +3792,17 @@ export const LeaguePlanPricingOrder = alphabeticalOrder('LeaguePlanPricing');
  * What a plan can switch on or off (#944), each with the first plan that gets it in
  * PLAN_CONFIG. One per optional email and one per championship or history view.
  * What every league always has (account, security and membership
- * emails, contest results and places) is not here, because no plan can take it away.
+ * emails, a contest's event moved or cancelled, contest results and places) is not here, because no plan can take it away.
  */
 export const PlanFeature = {
   EMAIL_CONTEST_OPENED: 'EMAIL_CONTEST_OPENED',
   EMAIL_CONTEST_ENTRY_COMPLETED: 'EMAIL_CONTEST_ENTRY_COMPLETED',
   EMAIL_CONTEST_RESULTS: 'EMAIL_CONTEST_RESULTS',
-  EMAIL_CONTEST_EVENT_CHANGED: 'EMAIL_CONTEST_EVENT_CHANGED',
   EMAIL_CONTEST_STARTED_SUMMARY: 'EMAIL_CONTEST_STARTED_SUMMARY',
+  /** The reminders that go by themselves before entries close. */
   EMAIL_CONTEST_ENTRY_REMINDER: 'EMAIL_CONTEST_ENTRY_REMINDER',
+  /** The reminder a commissioner sends by hand, with its button (#4545). */
+  EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND',
   EMAIL_CONTEST_STANDINGS: 'EMAIL_CONTEST_STANDINGS',
   EMAIL_EVENT_COMING_UP: 'EMAIL_EVENT_COMING_UP',
   EMAIL_EVENT_READY_FOR_CONTESTS: 'EMAIL_EVENT_READY_FOR_CONTESTS',
@@ -3951,7 +3953,10 @@ export const EmailTemplateKey = {
   SQUAD_OWNER_ADDED: 'SQUAD_OWNER_ADDED',
   CONTEST_ENTRY_COMPLETED: 'CONTEST_ENTRY_COMPLETED',
   CONTEST_STARTED_SUMMARY: 'CONTEST_STARTED_SUMMARY',
+  /** An entry reminder that goes by itself before entries close. */
   CONTEST_ENTRY_REMINDER: 'CONTEST_ENTRY_REMINDER',
+  /** The same reminder sent by a commissioner by hand (#4109), its own email so a plan can have one without the other (#4545). */
+  CONTEST_ENTRY_REMINDER_SEND: 'CONTEST_ENTRY_REMINDER_SEND',
   CONTEST_OPENED: 'CONTEST_OPENED',
   CONTEST_STANDINGS: 'CONTEST_STANDINGS',
   CONTEST_RESULTS: 'CONTEST_RESULTS',
@@ -4380,12 +4385,14 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
   [BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON]: 6,
 });
 
-/** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
+/** Where a row of the Findings list comes from (#3309): a sync finding, a job that failed for good and needs a root admin, or a system email we could not send. */
 export const FindingsRowSource = {
   SYNC_FINDING: 'SYNC_FINDING',
   FAILED_JOB: 'FAILED_JOB',
   /** The sync findings about the overrides of one of our rows (#3284 slices 7+8): one row however many of its facts have findings. */
   ADMIN_OVERRIDE_ROW: 'ADMIN_OVERRIDE_ROW',
+  /** The emails of one kind that failed on our side (#4595): one row a kind, however many failed. */
+  FAILED_EMAIL: 'FAILED_EMAIL',
 } as const;
 export type FindingsRowSource = (typeof FindingsRowSource)[keyof typeof FindingsRowSource];
 /** The order the values are declared in. */
@@ -4393,6 +4400,7 @@ export const FindingsRowSourceOrder = explicitOrder<FindingsRowSource>({
   [FindingsRowSource.SYNC_FINDING]: 0,
   [FindingsRowSource.FAILED_JOB]: 1,
   [FindingsRowSource.ADMIN_OVERRIDE_ROW]: 2,
+  [FindingsRowSource.FAILED_EMAIL]: 3,
 });
 
 /** Why an email was skipped rather than queued. */
@@ -4535,7 +4543,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
 export const EntryReminderBlock = {
   /** The contest takes no entries: it has not opened, or its entries have closed. */
   ENTRIES_CLOSED: 'ENTRIES_CLOSED',
-  /** The league's plan leaves entry reminders out. */
+  /** The league's plan leaves the reminder sent by hand out. */
   NOT_IN_PLAN: 'NOT_IN_PLAN',
   /** One was sent for the same slot, and the wait before the next has not passed. */
   SENT_RECENTLY: 'SENT_RECENTLY',

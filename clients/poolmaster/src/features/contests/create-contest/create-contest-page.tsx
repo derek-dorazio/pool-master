@@ -4,8 +4,8 @@ import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@/lib/api';
 import { sportVocabulary } from '@poolmaster/contract';
 import { createContest } from '@/lib/api';
-import { refusalOfferOf } from '@poolmaster/contract/error-details';
-import { ApiError, extractErrorMessage, hasErrorCode, errorAnswerOf } from '@/lib/errors';
+import { errorDetailsOf } from '@poolmaster/contract/error-details';
+import { ApiError, extractErrorMessage, errorAnswerOf } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { asOfRead } from '@/lib/timed-read';
@@ -194,10 +194,10 @@ export function CreateContestPage() {
   // A refusal of the scoring settings is shown on them; any other, on the page.
   const scoringRefused = createMutation.isError ? scoringRefusal(createMutation.error) : null;
   // A plan with no room for the event's sports league this year sells the upgrade instead (#3960).
-  const planRefused = createMutation.isError && hasErrorCode(createMutation.error, 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
+  const planRefusal = errorDetailsOf('PLAN_SPORTS_LEAGUE_LIMIT_REACHED', errorAnswerOf(createMutation.error));
   const errorMessage = errors.contestName?.message
     ?? errors.sportEventId?.message
-    ?? (createMutation.isError && scoringRefused === null && !planRefused
+    ?? (createMutation.isError && scoringRefused === null && planRefusal === undefined
       ? extractErrorMessage(createMutation.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.createFailed'),
@@ -257,7 +257,7 @@ export function CreateContestPage() {
       )}
       preview={(
         <>
-          {planRefused ? <PlanRefusalNotice league={league} offer={refusalOfferOf(errorAnswerOf(createMutation.error))} /> : null}
+          {planRefusal === undefined ? null : <PlanRefusalNotice league={league} offer={planRefusal.offers ?? undefined} />}
           {contestType !== null && draft.memberRules !== null ? (
             <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={draft.memberRules} contestType={contestType} />
           ) : null}

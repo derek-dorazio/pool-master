@@ -24,4 +24,5 @@ export * from './contest-rules-text';
 export * from './score-text';
 export * from './date-locale';
 export * from './text-patterns';
+export * from './code-kinds';
 export { assertNever, type AssertTrue } from './assert-never';

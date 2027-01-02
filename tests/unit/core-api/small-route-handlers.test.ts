@@ -95,8 +95,6 @@ describe('championship handlers', () => {
         currentPoints: { pointsSource: 'CUSTOM', customPoints: [10, 6] },
         championshipProfiles: [{ id: CUP_CONTESTS_PROFILE.id, code: 'CUP_CONTESTS', countedContestCount: 2 }],
         finalContestCount: 3,
-        customPointsMax: expect.any(Number),
-        customPointsMaxPlaces: expect.any(Number),
       },
     });
   });

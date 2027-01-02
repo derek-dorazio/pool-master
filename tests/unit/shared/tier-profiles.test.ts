@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import {
-  EqualGroupsLayoutSchema,
+  AllRemainingGroupsLayoutSchema,
+  CappedGroupsLayoutSchema,
   SlotTierLayoutSchema,
   slotTierLayoutOf,
   type PlatformTierProfile,
@@ -21,7 +22,7 @@ import {
 // its cap, and an even spread, larger tiers first, for a field too small or an event whose tier
 // count an admin changed.
 
-const SIX_OF_TEN: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+const SIX_OF_TEN: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 const SIX_OF_TEN_CAPPED: EqualGroupsLayout = { ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 };
 
 const PROFILE_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -112,23 +113,21 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
   it.each([
     ['takes everyone left with no cap', SIX_OF_TEN, null],
     ['caps the last tier at a maximum', SIX_OF_TEN_CAPPED, null],
-    ['caps the last tier with no maximum', { ...SIX_OF_TEN_CAPPED, lastTierMax: null }, 'A capped last tier needs the most it takes.'],
-    ['takes everyone left but names a maximum', { ...SIX_OF_TEN, lastTierMax: 15 }, 'A last tier that takes everyone left has no cap.'],
-  ])('answers a layout that %s with %p', (_case, layout, problem) => {
-    expect(findTierLayoutProblem({ ...layout, sources: ODDS_FIRST })).toBe(problem);
+  ])('answers a layout that %s with %j, naming the value it is about', (_case, layout, problem) => {
+    expect(findTierLayoutProblem({ ...layout, sources: ODDS_FIRST })).toEqual(problem);
   });
 
   it.each([
     ['takes seed 1, seeds 2 to 4 and the rest, by seed first', SEED_RANGES, null],
-    ['orders by odds first, which no range holds', { ...SEED_RANGES, sources: ODDS_FIRST }, 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.'],
-    ['orders by player rating first, which no range holds', { ...SEED_RANGES, sources: [FieldOrderBasis.RATING, FieldOrderBasis.SEED] }, 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.'],
-    ['lists its tiers out of order', { ...SEED_RANGES, ranges: [SEED_RANGES.ranges[1], SEED_RANGES.ranges[0], SEED_RANGES.ranges[2]] }, 'List the ranges by tier, from tier 1, one each.'],
-    ['ends a range before it starts', { ...SEED_RANGES, ranges: [range(1, 3, 1), range(2, 4, 4), range(3, 5, null)] }, 'Tier 1\'s range ends before it starts.'],
-    ['leaves a gap between two tiers', { ...SEED_RANGES, ranges: [range(1, 1, 1), range(2, 3, 4), range(3, 5, null)] }, 'Tier 2 must start right after tier 1 ends, with no gap or overlap.'],
-    ['overlaps two tiers', { ...SEED_RANGES, ranges: [range(1, 1, 2), range(2, 2, 4), range(3, 5, null)] }, 'Tier 2 must start right after tier 1 ends, with no gap or overlap.'],
-    ['leaves a tier before the last open-ended', { ...SEED_RANGES, ranges: [range(1, 1, null), range(2, 2, 4)] }, 'Only the last tier can take everyone from its first value on.'],
-  ])('answers a ranges layout that %s with %p', (_case, values, problem) => {
-    expect(findTierLayoutProblem(values)).toBe(problem);
+    ['orders by odds first, which no range holds', { ...SEED_RANGES, sources: ODDS_FIRST }, { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' }],
+    ['orders by player rating first, which no range holds', { ...SEED_RANGES, sources: [FieldOrderBasis.RATING, FieldOrderBasis.SEED] }, { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' }],
+    ['lists its tiers out of order', { ...SEED_RANGES, ranges: [SEED_RANGES.ranges[1], SEED_RANGES.ranges[0], SEED_RANGES.ranges[2]] }, { field: 'ranges', problem: 'List the ranges by tier, from tier 1, one each.' }],
+    ['ends a range before it starts', { ...SEED_RANGES, ranges: [range(1, 3, 1), range(2, 4, 4), range(3, 5, null)] }, { field: 'ranges', problem: 'Tier 1\'s range ends before it starts.' }],
+    ['leaves a gap between two tiers', { ...SEED_RANGES, ranges: [range(1, 1, 1), range(2, 3, 4), range(3, 5, null)] }, { field: 'ranges', problem: 'Tier 2 must start right after tier 1 ends, with no gap or overlap.' }],
+    ['overlaps two tiers', { ...SEED_RANGES, ranges: [range(1, 1, 2), range(2, 2, 4), range(3, 5, null)] }, { field: 'ranges', problem: 'Tier 2 must start right after tier 1 ends, with no gap or overlap.' }],
+    ['leaves a tier before the last open-ended', { ...SEED_RANGES, ranges: [range(1, 1, null), range(2, 2, 4)] }, { field: 'ranges', problem: 'Only the last tier can take everyone from its first value on.' }],
+  ])('answers a ranges layout that %s with %j, naming the value it is about', (_case, values, problem) => {
+    expect(findTierLayoutProblem(values)).toEqual(problem);
   });
 });
 
@@ -162,12 +161,18 @@ describe('placeByLayout, ranges — each participant in the tier whose range hol
   });
 });
 
-describe('EqualGroupsLayoutSchema and SlotTierLayoutSchema', () => {
+describe('the equal-groups layout schemas and SlotTierLayoutSchema', () => {
   it('refuses a layout of no tiers, more than twenty, or tiers of no one', () => {
-    expect(EqualGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 0 }).success).toBe(false);
-    expect(EqualGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 21 }).success).toBe(false);
-    expect(EqualGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierSize: 0 }).success).toBe(false);
-    expect(EqualGroupsLayoutSchema.safeParse(SIX_OF_TEN).success).toBe(true);
+    expect(AllRemainingGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 0 }).success).toBe(false);
+    expect(AllRemainingGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 21 }).success).toBe(false);
+    expect(AllRemainingGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierSize: 0 }).success).toBe(false);
+    expect(AllRemainingGroupsLayoutSchema.safeParse(SIX_OF_TEN).success).toBe(true);
+  });
+
+  it('takes a capped last tier only with the most it holds', () => {
+    expect(CappedGroupsLayoutSchema.safeParse(SIX_OF_TEN_CAPPED).success).toBe(true);
+    expect(CappedGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN_CAPPED, lastTierMax: null }).success).toBe(false);
+    expect(CappedGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN_CAPPED, lastTierMax: undefined }).success).toBe(false);
   });
 
   it('reads back a slot\'s recorded layout with the profile it came from, by id', () => {
@@ -222,7 +227,7 @@ describe('placeByLayout — the one choice between a ranges and an equal-groups 
   });
 
   it('lays 32 players out as a Clutch Card\'s stars: five in each of tiers 1 to 5 and the seven left in tier 6', () => {
-    const stars: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 5, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+    const stars: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 5, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
     expect(sizes(placeByLayout(stars, 6, unvalued(32)).tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 7], inNone: 0 });
   });

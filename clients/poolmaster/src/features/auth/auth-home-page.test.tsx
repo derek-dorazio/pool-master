@@ -513,10 +513,13 @@ describe('AuthHomePage', () => {
     });
   });
 
-  it('signs up again without the time zone and locale when the server refuses the browser zone, so signup still succeeds', async () => {
+  it.each([
+    ['TIME_ZONE_UNKNOWN', 'timezone'],
+    ['LOCALE_UNKNOWN', 'locale'],
+  ])('signs up again without the time zone and locale when the server answers %s, a refusal about the browser\'s %s, so signup still succeeds', async (code, field) => {
     registerUserMock
       .mockResolvedValueOnce({
-        error: { error: { code: 'TIME_ZONE_UNKNOWN', kind: 'VALIDATION', message: 'Unknown time zone' } },
+        error: { error: { code, kind: 'VALIDATION', message: 'Unknown', details: { field } } },
       })
       .mockResolvedValueOnce({ data: { user: createUser({ id: 'user-registered' }) } });
 

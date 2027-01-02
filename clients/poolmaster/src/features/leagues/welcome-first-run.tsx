@@ -1,30 +1,87 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { actionOf, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
+import { useState, type SubmitEvent } from 'react';
+import { useNavigate } from 'react-router';
+import {
+  Button,
+  ChoiceCard,
+  ChoiceCardText,
+  FormField,
+  Input,
+  SectionBody,
+  SectionCard,
+  SectionNote,
+  SectionStack,
+  formText,
+} from '@/features/shared/ui';
+import { buildTypedInvitePath } from './league-routing';
+
+type FirstRunChoice = 'join' | 'start';
 
 /**
  * Welcome for someone in no league yet (#2705): asks whether they are joining a league or starting
- * one. Each row's button opens the app's own dialog, the one the league menu opens: Join takes the
- * invite code from a join link (a league's own code never lets anyone in, per ux-rules §12 item 3),
- * Create league starts one, and the new league's Home then shows its setup guide.
+ * one. Join takes the invite code from a join link (a league's own code never lets anyone in, per
+ * ux-rules §12 item 3) and opens the join page for it, or points to the emailed join link. Start
+ * opens Create league; the new league's Home then shows its setup guide.
  */
-export function WelcomeFirstRun() {
+export function WelcomeFirstRun({ onStartLeague }: { onStartLeague: () => void }) {
+  const navigate = useNavigate();
+  const [choice, setChoice] = useState<FirstRunChoice | null>(null);
+  const [inviteCode, setInviteCode] = useState('');
+
+  function handleJoin(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = formText().parse(inviteCode);
+    if (code) {
+      void navigate(buildTypedInvitePath(code));
+    }
+  }
+
   return (
     <SectionCard testId="welcome-first-run" title={displayString('page.welcome.question')}>
-      <SectionRows>
-        <SectionRow
-          actions={actionOf.goes({ label: displayString('page.leagues.joinLeagueJoinLeague'), testId: 'welcome-join-league', to: { search: '?joinLeague=1' } })}
-          facts={displayString('page.welcome.joinDescription')}
-          name={displayString('page.welcome.joinLabel')}
-          testId="welcome-choice-join"
-        />
-        <SectionRow
-          actions={actionOf.goes({ label: displayString('page.leagues.createLeagueCreateLeague'), testId: 'welcome-create-league', to: { search: '?createLeague=1' } })}
-          facts={displayString('page.welcome.startDescription')}
-          name={displayString('page.welcome.startLabel')}
-          note={displayString('page.welcome.startBody')}
-          testId="welcome-choice-start"
-        />
-      </SectionRows>
+      <SectionStack>
+        <SectionBody>
+          <div aria-label={displayString('page.welcome.question')} className="grid gap-3 sm:grid-cols-2" role="radiogroup">
+            <ChoiceCard isSelected={choice === 'join'} onSelect={() => setChoice('join')} testId="welcome-choice-join">
+              <ChoiceCardText description={displayString('page.welcome.joinDescription')} label={displayString('page.welcome.joinLabel')} />
+            </ChoiceCard>
+            <ChoiceCard isSelected={choice === 'start'} onSelect={() => setChoice('start')} testId="welcome-choice-start">
+              <ChoiceCardText description={displayString('page.welcome.startDescription')} label={displayString('page.welcome.startLabel')} />
+            </ChoiceCard>
+          </div>
+        </SectionBody>
+        {choice === 'join' ? (
+          <SectionBody testId="welcome-join">
+            <form className="space-y-3" onSubmit={handleJoin}>
+              <FormField helperText={displayString('page.welcome.joinCodeHelp')} label={displayString('page.welcome.joinCodeLabel')}>
+                <div className="flex flex-wrap gap-3">
+                  <div className="flex min-w-0 flex-[1_1_12rem]">
+                    <Input
+                      aria-label={displayString('page.welcome.joinCodeLabel')}
+                      autoCapitalize="off"
+                      autoComplete="off"
+                      data-testid="welcome-join-code"
+                      onChange={(event) => setInviteCode(event.target.value)}
+                      value={inviteCode}
+                    />
+                  </div>
+                  <Button data-testid="welcome-join-submit" disabled={!formText().parse(inviteCode)} type="submit">
+                    {displayString('page.welcome.joinCodeSubmit')}
+                  </Button>
+                </div>
+              </FormField>
+              <SectionNote testId="welcome-join-email-hint">{displayString('page.welcome.joinEmailHint')}</SectionNote>
+            </form>
+          </SectionBody>
+        ) : null}
+        {choice === 'start' ? (
+          <SectionBody testId="welcome-start">
+            <SectionNote>{displayString('page.welcome.startBody')}</SectionNote>
+            <Button data-testid="welcome-create-league" onClick={onStartLeague} type="button">
+              {displayString('page.leagues.createLeagueCreateLeague')}
+            </Button>
+          </SectionBody>
+        ) : null}
+      </SectionStack>
     </SectionCard>
   );
 }

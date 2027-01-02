@@ -10,7 +10,7 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, CustomPointsRefusalDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LeaguePlanRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, PointsProfileRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails, LeaguePlanRefusalDetails, CustomPointsRefusalDetails, PointsProfileRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -23,16 +23,20 @@ export interface ApiErrorDetailsByCode {
   LEAGUE_ALREADY_MEMBER: LeagueMemberRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
-  LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  LOCALE_UNKNOWN: LocaleRefusalDetails;
+  LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
+  PLATFORM_TIER_PROFILE_INVALID: TierProfileLayoutRefusalDetails;
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: PlayoffTierTooSmallDetails;
+  PROFILE_FIRST_SOURCES_DIFFER: ProfileFirstSourcesRefusalDetails;
   POINTS_PROFILE_NOT_ALLOWED: PointsProfileRefusalDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   SQUAD_NAME_TAKEN: SquadNameRefusalDetails;
+  TIME_ZONE_UNKNOWN: TimeZoneRefusalDetails;
 }
 
 export type DetailedErrorCode = keyof ApiErrorDetailsByCode;
@@ -67,16 +71,20 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_ALREADY_MEMBER: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
-  LEAGUE_PLAN_BELOW_PREVIEW: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
+  LOCALE_UNKNOWN: true,
+  LEAGUE_PLAN_BELOW_PREVIEW: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,
+  PLATFORM_TIER_PROFILE_INVALID: true,
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: true,
+  PROFILE_FIRST_SOURCES_DIFFER: true,
   POINTS_PROFILE_NOT_ALLOWED: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,
   SQUAD_NAME_TAKEN: true,
+  TIME_ZONE_UNKNOWN: true,
 };
 
 /** Whether a code's envelope carries typed details. */

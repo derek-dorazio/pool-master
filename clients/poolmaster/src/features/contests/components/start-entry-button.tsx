@@ -1,23 +1,13 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { useNavigate } from 'react-router';
-import { enterContestMutation, type ContestDetailDto } from '@/lib/api';
-import { apiWrite } from '@/lib/api-writes';
-import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
+import type { ContestDetailDto } from '@/lib/api';
 import { Button } from '@/features/shared/ui';
-import { contestEntryWriteReads } from '../use-contest-entries';
 import type { StartEntryAction } from './start-entry-action';
-
-const startEntryWrite = apiWrite(enterContestMutation, {
-  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
-  saved: () => ({ title: displayString('page.contests.startEntryDone'), tone: 'success' }),
-  refused: { fallback: displayString('page.contests.startEntryFailed') },
-  log: { feature: 'start-entry-button', action: 'contestEntry.start' },
-});
+import { useStartEntryPress } from './use-start-entry';
 
 /**
  * Make your picks / Create another entry (#1739): starts a new entry for the viewer's team and
  * opens its pick screen at once, so the button never lands on the contest page. A refusal, such
- * as the team's entry limit, shows in the app message and the viewer stays where they are.
+ * as the team's entry limit, shows in the app message and the viewer stays where they are. For a
+ * row that still draws its own buttons; a slot that takes actions as data takes `useStartEntry`'s.
  */
 export function StartEntryButton({
   action,
@@ -40,15 +30,11 @@ export function StartEntryButton({
   /** `secondary` beside another action, such as Add entry beside Edit picks on League Home; `inverse` beside it on a navy hero. */
   variant?: 'inverse' | 'secondary';
 }) {
-  const navigate = useNavigate();
+  const press = useStartEntryPress(contest.id, leagueCode);
 
   return (
     <Button
-      action={{
-        write: startEntryWrite,
-        request: { path: { contestId: contest.id } },
-        then: (answer) => void navigate(buildLeagueContestEntryPath(leagueCode, contest.id, answer.entry.id)),
-      }}
+      action={press}
       data-action={action}
       data-testid={testId}
       size={size}

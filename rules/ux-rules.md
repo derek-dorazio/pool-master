@@ -590,9 +590,11 @@ administration area (root admin included), reusing the same shared components.
    follows the stage** (`ContestPage`). While entries are open it is the entry
    list, laid out like the leaderboard: names only, other teams' entries once
    submitted (a draft shows only to its own team), the viewer's own first,
-   highlighted, with their status and ✎ to the pick screen. A lineup entry opens
+   highlighted, with whether their picks are in, Edit to the pick screen and Withdraw
+   (`EntryList`, on the row the leaderboard has); the header counts down to the
+   lock. A lineup entry opens
    to its picks on the leaderboard's pick-row grid with the value it was picked
-   by beside each, the field's own: its tier, its price (and the status line says
+   by beside each, the field's own: its tier, its price (and a line above them says
    what the picks cost of the cap), or nothing for a random draw. Once live or final it
    is the leaderboard: the counting rule ("Best 4 of 6 golfers count") shows once
    in the header, never on each entry, and an opened entry lists every pick, the
@@ -605,11 +607,11 @@ administration area (root admin included), reusing the same shared components.
    picks right and a survivor's status and shown pick, so no control opens every row. A contest
    of several events leads an opened row with the entry's place and total in the event shown,
    and a pick'em's or survivor's opens on the week shown, the latest under way until the viewer
-   turns to an earlier one. In the entry list the viewer's own start open, and "Show all details" /
-   "Hide all details" above the list opens or closes every row that has details. The old `/leaderboard`
+   turns to an earlier one. In the entry list too every row starts closed (#4593): the list says whether each
+   of the viewer's own entries is submitted, and opening one reads its picks. The old `/leaderboard`
    address redirects to it. **Buttons never land on the contest page**: Make
    your picks, Create another entry (the header's action while more entries are
-   allowed, a full-contest notice in its place otherwise), Edit picks and ✎ open
+   allowed, a full-contest notice in its place otherwise), Edit picks and Edit open
    the pick screen, a new entry being created on the way; submitting there
    returns to the contest page. An entry's name changes on its pick screen,
    never by a Rename on the contest page. A contest page shows its way to play
@@ -756,8 +758,8 @@ administration area (root admin included), reusing the same shared components.
 13. **One section look.** A section of a page is a `SectionCard`: its title in
     a ruled bar, then rows, padded content or one empty line, then an optional
     footer link (#1561). Four rules hold everywhere:
-    - Every section has a title. No untitled cards, and no `Tile` with its own
-      heading.
+    - Every section has a title. No untitled cards, and no `Tile` with a
+      heading the page wrote.
     - No explanatory sentences in a section's body. An explanation goes in the
       title's `HelpTip` (?), or is removed (§15 *Showing More*).
     - Going to another page is the footer link (blue small caps, an arrow,
@@ -765,6 +767,10 @@ administration area (root admin included), reusing the same shared components.
       create, save.
     - An empty section shows one short italic line and, if useful, the footer
       link. No button and no second sentence.
+
+    A card in a `Grid` with an action of its own is a `Tile` or a `PanelCard`
+    with a `foot` and a `title`, which the card draws; everything else with a
+    title is a `SectionCard`. A title without a `foot` does not compile.
 
     Rows are `SectionRow`s: every row's name and fact line use the same type,
     rows alternate a very light shade and tint on hover. The parts own their

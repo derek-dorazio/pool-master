@@ -3,11 +3,11 @@ import { useController, useFieldArray, useForm, useWatch } from 'react-hook-form
 import { explicitOrderValues, PlatformTierProfileLastTier, PlatformTierProfileLastTierOrder, TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
 import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
-import { hasErrorCode } from '@/lib/errors';
 import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
-import { LAST_TIER_MAX_BLANK, NEW_RANGE, NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
+import { NEW_RANGE, NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
+import { zPlatformTierProfileWriteRequest } from '@poolmaster/contract/sdk/schemas';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { tierProfileReads } from './use-profiles';
 
@@ -22,15 +22,13 @@ const nullableNumber = (value: unknown) => (value === '' || value === null || va
 export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTierProfileDto>) {
   const { onSaved } = dialog;
   const form = useForm<TierProfileFormValues>({
-    // A refused layout (PLATFORM_TIER_PROFILE_INVALID) shows under the cap for equal groups, and
-    // above the form, with the server's reason, for ranges.
     resolver: tierProfileResolver,
     defaultValues: NEW_TIER_PROFILE,
   });
   const rangeRows = useFieldArray({ control: form.control, name: 'ranges' });
   const save = useMutationActionWorkflow({
     action: async (values: TierProfileFormValues) => {
-      const body = requestOf(values);
+      const body = zPlatformTierProfileWriteRequest.parse(requestOf(values));
       const response = await createPlatformTierProfile({ body });
       return response.data.platformTierProfile;
     },
@@ -44,15 +42,11 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
   const isCapped = form.watch('lastTier') === PlatformTierProfileLastTier.CAPPED;
   const clearError = clearsSaveError(save);
   const sources = useController({ control: form.control, name: 'sources' });
-  // The save sends a cap only for a capped last tier, so the one equal-groups refusal this form
-  // can meet is a capped last tier left without its most, and it shows under that field.
-  const capRefused = !isRanges && hasErrorCode(save.error, 'PLATFORM_TIER_PROFILE_INVALID');
 
   return (
     <ProfileFormModal
       dialog={dialog}
       errorFallback="We could not save the tier profile."
-      fieldRefusal={isRanges ? undefined : 'PLATFORM_TIER_PROFILE_INVALID'}
       form={form}
       identity={{ errors, onEdit: clearError, register: (field) => form.register(field, { onChange: clearError }), sources: sources.field }}
       kind="tier"
@@ -119,7 +113,7 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
             </Select>
           </FormField>
           {isCapped ? (
-            <FormField error={errors.lastTierMax?.message ?? (capRefused ? LAST_TIER_MAX_BLANK : undefined)} id="tier-profile-last-tier-max" label="Most in the last tier">
+            <FormField error={errors.lastTierMax?.message} id="tier-profile-last-tier-max" label="Most in the last tier">
               <Input
                 data-testid="root-admin-tier-profile-editor-last-tier-max"
                 id="tier-profile-last-tier-max"

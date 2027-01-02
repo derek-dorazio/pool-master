@@ -5,8 +5,8 @@
  * limits, as a named value in that thing's own domain file, never here.
  */
 
-/** A code that names a row: a provider's league, a profile. */
-export const CODE_MAX_LENGTH = 50;
+/** A code that names a row: a provider's league, a profile. Stated beside the code rules. */
+export { CODE_MAX_LENGTH } from '@poolmaster/contract';
 /** A name of one line: a league, a team, a contest. */
 export const NAME_MAX_LENGTH = 100;
 /** A sentence or two a person writes: a note, a message, a description. */

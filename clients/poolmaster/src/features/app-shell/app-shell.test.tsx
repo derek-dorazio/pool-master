@@ -445,7 +445,7 @@ describe('AppShell', () => {
     renderAppShell();
 
     await pressInChooser('league-selector-join');
-    expect(await screen.findByRole('dialog', { name: 'Join a league' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Join another league' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId('join-league-modal')).not.toBeInTheDocument());

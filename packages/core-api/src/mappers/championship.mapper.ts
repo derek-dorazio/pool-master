@@ -3,8 +3,6 @@ import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchem
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
-  CUSTOM_POINTS_MAX,
-  CUSTOM_POINTS_MAX_PLACES,
   POINTS_PREVIEW_ENTRY_COUNT,
   pointsProfilePreview,
   type PlatformPointsProfile,
@@ -129,7 +127,5 @@ export function toChampionshipProfilesResponse(view: ChampionshipProfilesView): 
     })),
     finalContestCount: view.finalContestCount,
     previewEntryCount: POINTS_PREVIEW_ENTRY_COUNT,
-    customPointsMaxPlaces: CUSTOM_POINTS_MAX_PLACES,
-    customPointsMax: CUSTOM_POINTS_MAX,
   };
 }

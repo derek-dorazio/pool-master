@@ -886,7 +886,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(statements.filter(({ sql }) => sql.includes('COUNT') && sql.includes('"squads"') && !sql.includes('"contest_entries"'))).toHaveLength(1);
   });
 
-  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team, its current pick null", async () => {
+  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team, its current pick and status null for a reader with no team", async () => {
     const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
     expect(await getPrisma().contestEntryPick.count({ where: { entry: { contestId: contest.id } } })).toBeGreaterThan(0);
 
@@ -894,8 +894,8 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     const { entries } = okBody(response, ContestEntryListResponseSchema);
     expect(entries).toHaveLength(2);
-    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
-    expect(entries.map((entry) => entry.currentPick)).toEqual([null, null]);
+    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['currentPick', 'currentSlotStatus', 'id', 'name', 'squad'], ['currentPick', 'currentSlotStatus', 'id', 'name', 'squad']]);
+    expect(entries.map((entry) => [entry.currentPick, entry.currentSlotStatus])).toEqual([[null, null], [null, null]]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).toEqual([]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_slots')).toEqual([]);
   });
@@ -925,6 +925,8 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: mine, contestSeasonSlotId }, data: { status: ContestEntryStatus.DRAFT, submittedAt: null } });
     expect((await picksSeenBy(own)).get(mine)).toEqual(myPick);
+    // Its status is its own slot's, so a draft again there, and another team's row has none.
+    expect((await listFor(contest.id, own)).map((entry) => entry.currentSlotStatus)).toEqual([ContestEntryStatus.DRAFT, null]);
     // The entry's own read holds the row of the list, for its team; another team's holds no pick.
     const detailPick = async (viewer: typeof own) => okBody(await getAs(`${contest.id}/entries/${mine}`, viewer), ContestEntryDetailResponseSchema).entry.currentPick;
     expect([await detailPick(own), await detailPick(commissioner)]).toEqual([myPick, null]);

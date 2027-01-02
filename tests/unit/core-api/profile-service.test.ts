@@ -19,7 +19,7 @@ type EqualGroupsWrite = Extract<TierWrite, { type: typeof TierProfileType.EQUAL_
 const ODDS_FIRST = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
 const SEED_FIRST = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING];
 
-const SIX_OF_TEN: EqualGroupsWrite = { code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: ODDS_FIRST, type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+const SIX_OF_TEN: EqualGroupsWrite = { code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: ODDS_FIRST, type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
 /**
  * Profiles in a list: how many leagues name each by id in `uses`, and how many event slots in `slotUses`.
@@ -79,16 +79,6 @@ describe('ProfileService — tier profiles', () => {
     ]);
   });
 
-  it('refuses a capped last tier with no maximum, or a maximum on one that takes everyone left, with 422 PLATFORM_TIER_PROFILE_INVALID, creating nothing', async () => {
-    const { service, rows } = tierService();
-
-    await expect(service.create({ ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
-    await expect(service.create({ ...SIX_OF_TEN, lastTierMax: 12 }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
-    expect(rows).toEqual([]);
-  });
-
   it('refuses a second profile with a name already taken with 409 PLATFORM_TIER_PROFILE_NAME_TAKEN', async () => {
     const { service, rows } = tierService();
     await service.create(SIX_OF_TEN);
@@ -120,7 +110,7 @@ describe('ProfileService — tier profiles', () => {
     const ranges = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 3, toValue: null }];
 
     await expect(service.create({ code: 'GAPPED', name: 'Gapped', description: 'A profile for this test.', sources: SEED_FIRST, type: TierProfileType.RANGES, ranges }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', details: { field: 'ranges' } });
     expect(rows).toEqual([]);
   });
 

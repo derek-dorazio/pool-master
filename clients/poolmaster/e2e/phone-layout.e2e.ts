@@ -110,6 +110,7 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
   });
 
   await test.step('creating a league fits the phone, and so does the league home with its header', async () => {
+    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await expectNoZoomingFields(page);
     await page.getByTestId('create-league-code').fill(leagueCode);
@@ -187,6 +188,7 @@ test('an invited member joins a league on a phone from the bar at the bottom of 
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, commissioner);
+    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(leagueCode);
     await page.getByTestId('create-league-name').fill(e2eName('Phone join', runId));

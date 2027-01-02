@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { useNavigate } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
 import { useFormEngine, type FormOf, type FormSchema } from "./form";
@@ -51,8 +52,10 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     schema's, in cents. A screen converts nothing.
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
- *     refused, with the API's `refusal`.
+ *     refused, with the API's `refusal`, and may carry `sets`, one more key it fills in, for one
+ *     list that picks a case of the request and its value (each points profile, then Custom).
  *   - `numbers`: a few whole numbers in one box, separated by commas.
+ *   - `lines`: a list of short texts, one a line; a refused entry is named. Not for numbers or people's emails.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
  *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
@@ -65,6 +68,10 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     field, is }` (shown only for those values of another field; unsent and unchecked while
  *     hidden). On `select`, `number`, `money` and `choice`: `proposes`, which fills another field
  *     from rows an API read gave until the person sets that field themselves.
+ * - A request that is one of several shapes is given as it is generated, a union. The form draws,
+ *   checks and sends only the fields of the shape its values are in, and reads "(optional)" and
+ *   "is required" from it. The screen gives no `shownWhen` and no rule for that; `values` names
+ *   every shape's keys. What was typed for another shape is kept until the form closes, never sent.
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.
@@ -81,16 +88,35 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *   never off; while saving, the button spins and every field, Cancel, the X and Escape are held;
  *   refused, it stays open and says why at the top of the form, which takes the keyboard; leaving
  *   with changes asks "Discard your changes?".
+ * - A dialog that only collects what an address needs, and saves nothing, takes `goes` in place
+ *   of `write` and `request`: its button says Continue, the schema's checks run first, and closing
+ *   it asks nothing. Not for a search or a filter, which are not forms, and not when anything is
+ *   written, however small. It needs a router.
  * - A field kind that is missing is raised and added to the builder in `form.tsx` first. It is
  *   never drawn on the screen beside the form.
  */
 export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
   // Mounted only while open, so each opening starts from the thing as it is now.
-  return props.open ? <OpenFormDialog {...props} /> : null;
+  if (!props.open) return null;
+  // Only a dialog that goes needs the router.
+  return props.goes === undefined ? <OpenFormDialog {...props} /> : <GoingFormDialog {...props} />;
 }
 
-function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, refusal = null, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest>) {
-  const engine = useFormEngine(formOf, { onLeft: onClose, onSaved: onClose });
+function GoingFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
+  const navigate = useNavigate();
+  return (
+    <OpenFormDialog
+      {...props}
+      onGo={(address) => {
+        props.onClose();
+        void navigate(address);
+      }}
+    />
+  );
+}
+
+function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, onGo, refusal = null, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest> & { onGo?: (address: string) => void }) {
+  const engine = useFormEngine(formOf, { onGo, onLeft: onClose, onSaved: onClose });
   const reasonId = `${formOf.testId}-save-reason`;
   // A submit from Enter in a field passes the button, so the refusal is asked here too.
   const submit = () => {

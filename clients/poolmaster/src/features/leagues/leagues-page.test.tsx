@@ -1,7 +1,8 @@
 import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi } from '@/test/msw-api';
 import { championshipWeekendFixture } from '@/features/event-pages/event-page-test-fixtures';
@@ -9,7 +10,10 @@ import { WelcomePage } from './leagues-page';
 import { RECENT_LEAGUE_COOKIE } from './league-routing';
 import { apiSuccess, buildLeague, buildLeagueMembership, listLeaguesData } from './test/fixtures';
 
-const { authState } = vi.hoisted(() => ({
+const {
+  authState,
+  sharedStateCalls,
+} = vi.hoisted(() => ({
   authState: {
     isRootAdmin: false,
     user: {
@@ -19,15 +23,83 @@ const { authState } = vi.hoisted(() => ({
       name: 'Derek Dorazio',
     },
   },
+  sharedStateCalls: {
+    empty: vi.fn(),
+    error: vi.fn(),
+    loading: vi.fn(),
+  },
 }));
 
 vi.mock('@/features/auth/auth-context', () => ({
   useAuth: () => authState,
 }));
 
+vi.mock('@/features/shared/ui/state', () => ({
+  EmptyState: (props: {
+    action?: ReactNode;
+    body?: ReactNode;
+    testId?: string;
+    title?: ReactNode;
+  }) => {
+    sharedStateCalls.empty(props);
+
+    return (
+      <section data-testid={props.testId}>
+        <div data-testid="shared-empty-state" />
+        {props.title ? <h2>{props.title}</h2> : null}
+        {props.body ? <p>{props.body}</p> : null}
+        {props.action}
+      </section>
+    );
+  },
+  ErrorState: (props: {
+    action?: ReactNode;
+    body?: ReactNode;
+    testId?: string;
+    title?: ReactNode;
+  }) => {
+    sharedStateCalls.error(props);
+
+    return (
+      <section data-testid={props.testId}>
+        <div data-testid="shared-error-state" />
+        {props.title ? <h2>{props.title}</h2> : null}
+        {props.body ? <p>{props.body}</p> : null}
+        {props.action}
+      </section>
+    );
+  },
+  LoadingState: (props: {
+    action?: ReactNode;
+    body?: ReactNode;
+    testId?: string;
+    title?: ReactNode;
+  }) => {
+    sharedStateCalls.loading(props);
+
+    return (
+      <section data-testid={props.testId}>
+        <div data-testid="shared-loading-state" />
+        {props.title ? <h2>{props.title}</h2> : null}
+        {props.body ? <p>{props.body}</p> : null}
+        {props.action}
+      </section>
+    );
+  },
+}));
+
 function LeagueHomeDestination() {
   const { leagueCode } = useParams<{ leagueCode: string }>();
   return <div data-testid="league-home-destination">League home {leagueCode}</div>;
+}
+
+function InviteDestination() {
+  const { inviteCode } = useParams<{ inviteCode: string }>();
+  return <div data-testid="invite-destination">Invite {inviteCode}</div>;
+}
+
+function LocationSearch() {
+  return <div data-testid="location-search">{useLocation().search}</div>;
 }
 
 function renderWelcomePage(initialEntries = ['/welcome']) {
@@ -44,7 +116,7 @@ function renderWelcomePage(initialEntries = ['/welcome']) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={initialEntries}>
         <Routes>
-          <Route element={<WelcomePage />} path="/welcome" />
+          <Route element={<><WelcomePage /><LocationSearch /></>} path="/welcome" />
           <Route
             element={<LeagueHomeDestination />}
             path="/league/:leagueCode"
@@ -53,15 +125,19 @@ function renderWelcomePage(initialEntries = ['/welcome']) {
             element={<div data-testid="manage-findings-destination" />}
             path="/manage/findings"
           />
+          <Route element={<InviteDestination />} path="/invite/:inviteCode" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-describe('Welcome', () => {
+describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
   beforeEach(() => {
     mockApi.listLeagues.mockReset();
+    sharedStateCalls.empty.mockClear();
+    sharedStateCalls.error.mockClear();
+    sharedStateCalls.loading.mockClear();
   });
 
   it('welcomes with no trailing comma or name while the signed-in user is still loading', async () => {
@@ -78,16 +154,42 @@ describe('Welcome', () => {
     }
   });
 
-  it('asks a member with no leagues whether they are joining a league or starting one, each row opening its dialog by its button', async () => {
+  it('asks a member with no leagues whether they are joining a league or starting one, showing neither path until they choose', async () => {
     mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
 
     renderWelcomePage();
 
     expect(await screen.findByRole('heading', { level: 1, name: /^Welcome to Primetime Commissioner, .*[^.]$/ })).toBeInTheDocument();
-    expect(screen.getByTestId('welcome-choice-join')).toHaveTextContent('Someone already runs it and invited you.');
-    expect(screen.getByTestId('welcome-choice-start')).toHaveTextContent('You\'ll be the commissioner.');
-    expect(screen.getByRole('link', { name: /Join league/ })).toHaveAttribute('href', '/welcome?joinLeague=1');
-    expect(screen.getByRole('link', { name: /Create league/ })).toHaveAttribute('href', '/welcome?createLeague=1');
+    expect(screen.getByRole('radiogroup', { name: 'Joining a league or starting one?' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /Join a friend's league/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Start a league/ })).not.toBeChecked();
+    expect(screen.queryByTestId('welcome-join')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('welcome-start')).not.toBeInTheDocument();
+  });
+
+  it('takes a joiner\'s invite code to that invite\'s join page, and points one without a code to the join link in their email', async () => {
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
+
+    renderWelcomePage();
+    fireEvent.click(await screen.findByTestId('welcome-choice-join'));
+
+    expect(screen.getByTestId('welcome-join-email-hint')).toHaveTextContent('No code? Look for the invite email from your commissioner and open the join link in it.');
+    expect(screen.getByTestId('welcome-join-submit')).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Invite code' }), { target: { value: '  inv-abc123 ' } });
+    fireEvent.click(screen.getByTestId('welcome-join-submit'));
+
+    expect(await screen.findByTestId('invite-destination')).toHaveTextContent('Invite inv-abc123');
+  });
+
+  it('offers a starter Create league, which opens the create dialog', async () => {
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
+
+    renderWelcomePage();
+    fireEvent.click(await screen.findByTestId('welcome-choice-start'));
+
+    expect(screen.getByTestId('welcome-start')).toHaveTextContent('You\'ll be the commissioner.');
+    fireEvent.click(screen.getByTestId('welcome-create-league'));
+    expect(screen.getByTestId('location-search')).toHaveTextContent('createLeague=1');
   });
 
   it('shows a member with no leagues the Coming up row, each card linking to its event page', async () => {
@@ -101,15 +203,22 @@ describe('Welcome', () => {
     expect(card).toHaveTextContent('Championship Weekend');
   });
 
-  it('says the leagues are loading while they load', () => {
+  it('pool-master-rop.63: renders the shared loading state while leagues load', () => {
     mockApi.listLeagues.mockImplementation(() => new Promise(() => {}));
 
     renderWelcomePage();
 
-    expect(screen.getByTestId('authenticated-landing-loading')).toHaveTextContent('Loading your leagues...');
+    expect(screen.getByTestId('authenticated-landing-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('shared-loading-state')).toBeInTheDocument();
+    expect(sharedStateCalls.loading).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: 'Loading your leagues...',
+        testId: 'authenticated-landing-loading',
+      }),
+    );
   });
 
-  it('sends a member with one league to its home', async () => {
+  it('pool-master-rop.63: preserves redirect into the resolved league context', async () => {
     mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([
       buildLeague({
         id: 'league-1',
@@ -124,7 +233,7 @@ describe('Welcome', () => {
     expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
   });
 
-  it('says the leagues did not load and reads them again only when Try again is pressed', async () => {
+  it('pool-master-dxd.15/pool-master-rop.63: uses the shared no-retry leagues query policy and shared error state', async () => {
     mockApi.listLeagues.mockResolvedValue({
       error: {
         error: {
@@ -138,12 +247,15 @@ describe('Welcome', () => {
 
     renderWelcomePage();
 
-    expect(await screen.findByTestId('authenticated-landing-error')).toHaveTextContent('We couldn\'t load your leagues.');
+    expect(await screen.findByTestId('authenticated-landing-error')).toBeInTheDocument();
+    expect(screen.getByTestId('shared-error-state')).toBeInTheDocument();
+    expect(sharedStateCalls.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: "We couldn't load your leagues.",
+        testId: 'authenticated-landing-error',
+      }),
+    );
     await waitFor(() => expect(mockApi.listLeagues).toHaveBeenCalledTimes(1));
-    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
-    expect(await screen.findByTestId('welcome-first-run')).toBeInTheDocument();
   });
 });
 
