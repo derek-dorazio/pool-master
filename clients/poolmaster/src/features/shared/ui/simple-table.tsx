@@ -136,29 +136,31 @@ export function TableFrame({ "aria-label": label, className, columns = "fit", de
   const stays = firstColumn === "stays";
   return (
     <TableContext.Provider value={style}>
-      <div
-        ref={boxRef}
-        className="overflow-x-auto"
-        {...(overflows ? { "aria-label": label ?? displayString("page.shared.simpleTableScrollBox"), role: "region", tabIndex: 0 } : {})}
-        data-testid={testId ? `${testId}-scroll` : undefined}
-        onScroll={stays ? (event) => setIsScrolled(event.currentTarget.scrollLeft > 0) : undefined}
-      >
-        <table
-          ref={tableRef}
-          aria-label={label}
-          className={cn(
-            "w-full text-left",
-            TEXT_SIZE[density],
-            columns === "labelThenEven" ? LABEL_THEN_EVEN : null,
-            stays ? [STAYING_COLUMN, FIRST_CELL_ON[surface]] : null,
-            stays && isScrolled ? STAYING_COLUMN_EDGE : null,
-            className,
-          )}
-          data-first-column={firstColumn}
-          data-scrolled={(stays && isScrolled) || undefined}
-          data-testid={testId}
-          {...props}
-        />
+      <div className="focus-ring-over">
+        <div
+          ref={boxRef}
+          className="overflow-x-auto"
+          {...(overflows ? { "aria-label": label ?? displayString("page.shared.simpleTableScrollBox"), role: "region", tabIndex: 0 } : {})}
+          data-testid={testId ? `${testId}-scroll` : undefined}
+          onScroll={stays ? (event) => setIsScrolled(event.currentTarget.scrollLeft > 0) : undefined}
+        >
+          <table
+            ref={tableRef}
+            aria-label={label}
+            className={cn(
+              "w-full text-left",
+              TEXT_SIZE[density],
+              columns === "labelThenEven" ? LABEL_THEN_EVEN : null,
+              stays ? [STAYING_COLUMN, FIRST_CELL_ON[surface]] : null,
+              stays && isScrolled ? STAYING_COLUMN_EDGE : null,
+              className,
+            )}
+            data-first-column={firstColumn}
+            data-scrolled={(stays && isScrolled) || undefined}
+            data-testid={testId}
+            {...props}
+          />
+        </div>
       </div>
     </TableContext.Provider>
   );
@@ -393,7 +395,7 @@ export function TableGroupRow({
         {onToggle ? (
           <button
             aria-expanded={isOpen}
-            className="flex min-w-0 items-center gap-1 rounded-sm text-left uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 items-center gap-1 rounded-sm text-left uppercase focus-ring"
             data-testid={toggleTestId}
             onClick={onToggle}
             type="button"

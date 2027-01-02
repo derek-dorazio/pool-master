@@ -332,7 +332,9 @@ Form rules (#1598), for every member and signed-out form:
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
 - A `FormPage` the API refuses for now says why at the top and again beside its button, in the
-  footer and in the phone's bottom bar. The frame does it; a page never repeats the reason.
+  footer and in the phone's bottom bar. A short form (one section of a
+  page, `inSection`, with no sections of its own) does not repeat it in its footer, since its top is
+  already beside the button; a form with sections does. The frame does it; a page never repeats the reason.
 - A placeholder is an example value only ("you@example.com"), never an
   instruction ("Enter your password").
 - A page that is only a status (not found, a crash, a dead or expired link,
@@ -347,6 +349,10 @@ Form rules (#1598), for every member and signed-out form:
 
 - Do not rely on color alone to signal status or interactivity.
 - Keep semantic controls and keyboard accessibility intact.
+- The focus ring is one drawing everywhere (#4712): the theme's gold with a thin edge of the surface's
+  text colour, for the keyboard only. It is a class in `globals.css` (`focus-ring`, with a form for a
+  clipped piece, a gap and a frame) that every shared piece which can take the keyboard carries; a page
+  and a piece draw no focus of their own. Its two colours are set for each surface beside its others.
 - Icon-only actions require an accessible name.
 - Disabled or read-only states should still remain understandable to assistive
   technology users through visible copy and control semantics.

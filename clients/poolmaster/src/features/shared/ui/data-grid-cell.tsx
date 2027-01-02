@@ -140,6 +140,6 @@ export function DataGridCell<TData>({ cell, gridTestId = "data-grid", gridUrlKey
   }
   const content = <CellContent cell={cell} gridUrlKey={gridUrlKey} testId={testId} />;
   return rowLink ? (
-    <Link {...rowLink} className={cn("inline-flex text-left hover:underline", rowLink.className)} data-row-link="">{content}</Link>
+    <Link {...rowLink} className={cn("inline-flex rounded-sm text-left hover:underline focus-ring", rowLink.className)} data-row-link="">{content}</Link>
   ) : content;
 }

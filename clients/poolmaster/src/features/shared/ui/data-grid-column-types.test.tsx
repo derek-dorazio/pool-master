@@ -38,14 +38,15 @@ const COLUMNS: DataGridColumns<Row> = [
   helper.display({ id: "actions", header: "Actions", cell: () => "…" }),
 ];
 
-function renderGrid(columns: DataGridColumns<Row> = COLUMNS) {
+function renderGrid(columns: DataGridColumns<Row> = COLUMNS, rows: Row[] = ROWS, search?: { label: string }) {
   // A member in US Eastern writing en-US, as the API answers one with no zone or locale set.
   render(
     <DisplayPreferencesContext.Provider value={{ timeZone: "America/New_York", locale: "en-US", hour12: undefined }}>
       <DataGrid
         columns={columns}
-        data={ROWS}
+        data={rows}
         emptyMessage="No rows."
+        search={search}
         rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `row-${row.id}`}
@@ -142,6 +143,37 @@ describe("text columns", () => {
     apply("name");
     expect(shownRows()).toEqual(["b"]);
     expect(summary()).toContain("Name (starts with “b”)");
+  });
+
+  /** Names a person types without their accents, their own letters or a phone's curly apostrophe. */
+  const NAMED = [{ ...ROWS[0], id: "hojgaard", name: "Nicolai Højgaard" }, { ...ROWS[1], id: "aberg", name: "Ludvig Åberg" }, { ...ROWS[2], id: "olawrence", name: "Thriston O'Lawrence" }, { ...ROWS[3], id: "kwiatkowski", name: "Michał Kwiatkowski" }];
+
+  it("match Contains and Starts with by the one typed-text rule: accents, letters such as ø and ł, a curly apostrophe and spaces at the ends are ignored", () => {
+    renderGrid(COLUMNS, NAMED);
+
+    openFilter("name");
+    fireEvent.change(screen.getByTestId("data-grid-filter-name-term"), { target: { value: " hojgaard " } });
+    apply("name");
+    expect(shownRows()).toEqual(["hojgaard"]);
+
+    openFilter("name");
+    fireEvent.change(screen.getByTestId("data-grid-filter-name-term"), { target: { value: "O’Law" } });
+    apply("name");
+    expect(shownRows()).toEqual(["olawrence"]);
+
+    openFilter("name");
+    fireEvent.change(screen.getByTestId("data-grid-filter-name-match"), { target: { value: "startsWith" } });
+    fireEvent.change(screen.getByTestId("data-grid-filter-name-term"), { target: { value: "michal" } });
+    apply("name");
+    expect(shownRows()).toEqual(["kwiatkowski"]);
+  });
+
+  it("are found by the grid's search box by the same rule", () => {
+    renderGrid(COLUMNS, NAMED, { label: "Find a row" });
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a row" }), { target: { value: "aberg" } });
+
+    expect(shownRows()).toEqual(["aberg"]);
   });
 
   it("open the popup with the box focused, ready to type", () => {

@@ -30,7 +30,8 @@ const ARROW_STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowLeft: 
 function moveBetweenChoices(event: KeyboardEvent<HTMLElement>) {
   const step = ARROW_STEPS[event.key];
   if (step === undefined) return;
-  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-pick-choice]"));
+  // A choice a list has hidden (a name search that does not match it) is not on the arrows' path.
+  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-pick-choice]")).filter((choice) => choice.closest("[hidden]") === null);
   // On a board, up and down keep to the cell's own column; left and right run through every cell.
   const column = event.key === "ArrowUp" || event.key === "ArrowDown" ? all.find((choice) => choice === document.activeElement)?.dataset["column"] : undefined;
   const choices = column === undefined ? all : all.filter((choice) => choice.dataset["column"] === column);
@@ -262,7 +263,7 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
               isRefused && "aria-disabled:opacity-100")
         : look === "row"
           // 48px: ten rows to a phone screen, each still a full tap target.
-          ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
+          ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium focus-ring-inset", isChosen && "bg-primary/10 hover:bg-primary/15")
           // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
           : cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")}
       data-column={cell?.column}

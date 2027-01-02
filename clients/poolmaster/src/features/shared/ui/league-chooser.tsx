@@ -72,7 +72,7 @@ export function LeagueChooser({ current, rows, join, create, testId }: LeagueCho
       <RadixMenu.Trigger
         // The whole name is spoken, however short the bar cuts it.
         aria-label={`${league}: ${shownName}`}
-        className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md border border-inverse-border bg-on-inverse-subtle px-3.5 text-left text-on-inverse outline-none transition hover:bg-on-inverse-hover focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-on-inverse-hover"
+        className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md border border-inverse-border bg-on-inverse-subtle px-3.5 text-left text-on-inverse transition hover:bg-on-inverse-hover focus-ring data-[state=open]:bg-on-inverse-hover"
         data-testid={`${testId}-toggle`}
       >
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-primary text-primary-foreground">
