@@ -1014,7 +1014,10 @@
     "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
-    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "PointsProfileDto": "epic #4236: #4267: PointsProfileOptionDto for a platform profile, LeaguePointsDto for the points a league is on",
+    "isPickableByLeague": "epic #4236: #4267: isPlatformProfile: a league's own points are sent as points, never by id",
+    "customPointsProblem": "epic #4236: #4267: the request's schema, and areCustomPointsInOrder"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2029,5 +2032,8 @@
   "recheckEventRemindersJobHandler": 0,
   "recheckAllRemindersJobHandler": 0,
   "RecheckEventRemindersJobPayloadSchema": 0,
-  "RecheckAllRemindersJobPayloadSchema": 0
+  "RecheckAllRemindersJobPayloadSchema": 0,
+  "PointsProfileDto": 0,
+  "isPickableByLeague": 0,
+  "customPointsProblem": 0
 }

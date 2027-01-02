@@ -355,7 +355,6 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       iconKey: 'TROPHY',
       createdAt: '2026-04-15T00:00:00.000Z',
       cupName: 'Big Dawgs Cup',
-      platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
       platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
       hallOfLameVisible: true,
       planEntitlements: buildPlanEntitlements(),

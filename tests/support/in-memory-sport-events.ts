@@ -824,6 +824,7 @@ export class InMemorySportEvents {
     return {
       ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
+      findActiveNames: unexercised('SportLeagueRepository.findActiveNames'),
       findLockSettings: unexercised('SportLeagueRepository.findLockSettings'),
       findSyncRows: unexercised('SportLeagueRepository.findSyncRows'),
       findSyncedRows: unexercised('SportLeagueRepository.findSyncedRows'),

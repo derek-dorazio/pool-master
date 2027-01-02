@@ -35,7 +35,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
       summary: 'List every league for the Customers grid',
       description: 'Every league on the platform, active or not, by name: never paged and never searched on the server, since the grid filters on the client. '
         + 'Each row carries its plan, owner (its longest-serving active commissioner), active member and open-or-live contest counts, and when its Premium preview ends. '
-        + 'Read from five queries, however many leagues. Change the plan with updateLeaguePlan and the preview with extendLeaguePlanRenewal. Root admin only. Don\'t use for: the leagues the caller belongs to (listLeagues).',
+        + 'Read from five queries, however many leagues. Change the plan and the preview with updateCustomerLeaguePlan. Root admin only. Don\'t use for: the leagues the caller belongs to (listLeagues).',
       operationId: 'listCustomerLeagues',
       response: { 200: schemaRef('CustomerLeagueListResponse'), ...errors },
     },

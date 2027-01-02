@@ -275,28 +275,23 @@ export interface ChampionshipYearRepository {
  */
 export interface PointsProfileRepository {
   /**
-   * What a league can pick: every platform profile, then the league's own one it names, if any.
-   * Don't use for: scoring a year or cup from the profiles it names (`findByIds`).
+   * Whether the id is a platform profile's: the check a championship settings save makes on the
+   * profile it picks. False for a league's own custom points and for an unknown id.
+   * Don't use for: the list a league picks from (`findPlatform`).
    */
-  findForLeague(leagueId: string): Promise<PointsProfile[]>;
-  /**
-   * Whether the league can pick this one profile: a platform profile, or the league's own one it
-   * names. The check a cup settings save makes on the profile it was sent. False for an unknown id.
-   * Don't use for: the list a league picks from (`findForLeague`).
-   */
-  isPickableByLeague(leagueId: string, platformPointsProfileId: string): Promise<boolean>;
-  /** Every platform profile, by code, with its places: what the root admin's Profiles page lists (#2483). */
+  isPlatformProfile(id: string): Promise<boolean>;
+  /** Every platform profile, by code, with its places: what a league's championship settings offer and the root admin's Profiles page lists (#2483). */
   findPlatform(): Promise<PlatformPointsProfile[]>;
   /**
    * The named points profiles with their places, for scoring the years and cups that name them (the
-   * championship and cup scoring). Don't use for: what a league may pick (`findForLeague`) or the root
-   * admin's list (`findPlatform`).
+   * championship and cup scoring), and the one a league's settings are on now. Don't use for: what a
+   * league may pick, or the root admin's list (`findPlatform`).
    */
   findByIds(ids: readonly string[]): Promise<PointsProfile[]>;
   /**
    * The league's own profile with exactly these places, made when it has none.
-   * Don't use for: reading what a league may pick, since it writes when none matches
-   * (`findForLeague`).
+   * Don't use for: reading the points a league is on, since it writes when none matches
+   * (`findByIds`).
    */
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
   /**
