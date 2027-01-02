@@ -6,7 +6,7 @@ import type { ActivityJobDto } from '@poolmaster/shared/dto';
 import { type BackgroundJob, formatPersonName } from '@poolmaster/shared/domain';
 import type { ActivityJob } from '../modules/activity/activity-service';
 
-export function toActivityJobDto({ job, kind, syncRunIds, sportLeague, sportEvent, canRetry, canClose }: ActivityJob): ActivityJobDto {
+export function toActivityJobDto({ job, kind, syncRunIds, sportLeague, sportEvent, waitingUntil, canRetry, canClose }: ActivityJob): ActivityJobDto {
   return {
     id: job.id,
     type: job.type,
@@ -18,6 +18,7 @@ export function toActivityJobDto({ job, kind, syncRunIds, sportLeague, sportEven
     sportEvent: sportEvent === null ? null : { id: sportEvent.id, name: sportEvent.name, weekName: sportEvent.weekName },
     attempts: job.attempts,
     runAt: job.runAt.toISOString(),
+    waitingUntil: waitingUntil?.toISOString() ?? null,
     createdAt: job.createdAt.toISOString(),
     completedAt: job.completedAt?.toISOString() ?? null,
     lastError: job.lastError ?? null,
