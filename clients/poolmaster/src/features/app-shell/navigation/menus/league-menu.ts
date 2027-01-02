@@ -22,7 +22,7 @@ const CHAMPIONSHIP_VIEWS: readonly MenuItem[] = [
     page: 'pointsRace',
     testId: 'championships-tab-race',
     otherwise: 'leagueChampionships',
-    alsoLitBy: ['cupPointsRace', 'cupSquadPoints', 'pointsRaceOldLink', 'pointsRaceOldSquadLink'],
+    alsoLitBy: ['cupPointsRace', 'pointsRaceOldLink', 'pointsRaceOldSquadLink'],
   },
   // A team's All time page sits with its year page, under Teams.
   { page: 'championshipTeams', testId: 'championships-tab-teams', otherwise: 'leagueChampionships', alsoLitBy: ['teamYear', 'teamAllTime'] },
@@ -40,6 +40,8 @@ export const LEAGUE_MENU: Menu = {
   ],
   records: [
     { pages: ['leagueTeam'], lights: 'leagueTeams', wayBack: () => ({ page: 'leagueTeams' }) },
+    // One team's points in a cup goes back to that cup's Points race.
+    { pages: ['cupSquadPoints'], lights: 'leagueChampionships', wayBack: () => ({ page: 'cupPointsRace' }) },
     recordWithRead({
       pages: ['contest'],
       lights: 'leagueHome',

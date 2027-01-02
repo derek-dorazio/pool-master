@@ -45,11 +45,11 @@ describe('CupStandingsGrid', () => {
     expect(screen.queryByText('Move')).not.toBeInTheDocument();
   });
 
-  it('greys in where each squad would stand if the live contests ended now, blank for a squad with none, and sorts by it', () => {
+  it('shows where each squad would stand if the live contests ended now, a dash for a squad with none, and sorts by it', () => {
     renderGrid({ projection: new Map([['squad-1', projected('squad-1', 2)], ['squad-3', projected('squad-3', 1)]]) });
 
-    expect(screen.getByTestId('cup-projected-squad-3')).toHaveTextContent('1st');
-    expect(screen.queryByTestId('cup-projected-squad-2')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cup-standings-projected-squad-3')).toHaveTextContent('1st');
+    expect(screen.getByTestId('cup-standings-projected-squad-2')).toHaveTextContent('—');
     fireEvent.click(screen.getByTestId('data-grid-sort-projected'));
     expect(rowOrder()).toEqual(['cup-standing-squad-3', 'cup-standing-squad-1', 'cup-standing-squad-2']);
   });

@@ -13,7 +13,11 @@ const MOVEMENT_TONE = {
   none: 'muted',
 } as const;
 
-/** How far a squad moved since the latest counted contest. */
+/**
+ * How far a squad moved since the latest counted contest.
+ * In-page exception (UX, #4272): no column kind draws a movement mark, so this column draws its
+ * own cell, an arrow with the places and the same said in words, until a `movement` kind lands.
+ */
 function movementColumn(): ColumnDef<CupStandingRowDto, string | number> {
   return {
     id: 'movement',
@@ -37,7 +41,7 @@ function movementColumn(): ColumnDef<CupStandingRowDto, string | number> {
  * contests counted, with search and paging (rules/ux-rules.md §12 rule 7). A season that is over
  * shows no movement. A squad opens its
  * points contest by contest. `focusSquadId` marks one squad: the viewer's, or the squad whose page
- * shows it, with a jump to its row. With a projection, a greyed "If it ended now" column shows each squad's place and
+ * shows it, with a jump to its row. With a projection, an "If it ended now" column shows each squad's place and
  * points if the live contests ended now.
  */
 export function CupStandingsGrid({
@@ -79,18 +83,16 @@ export function CupStandingsGrid({
       },
       ...(projection ? [{
         id: 'projected',
-        meta: { type: { kind: 'number' as const } },
+        meta: { type: {
+          kind: 'figure' as const,
+          text: (row: CupStandingRowDto) => {
+            const projected = projection.get(row.squadId);
+            return projected ? formatProjectedStanding(projected, locale) : null;
+          },
+        } },
         header: displayString('page.championships.cupStandingsIfItEnded'),
         accessorFn: (row: CupStandingRowDto) => projection.get(row.squadId)?.position ?? Number.MAX_SAFE_INTEGER,
         enableGlobalFilter: false,
-        cell: ({ row }: { row: { original: CupStandingRowDto } }) => {
-          const projected = projection.get(row.original.squadId);
-          return projected ? (
-            <Text data-testid={`cup-projected-${row.original.squadId}`} tone="muted" variant="value" weight="normal">
-              {formatProjectedStanding(projected, locale)}
-            </Text>
-          ) : null;
-        },
       }] : []),
     ],
     [focusSquadId, locale, projection, showMovement, squadPath],

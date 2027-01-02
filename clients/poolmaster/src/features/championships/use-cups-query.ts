@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getCupProjectionOptions, getCupProjectionQueryKey, getCupSquadPointsOptions, getCupSquadPointsQueryKey, listCupsOptions, listCupsQueryKey } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 
@@ -23,23 +23,25 @@ export function useSeasonCupsQuery(leagueId: string, championshipYear: number) {
 }
 
 /**
- * An open cup's standings if its live contests ended now: read only by `refetch`, when the viewer
- * asks, and dropped with the page or on another cup.
+ * An open cup's standings if its live contests ended now: read only while the viewer asks for it,
+ * again each time they ask, and dropped with the page or on another cup.
  * Don't use for: a cup's standings (`useSeasonCupsQuery`).
  */
-export function useCupProjectionQuery(leagueId: string, cupId: string) {
+export function useCupProjectionQuery(leagueId: string, cupId: string, isAsked: boolean) {
   return useQuery({
     ...getCupProjectionOptions({ path: { id: leagueId, cupId } }),
     select: (answer) => answer.projection,
-    enabled: false,
+    enabled: isAsked,
     gcTime: 0,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 }
 
 /** One squad's points in one of the league's cups, counted contest by counted contest, with the cup's name. */
-export function useCupSquadPointsQuery(leagueId: string, cupId: string, squadId: string) {
-  return useQuery({
+export function cupSquadPointsQueryOptions(leagueId: string, cupId: string, squadId: string) {
+  return queryOptions({
     ...getCupSquadPointsOptions({ path: { id: leagueId, cupId, squadId } }),
     select: (answer) => answer.squadPoints,
     enabled: Boolean(leagueId && cupId && squadId),
