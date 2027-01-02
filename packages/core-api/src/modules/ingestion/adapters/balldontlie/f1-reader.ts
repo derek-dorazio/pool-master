@@ -8,8 +8,7 @@
  */
 
 import type { Sport } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
   f1DriverListSchema,
@@ -63,6 +62,7 @@ export class F1Reader {
     return {
       ...toF1Event(this.sport, event, sessions),
       participants: standings.map((standing) => toF1Driver(this.sport, standing.driver, standing.position ?? undefined)),
+      failedRows: [],
     };
   }
 
@@ -73,7 +73,7 @@ export class F1Reader {
   }
 
   /** Every session of the weekend with each driver's result in it, read in one paged request. */
-  async liveScores(eventId: number): Promise<LiveScoreResult> {
+  async liveScores(eventId: number): Promise<ProviderLiveScores> {
     const sessions = await this.sessionsOf([eventId]);
     const results = sessions.length === 0
       ? []

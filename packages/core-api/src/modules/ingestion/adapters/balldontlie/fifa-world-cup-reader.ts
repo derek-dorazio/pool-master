@@ -10,6 +10,7 @@
 
 import type { ProviderDateSpan, Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient } from './balldontlie-client';
 import { fifaMatchListSchema, fifaRosterListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
 import { readRoster } from './roster-read';
@@ -55,6 +56,7 @@ export class WorldCupReader {
       ...toWorldCupGamesEvent(this.sport, eventId, matches),
       participants: teams.data.map((team) => toWorldCupTeamParticipant(this.sport, team, this.paths.teams)),
       games: toWorldCupScheduledGames(matches),
+      failedRows: [],
     };
   }
 
@@ -64,7 +66,7 @@ export class WorldCupReader {
    * edition the roster sync asks for; with none, the endpoint's own current edition. A player's
    * nation is named from the edition's teams list.
    */
-  async roster(season: number | undefined): Promise<ProviderRosterPlayer[]> {
+  async roster(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>> {
     const editions = season === undefined ? {} : { 'seasons[]': [season] };
     const teams = await this.client.get(this.paths.teams, editions, fifaTeamListSchema);
     const names = new Map(teams.data.flatMap((team) => (team.id === undefined ? [] : [[team.id, team.name] as const])));

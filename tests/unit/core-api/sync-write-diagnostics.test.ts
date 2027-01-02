@@ -1,14 +1,19 @@
-import { SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { z } from 'zod';
+import { ProviderCode, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import {
+  failedRowsOf,
   mergeSyncWriteDiagnostics,
   summarizeSyncWriteRows,
   syncChangedRows,
   syncWriteStats,
+  type WrittenSyncRow,
+  unreadableRow,
 } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { expectDefined } from '../../support/expect-defined';
 
 // What a sync wrote, summed by what happened to each row, for the sync run's log and stats.
 
-const row = (name: string, disposition: SyncWriteDisposition) => ({ name, entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition });
+const row = (name: string, disposition: WrittenSyncRow['disposition']) => ({ name, entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition });
 
 describe('sync write diagnostics', () => {
   it('counts each row under what happened to it, and merges several syncs, one that wrote nothing included', () => {
@@ -27,6 +32,16 @@ describe('sync write diagnostics', () => {
 
     expect(diagnostics.summary).toEqual({ total: 2, unchanged: 1, created: 0, updated: 1, deleted: 0 });
     expect(syncChangedRows(diagnostics)).toBe(1);
+  });
+
+  it('counts a FAILED row among the rows and as no change of any kind, and picks it out of a write\'s rows (#4494)', () => {
+    const unread = z.object({ rounds: z.array(z.object({ strokes: z.number() })) }).safeParse({ rounds: [{ strokes: 'x' }] });
+    const failed = unreadableRow({ entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, externalId: 'g1' }, expectDefined(unread.error), ProviderCode.BALLDONTLIE);
+    const diagnostics = summarizeSyncWriteRows([row('a', SyncWriteDisposition.CREATED), failed]);
+
+    expect(diagnostics.summary).toEqual({ total: 2, unchanged: 0, created: 1, updated: 0, deleted: 0 });
+    expect(syncChangedRows(diagnostics)).toBe(1);
+    expect(failedRowsOf(diagnostics)).toEqual([expect.objectContaining({ externalId: 'g1', failureReason: SyncRowFailureReason.UNREADABLE, error: expect.stringMatching(/^rounds\.0\.strokes: /) as unknown })]);
   });
 
   it('counts the rows a sync created, updated or deleted as its job\'s changed rows, leaving out unchanged ones (#1861)', () => {

@@ -54,12 +54,14 @@ export type SharedEnums = {
   MatchEnding: Enums.MatchEnding;
   MatchSideOutcome: Enums.MatchSideOutcome;
   LineupValue: Enums.LineupValue;
+  PickWindow: Enums.PickWindow;
   LeagueChangeRefusal: Enums.LeagueChangeRefusal;
   LeagueDeleteRefusal: Enums.LeagueDeleteRefusal;
   SquadChangeRefusal: Enums.SquadChangeRefusal;
   SlotPicksRefusal: Enums.SlotPicksRefusal;
   PicksSubmitRefusal: Enums.PicksSubmitRefusal;
   GameSidePickRefusal: Enums.GameSidePickRefusal;
+  TiebreakerGuessRefusal: Enums.TiebreakerGuessRefusal;
   ParticipantPickRefusal: Enums.ParticipantPickRefusal;
   ContestEntryRefusal: Enums.ContestEntryRefusal;
   HomeAway: Enums.HomeAway;
@@ -91,6 +93,7 @@ export type SharedEnums = {
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
   ProviderSyncKind: Enums.ProviderSyncKind;
   SyncWriteDisposition: Enums.SyncWriteDisposition;
+  SyncRowFailureReason: Enums.SyncRowFailureReason;
   SyncWriteSubject: Enums.SyncWriteSubject;
   ProviderSyncStart: Enums.ProviderSyncStart;
   SyncSeasonState: Enums.SyncSeasonState;

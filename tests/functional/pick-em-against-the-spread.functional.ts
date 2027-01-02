@@ -194,8 +194,8 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     // --- Picks: the week screen carries each spread ---------------------------------------------
     const aliceWeek = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(entries.alice) })).data);
     expect(aliceWeek.againstTheSpread).toBe(true);
-    // Side 1, the away side, carries the spread: the opposite of the home team's.
-    expect(aliceWeek.games.map((each) => [each.matchNumber, pickSideOf(each, AWAY_SIDE).spread, pickSideOf(each, HOME_SIDE).spread])).toEqual([[1, 3.5, null], [2, -6.5, null], [3, 3, null], [4, 0, null]]);
+    // Each side carries its own spread (#4613): the away team's, and its opposite for the home team, 0 on both of an even game.
+    expect(aliceWeek.games.map((each) => [each.matchNumber, pickSideOf(each, AWAY_SIDE).spread, pickSideOf(each, HOME_SIDE).spread])).toEqual([[1, 3.5, -3.5], [2, -6.5, 6.5], [3, 3, -3], [4, 0, 0]]);
     for (const [client, entryId, side, tiebreakerValue] of [
       [alice.client, entries.alice, 'home', 140],
       [bob.client, entries.bob, 'away', 120],

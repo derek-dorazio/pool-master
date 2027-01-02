@@ -191,6 +191,8 @@ describe('RootAdminCustomerLeaguesPage', () => {
 
       await openLeague('league-1');
       fireEvent.change(planField(), { target: { value: 'PREMIUM' } });
+      // The form takes its league from the list, and opening it reads nothing more.
+      expect(mocks.listCustomerLeagues).toHaveBeenCalledTimes(1);
       fireEvent.change(extendField(), { target: { value: '6' } });
       save();
 

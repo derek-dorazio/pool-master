@@ -35,7 +35,7 @@ import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
 import type { LeagueSetupGuideService } from './setup-guide-service';
 import type { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanModuleOptions } from '../plans/routes';
-import { AccessRole } from '../../plugins/route-access';
+import { AccessRole, RequestLimitProfile } from '../../plugins/route-access';
 
 export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
   leagueService: LeagueService;
@@ -298,7 +298,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Choose the league\'s favorite sports and how its commissioners hear about upcoming events',
       description:
-        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" ahead of an event (by `comingUpEmailLeadDays`, on getLeagueSettings) and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. Turning the weekly digest on needs the "Coming up soon" email in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" ahead of an event (by `comingUpEmailLeadDays`, on getLeagueSettings) and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. Turning the weekly digest on needs the event notice emails (`EMAIL_EVENT_NOTICES`) in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {
@@ -449,7 +449,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath), limit: RequestLimitProfile.MAIL_TRIGGER },
     handler: invitation.sendInvitations,
   });
 
@@ -483,7 +483,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath), limit: RequestLimitProfile.MAIL_TRIGGER },
     handler: invitation.resendInvitation,
   });
 

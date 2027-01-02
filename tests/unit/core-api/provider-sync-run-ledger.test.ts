@@ -12,6 +12,10 @@ import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { ITEM_ERRORS_KEPT, ITEM_ERROR_TEXT_KEPT, SyncRowFailureReason } from '@poolmaster/shared/domain';
+import { summarizeSyncWriteRows, type FailedSyncRow, type SyncWriteDetailRow } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { z } from 'zod';
 
 function createSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
@@ -46,6 +50,7 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
     startedAt: new Date('2026-05-30T12:00:01.000Z'),
     completedAt: new Date('2026-05-30T12:00:02.000Z'),
     recordsProcessed: 3,
+    usedRows: 3,
     errors: 0,
     errorLog: [],
     providerPayload: {
@@ -115,7 +120,7 @@ describe('ProviderSyncRunLedger records each run\'s event and sport league (#184
   });
 
   it('keeps on each run the event and sport league its caller names, through either write', async () => {
-    const ledger = new ProviderSyncRunLedger(inMemorySyncRuns(), () => new Date());
+    const ledger = new ProviderSyncRunLedger(inMemorySyncRuns(), syncWriteDispositionDefinitions, () => new Date());
     const named = { normalizedRequest: scheduled, providerCode: ProviderCode.BALLDONTLIE, submittedAt: now, sportEventId: 'named-event', sportLeagueId: 'named-league' };
 
     const [run] = await ledger.createSubmissions({ ...named, trigger: JobTrigger.SCHEDULE });
@@ -139,7 +144,7 @@ describe('ProviderSyncRunLedger', () => {
       scope: { type: 'EVENT', sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'event-1', kinds: ['FIELD', 'SCORES'] },
     });
     const syncRuns = inMemorySyncRuns();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date());
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date());
 
     const runs = await ledger.createSubmissionsWithJob({
       normalizedRequest,
@@ -176,7 +181,7 @@ describe('ProviderSyncRunLedger', () => {
       ...createSyncRun(),
       ...input,
     }));
-    const ledger = new ProviderSyncRunLedger({ create: providerSyncRunCreate, move: jest.fn(), findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: providerSyncRunCreate, move: jest.fn(), findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
 
     const runs = await ledger.createSubmissions({
       normalizedRequest,
@@ -206,7 +211,7 @@ describe('ProviderSyncRunLedger', () => {
 
   it('marks a run IN_PROGRESS as it starts, then COMPLETED with no error, its counts and changed rows', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
     const syncRun = createSyncRun();
     const job = createJob();
 
@@ -256,7 +261,7 @@ describe('ProviderSyncRunLedger', () => {
 
   it('stores only the changed write rows while the summary still counts every row', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
     const job = createJob();
 
     await executeFeedRun(ledger, createSyncRun(), async () => job);
@@ -272,7 +277,7 @@ describe('ProviderSyncRunLedger', () => {
 
   it('stores no write rows, only the summary, when a sync changed nothing', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
     const unchangedRow = { id: 'row-1', entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition: SyncWriteDisposition.UNCHANGED };
     const job = createJob({
       writeDiagnostics: {
@@ -291,7 +296,7 @@ describe('ProviderSyncRunLedger', () => {
 
   it('marks a run FAILED, with the job\'s first error as its error message and no changed count, when the ingestion job fails', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
     const syncRun = createSyncRun();
     const failedJob = createJob({
       status: 'FAILED',
@@ -314,7 +319,7 @@ describe('ProviderSyncRunLedger', () => {
 
   it('marks a run FAILED with the error as its error message, and rethrows, when its feed throws', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
     const syncRun = createSyncRun();
     const executionError = new Error('provider exploded');
 
@@ -345,7 +350,7 @@ describe('ProviderSyncRunLedger', () => {
 
   it('marks a run FAILED with what it counted, its details and its error\'s code, keeping its start', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
     const syncRun = createSyncRun();
 
     const startedAt = new Date('2026-12-06T12:00:00.000Z');
@@ -376,7 +381,7 @@ describe('ProviderSyncRunLedger', () => {
   it('puts a run the provider turned away back to SUBMITTED, as before its try began, and opens no failed-sync finding', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['move']>(async () => true);
     const checkRunOutcome = jest.fn(async (_run: unknown, _outcome: unknown) => undefined);
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date(), undefined, { checkRunOutcome, checkEvent: jest.fn() });
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: providerSyncRunUpdate, findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date(), undefined, { checkRunOutcome, checkEvent: jest.fn() });
     const syncRun = createSyncRun();
 
     await ledger.failRun(syncRun, new Date(), new Error('feed failed', { cause: new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(), 'its circuit is open') }));
@@ -388,7 +393,7 @@ describe('ProviderSyncRunLedger', () => {
   });
 
   it('says a failure it could not write is unrecorded, so the job fails and its retry marks the run (#1445)', async () => {
-    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: jest.fn(async () => { throw new Error('database down'); }), findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), move: jest.fn(async () => { throw new Error('database down'); }), findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), failInterrupted: jest.fn() }, syncWriteDispositionDefinitions, () => new Date());
 
     await expect(ledger.failRun(createSyncRun(), new Date(), new Error('feed down'))).rejects.toMatchObject({ name: 'SyncRunOutcomeUnrecordedError' });
   });
@@ -402,8 +407,8 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
   it.each([
     ['FIELD', 'NO_PROVIDER_PARTICIPANTS'],
   ] as const)('raises the %s run\'s %s finding on its event when the run warned of it', async (kind, findingKind) => {
-    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) };
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
 
     await executeFeedRun(ledger, createSyncRun({ kind, ...linked }), async () => createJob({ warnings: [{ code: findingKind, reasonCode: null, message: 'Nothing came back.' }] }));
 
@@ -411,8 +416,8 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
   });
 
   it('raises nothing for a scores run that brought no updates, since the sync tick raises that once the league\'s quiet window has passed, and resolves it on a run that brought some (#2094)', async () => {
-    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) };
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
 
     await executeFeedRun(ledger, createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob({ warnings: [{ code: 'NO_PROVIDER_LIVE_SCORES', reasonCode: null, message: 'Nothing came back.' }] }));
     expect(findings.checkEvent).not.toHaveBeenCalled();
@@ -422,8 +427,8 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
   });
 
   it('resolves the event\'s finding when a completed run did not warn of it', async () => {
-    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) };
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
 
     await executeFeedRun(ledger, createSyncRun(linked), async () => createJob());
 
@@ -431,8 +436,8 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
   });
 
   it('checks nothing for a run whose job failed, or a run linked to no event of ours', async () => {
-    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) };
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
 
     await executeFeedRun(ledger, createSyncRun(linked), async () => createJob({ status: 'FAILED', errors: 1, errorLog: [{ error: 'down', at: new Date() }] }));
     await executeFeedRun(ledger, createSyncRun(), async () => createJob());
@@ -441,9 +446,9 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
   });
 
   it('returns the completed job and logs the failure when the findings check throws after the run is recorded', async () => {
-    const findings = { checkEvent: jest.fn(async (_check: unknown) => { throw new Error('connection reset'); }), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => { throw new Error('connection reset'); }), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) };
     const logger = fakeLogger();
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), logger, findings);
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), logger, findings);
     const job = createJob();
 
     await expect(executeFeedRun(ledger, createSyncRun(linked), async () => job)).resolves.toBe(job);
@@ -455,22 +460,22 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
 describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync finding (#2092)', () => {
   const linked = { sportLeagueId: 'nfl', sportEventId: 'week-1' };
   const syncRunsIgnoringWrites = () => ({ ...inMemorySyncRuns(), move: mockFn<ProviderSyncRunRepository['move']>(async () => true) });
-  const checks = () => ({ checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) });
+  const checks = () => ({ checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) });
 
   it('checks a completed run as COMPLETED, so its failed-sync finding resolves', async () => {
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
     await executeFeedRun(ledger, run, async () => createJob());
 
     expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
-    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED');
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED', 0);
   });
 
   it('checks a run whose job failed as FAILED, and checks its event for nothing else', async () => {
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
     await executeFeedRun(ledger, run, async () => createJob({ status: 'FAILED', errors: 1, errorLog: [{ error: 'down', at: new Date() }] }));
@@ -481,7 +486,7 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
 
   it('checks a run whose feed threw as FAILED once, and still throws the feed\'s error', async () => {
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
     await expect(executeFeedRun(ledger, run, async () => { throw new Error('provider down'); })).rejects.toThrow('provider down');
@@ -492,7 +497,7 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
 
   it('checks a run it fails as FAILED', async () => {
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const run = createSyncRun(linked);
 
     await ledger.failRun(run, new Date(), new Error('Interrupted'));
@@ -502,7 +507,7 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
 });
 
 describe('ProviderSyncRunLedger fails the runs an interrupted job left in progress (#1828)', () => {
-  const checks = () => ({ checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) });
+  const checks = () => ({ checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) });
 
   /** A run of `jobId` in `status`, written to `syncRuns`. */
   async function runOf(syncRuns: ReturnType<typeof inMemorySyncRuns>, jobId: string | null, status: ProviderSyncRun['status'], stats: Record<string, number> = {}) {
@@ -527,7 +532,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   it('fails only the job\'s IN_PROGRESS runs as INTERRUPTED, keeping their stats, checks each as FAILED, and answers how many', async () => {
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const interrupted = await runOf(syncRuns, 'job-1', 'IN_PROGRESS', { updated: 4 });
     const completed = await runOf(syncRuns, 'job-1', 'COMPLETED');
     const submitted = await runOf(syncRuns, 'job-1', 'SUBMITTED');
@@ -555,7 +560,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   it('leaves a run its try finished between the read and the write as it ended, and checks no finding for it', async () => {
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const run = await runOf(syncRuns, 'job-1', 'IN_PROGRESS');
     syncRuns.findInProgressOfJob.mockImplementationOnce(async () => {
       const readAsInProgress = { ...run };
@@ -574,7 +579,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   it('on giving up a job, also fails its SUBMITTED runs and the never-started run its payload names, leaving finished runs alone', async () => {
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const started = await runOf(syncRuns, 'job-1', 'IN_PROGRESS');
     const submittedOfJob = await runOf(syncRuns, 'job-1', 'SUBMITTED');
     const completed = await runOf(syncRuns, 'job-1', 'COMPLETED');
@@ -592,7 +597,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
 
   it('on giving up a job that names no run, reads only the runs naming the job', async () => {
     const syncRuns = inMemorySyncRuns();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, checks());
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, checks());
     await runOf(syncRuns, 'job-1', 'SUBMITTED');
 
     expect(await ledger.failAbandonedRunsOfJob('job-1')).toBe(1);
@@ -603,12 +608,12 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
     const logger = fakeLogger();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), logger, findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), logger, findings);
     const run = await runOf(syncRuns, 'job-1', 'IN_PROGRESS');
     await ledger.failInterruptedRunsOfJob('job-1');
     findings.checkRunOutcome.mockClear();
 
-    await ledger.completeRun(run, new Date('2026-12-05T12:00:00.000Z'), { outcomeCode: null, stats: {}, writeDiagnostics: emptySyncWriteDiagnostics() });
+    await ledger.completeRun(run, new Date('2026-12-05T12:00:00.000Z'), { outcomeCode: null, stats: {}, usedRows: 0, writeDiagnostics: emptySyncWriteDiagnostics() });
 
     expect(syncRuns.rows.find((row) => row.id === run.id)).toMatchObject({ status: 'FAILED', outcomeCode: 'INTERRUPTED' });
     expect(findings.checkRunOutcome).not.toHaveBeenCalled();
@@ -618,7 +623,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   it('leaves a run the sweep failed as interrupted FAILED when its try then fails it, and checks no finding a second time', async () => {
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), fakeLogger(), findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), fakeLogger(), findings);
     const run = await runOf(syncRuns, 'job-1', 'IN_PROGRESS');
     await ledger.failInterruptedRunsOfJob('job-1');
     findings.checkRunOutcome.mockClear();
@@ -631,7 +636,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
 
   it('ends a job\'s try, starting nothing, when the deferred run it read as SUBMITTED was failed by the sweep before it could start it', async () => {
     const syncRuns = inMemorySyncRuns();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), fakeLogger(), checks());
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), fakeLogger(), checks());
     const run = await runOf(syncRuns, 'job-1', 'SUBMITTED');
     syncRuns.findSubmittedOfJob.mockImplementationOnce(async () => {
       const readAsSubmitted = { ...run };
@@ -651,7 +656,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   it('runs no feed for a submitted run another writer already ended, and leaves the run as it ended', async () => {
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), fakeLogger(), findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), fakeLogger(), findings);
     const run = await runOf(syncRuns, null, 'SUBMITTED');
     Object.assign(syncRuns.rows[0], { status: 'FAILED', outcomeCode: 'INTERRUPTED' });
     const feed = jest.fn(async () => createJob());
@@ -665,7 +670,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   it('keeps the outcome of a run the sweep ended while its feed ran, and checks neither its outcome nor its event', async () => {
     const syncRuns = inMemorySyncRuns();
     const findings = checks();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), fakeLogger(), findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), fakeLogger(), findings);
     const run = await runOf(syncRuns, null, 'SUBMITTED');
     const job = createJob();
     const feed = jest.fn(async () => {
@@ -681,7 +686,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
 
   it('writes nothing for a job with no run in progress', async () => {
     const syncRuns = inMemorySyncRuns();
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, checks());
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, checks());
     await runOf(syncRuns, 'job-1', 'COMPLETED');
 
     expect(await ledger.failInterruptedRunsOfJob('job-1')).toBe(0);
@@ -695,9 +700,9 @@ describe('ProviderSyncRunLedger ends a run whose items failed by the one rule (#
   const failedSeason = (id: string) => ({ name: 'season', subjectId: id, errorType: JobErrorType.OTHER, error: `Season ${id} could not be written` });
   function setup(moved = true) {
     const move = mockFn<ProviderSyncRunRepository['move']>(async () => moved);
-    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown, _itemErrorCount?: number) => undefined) };
     const logger = fakeLogger();
-    const ledger = new ProviderSyncRunLedger({ ...inMemorySyncRuns(), move }, () => new Date('2026-12-06T12:00:05.000Z'), logger, findings);
+    const ledger = new ProviderSyncRunLedger({ ...inMemorySyncRuns(), move }, syncWriteDispositionDefinitions, () => new Date('2026-12-06T12:00:05.000Z'), logger, findings);
     return { move, findings, logger, ledger };
   }
   const write = (done: number, failed: ReturnType<typeof failedSeason>[]) => ({
@@ -730,7 +735,7 @@ describe('ProviderSyncRunLedger ends a run whose items failed by the one rule (#
       }),
     }));
     expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
-    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED_WITH_ITEM_ERRORS');
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED_WITH_ITEM_ERRORS', 1);
     expect(logger.warn).toHaveBeenCalledWith({ action: 'ingestion.syncRun.completedWithItemErrors', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, itemErrorCount: 1 } }, expect.any(String));
   });
 
@@ -765,7 +770,7 @@ describe('ProviderSyncRunLedger ends a run whose items failed by the one rule (#
     const [, written] = move.mock.calls[0];
     expect(written).toMatchObject({ move: SYNC_RUN_COMPLETE, errorCount: 0 });
     expect(written.details).not.toHaveProperty('itemErrors');
-    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED');
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED', 0);
   });
 
   it('checks no finding and logs no end for a run another writer ended first', async () => {
@@ -775,5 +780,60 @@ describe('ProviderSyncRunLedger ends a run whose items failed by the one rule (#
 
     expect(findings.checkRunOutcome).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncRun.completedWithItemErrors' }), expect.any(String));
+  });
+});
+
+describe('ProviderSyncRunLedger ends a run by the provider\'s rows it could and could not use (#4494)', () => {
+  const STARTED_AT = new Date('2026-12-06T12:00:00.000Z');
+  const failedRow = (externalId: string, error = 'strokes: not a number'): FailedSyncRow => ({ entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, error, providerCode: ProviderCode.BALLDONTLIE, externalId });
+  const notMatched = { entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition: SyncWriteDisposition.NOT_MATCHED, externalId: 'golfer-9' };
+  const write = (usedRows: number, rows: SyncWriteDetailRow[]) => ({ outcomeCode: null, stats: {}, usedRows, writeDiagnostics: summarizeSyncWriteRows(rows) });
+  function setup() {
+    const move = mockFn<ProviderSyncRunRepository['move']>(async () => true);
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (..._check: unknown[]) => undefined) };
+    const ledger = new ProviderSyncRunLedger({ ...inMemorySyncRuns(), move }, syncWriteDispositionDefinitions, () => new Date('2026-12-06T12:00:05.000Z'), fakeLogger(), findings);
+    return { move, findings, ledger };
+  }
+
+  it('completes a run that used some rows and set one aside with item errors, counting it once as the run\'s error count and keeping its row', async () => {
+    const { move, findings, ledger } = setup();
+    const run = createSyncRun();
+
+    await expect(ledger.completeRun(run, STARTED_AT, write(2, [failedRow('g1')]))).resolves.toEqual({ done: 2, failed: 1 });
+
+    expect(move).toHaveBeenCalledWith(run.id, expect.objectContaining({
+      move: SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, errorCount: 1, errorMessage: null, details: { writeDiagnostics: expect.objectContaining({ rows: [failedRow('g1')] }) },
+    }));
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED_WITH_ITEM_ERRORS', 1);
+  });
+
+  it('completes a run whose only rows left out are ones nothing of ours holds, since a known left-out row is no failed one', async () => {
+    const { move, ledger } = setup();
+
+    await expect(ledger.completeRun(createSyncRun(), STARTED_AT, write(1, [notMatched]))).resolves.toEqual({ done: 1, failed: 0 });
+
+    expect(move).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ move: SYNC_RUN_COMPLETE, errorCount: 0 }));
+  });
+
+  it('fails a run not one of whose rows could be used, naming the first one\'s error, and checks its event for nothing', async () => {
+    const { move, findings, ledger } = setup();
+    const run = createSyncRun();
+
+    await expect(ledger.recordFeedRun(run, STARTED_AT, createJob({ usedRows: 0, writeDiagnostics: summarizeSyncWriteRows([failedRow('g1'), failedRow('g2')]) }))).resolves.toEqual({ done: 0, failed: 2 });
+
+    expect(move).toHaveBeenCalledWith(run.id, expect.objectContaining({ move: SYNC_RUN_FAIL, errorCount: 2, errorMessage: 'Not one of the 2 rows the provider sent could be used, the first: strokes: not a number' }));
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'FAILED');
+    expect(findings.checkEvent).not.toHaveBeenCalled();
+  });
+
+  it('keeps only so many failed rows, each with its error cut, while the run\'s error count says how many there were', async () => {
+    const { move, ledger } = setup();
+    const many = Array.from({ length: ITEM_ERRORS_KEPT + 5 }, (_, index) => failedRow(`g${String(index)}`, 'x'.repeat(ITEM_ERROR_TEXT_KEPT + 50)));
+
+    await ledger.completeRun(createSyncRun(), STARTED_AT, write(1, many));
+
+    const [, written] = move.mock.calls[0];
+    const { rows } = z.object({ writeDiagnostics: z.object({ rows: z.array(z.object({ error: z.string() })) }) }).parse(written.details).writeDiagnostics;
+    expect([written.errorCount, rows.length, rows[0].error.length]).toEqual([ITEM_ERRORS_KEPT + 5, ITEM_ERRORS_KEPT, ITEM_ERROR_TEXT_KEPT]);
   });
 });

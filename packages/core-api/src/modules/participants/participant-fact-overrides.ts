@@ -16,7 +16,7 @@ import { AdminOverrideFact, SyncWriteSubject, type AdminOverrideSyncEffect, type
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
 import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
-import { OVERRIDE_DISPOSITIONS, type SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
+import { OVERRIDE_DISPOSITIONS, type WrittenSyncRow } from '../ingestion/core/sync-write-diagnostics';
 
 /** What a feed states of one participant's own facts this run: null for a fact it does not state. */
 export interface FedParticipantFacts {
@@ -54,7 +54,7 @@ export async function participantFactsToWrite(
 export class ParticipantOverrides {
   readonly effects: AdminOverrideSyncEffect[] = [];
   readonly flags: AdminOverrideFlagRaise[] = [];
-  readonly rows: SyncWriteDetailRow[] = [];
+  readonly rows: WrittenSyncRow[] = [];
 
   /** `standing`: the participants' standing overrides, read under their lock (`participantFactsToWrite`). */
   constructor(

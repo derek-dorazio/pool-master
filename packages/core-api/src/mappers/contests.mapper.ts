@@ -96,11 +96,11 @@ export interface ContestEntryParticipantRow {
   price: number | null;
 }
 
-/** A budget entry's spend in one event (#3140). */
-export interface ContestEntrySpendRow {
+/** An entry's picks in one event, and what a budget entry spent there (#3140). */
+export interface ContestEntryLineupRow {
   sportEventId: string;
-  spent: number;
-  salaryCap: number | null;
+  picks: readonly ContestEntryParticipantRow[];
+  spend: { spent: number; salaryCap: number | null } | null;
 }
 
 /** One pick, with whether it counts and the score it joins to. */
@@ -166,6 +166,8 @@ export interface ContestLeaderboardModel {
   events: ContestLeaderboardEventRow[];
   /** The event whose field and picks are shown. */
   sportEventId: string;
+  /** The covered slot an entry's row opens on: the first of the shown event (`firstCoveredSlotOfEvent`). */
+  contestSeasonSlotId: string;
   sport: Sport;
   /**
    * The shown event's sport league's participant type and scoring family (#2001). The family
@@ -279,7 +281,7 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen, 
  * One contest whole (`ContestDetailDto`): its list row, and its events in the order their covered
  * slots are played (#713), each covered slot with its pick window, its entry cap, and what the
  * viewer may do in it. `entryReminder` is a commissioner's offer of the entry reminder (#4109), null
- * for a viewer who does not manage the contest.
+ * for a viewer who does not manage the contest and while it takes no entries.
  * Don't use for: a list of contests. Use `toContestSummary`.
  */
 function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffer | null): ContestDetailDto {
@@ -304,10 +306,12 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
     canWithdraw: detail.canWithdraw,
     canManage: detail.canManage,
     entryReminder: entryReminder && toContestEntryReminderOfferDto(entryReminder),
+    isBeingSetUp: detail.isBeingSetUp,
     isPickingOver: detail.isPickingOver,
     resultsShown: detail.resultsShown,
     historyYear: contestHistoryYear(contest),
     myEntryIds: detail.myEntryIds,
+    myFinishes: detail.myFinishes,
     endsAt: contest.endsAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
@@ -344,8 +348,8 @@ export function toContestListResponse({ contests, noneInAnyView, times }: Curren
   return { contests: contests.map(toContestSummary), noneInAnyView, ...toCheckTimes(times) };
 }
 
-/** An entry's list row with its one pick on the slot the contest's pages open on, the viewer's own only (`currentPicksOf`). */
-type ListedEntry = ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick'>;
+/** An entry's list row with its one pick and its status on the slot the contest's pages open on, the viewer's own only (`currentPicksOf`, `currentSlotStatusOf`). */
+type ListedEntry = ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick' | 'currentSlotStatus'>;
 
 /** A contest's entry list as the service answers it: its rows, and the two numbers beside them (#4108). */
 export interface ContestEntryListView {
@@ -357,7 +361,7 @@ export interface ContestEntryListView {
 }
 
 /**
- * An entry as a list row: its id and name, the team that made it and, the viewer's own, its one pick.
+ * An entry as a list row: its id and name, the team that made it and, the viewer's own, its one pick and its status.
  * Don't use for: one entry whole. Use `toContestEntryDetail`, which calls this.
  */
 function toContestEntrySummary(entry: ListedEntry): ContestEntrySummaryDto {
@@ -366,6 +370,7 @@ function toContestEntrySummary(entry: ListedEntry): ContestEntrySummaryDto {
     name: entry.name,
     squad: { id: entry.squadId, name: entry.squadName },
     currentPick: entry.currentPick,
+    currentSlotStatus: entry.currentSlotStatus,
   };
 }
 
@@ -388,13 +393,13 @@ function refusalOfSlot(refusals: EntrySlotsShown['refusals'], contestSeasonSlotI
 
 /**
  * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
- * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup), and
+ * viewer may see it (`lineup` holds only the picks shown, and no event without one), and
  * for this viewer what may be done on its slots (`EntrySlotsShown`).
  * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
-  entry: ContestEntryRow & { squadName: string } & Pick<ListedEntry, 'currentPick'>,
-  lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
+  entry: ContestEntryRow & { squadName: string } & Pick<ListedEntry, 'currentPick' | 'currentSlotStatus'>,
+  lineup: { lineupValue: LineupValue | null; lineups: readonly ContestEntryLineupRow[] },
   { refusals, shownSlotId, resultSlotIds }: EntrySlotsShown,
 ): ContestEntryDetailDto {
   return {
@@ -412,8 +417,11 @@ export function toContestEntryDetail(
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
     lineupValue: lineup.lineupValue,
-    participants: lineup.participants.map(toContestEntryParticipantDetailDto),
-    spends: lineup.spends.map((spend) => ({ sportEventId: spend.sportEventId, spent: spend.spent, salaryCap: spend.salaryCap })),
+    lineups: lineup.lineups.map(({ sportEventId, picks, spend }) => ({
+      sportEventId,
+      picks: picks.map(toContestEntryParticipantDetailDto),
+      spend: spend === null ? null : { spent: spend.spent, salaryCap: spend.salaryCap },
+    })),
   };
 }
 

@@ -309,7 +309,7 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(entryDetailResponse.data.entry.participants).toEqual([
+    expect(entryDetailResponse.data.entry.lineups.flatMap(({ picks }) => picks)).toEqual([
       expect.objectContaining({
         participantId: selectedParticipant.participantId,
         participantName: selectedParticipant.participantName,
@@ -861,7 +861,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(detailResponse.data.entry.id).toBe(entryId);
-    expect(detailResponse.data.entry.participants).toEqual([
+    expect(detailResponse.data.entry.lineups.flatMap(({ picks }) => picks)).toEqual([
       expect.objectContaining({
         participantId: participant.id,
         participantName: participant.name,
@@ -1105,7 +1105,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     expect(preEventNonOwnerResponse.data.entry.id).toBe(memberEntryId);
     expect(preEventNonOwnerResponse.data.entry.picksCount).toBe(1);
-    expect(preEventNonOwnerResponse.data.entry.participants).toEqual([]);
+    expect(preEventNonOwnerResponse.data.entry.lineups).toEqual([]);
 
     // 2) Member viewing their OWN entry while contest is OPEN must see picks.
     const preEventOwnerResponse = await getContestEntry({
@@ -1116,8 +1116,8 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
     expect(preEventOwnerResponse.data.entry.picksCount).toBe(1);
-    expect(preEventOwnerResponse.data.entry.participants.length).toBe(1);
-    expect(preEventOwnerResponse.data.entry.participants[0]?.participantId).toBe(participant.id);
+    expect(preEventOwnerResponse.data.entry.lineups.flatMap(({ picks }) => picks).length).toBe(1);
+    expect(preEventOwnerResponse.data.entry.lineups.flatMap(({ picks }) => picks)[0]?.participantId).toBe(participant.id);
 
     // 3) Start the event and move the contest past OPEN, as going live does; non-owners now
     //    see picks (an event's picks are revealed when it starts, #713).
@@ -1137,8 +1137,8 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
     expect(postEventNonOwnerResponse.data.entry.picksCount).toBe(1);
-    expect(postEventNonOwnerResponse.data.entry.participants.length).toBe(1);
-    expect(postEventNonOwnerResponse.data.entry.participants[0]?.participantId).toBe(participant.id);
+    expect(postEventNonOwnerResponse.data.entry.lineups.flatMap(({ picks }) => picks).length).toBe(1);
+    expect(postEventNonOwnerResponse.data.entry.lineups.flatMap(({ picks }) => picks)[0]?.participantId).toBe(participant.id);
   });
 
   // pool-master-dxd.13 — listContestEntries must mirror the same redaction
@@ -1234,8 +1234,10 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     const preEntries = preEventListResponse.data.entries;
     expect(preEntries.map((entry) => entry.id).sort()).toEqual([memberEntryId, commissionerEntryId].sort());
-    expect(rowKeys(preEntries)).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(rowKeys(preEntries)).toEqual([['currentPick', 'currentSlotStatus', 'id', 'name', 'squad'], ['currentPick', 'currentSlotStatus', 'id', 'name', 'squad']]);
     expect(preEntries.map((entry) => entry.currentPick)).toEqual([null, null]);
+    // Only the member's own row says whether its picks are in.
+    expect(Object.fromEntries(preEntries.map((entry) => [entry.id, entry.currentSlotStatus]))).toEqual({ [memberEntryId]: 'DRAFT', [commissionerEntryId]: null });
 
     // Start the event and move the contest past OPEN, as going live does: picks are revealed,
     // and the list still answers rows alone.
@@ -1248,7 +1250,7 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['currentPick', 'currentSlotStatus', 'id', 'name', 'squad'], ['currentPick', 'currentSlotStatus', 'id', 'name', 'squad']]);
     expect(postEventListResponse.data.entries.map((entry) => entry.currentPick)).toEqual([null, null]);
   });
 });

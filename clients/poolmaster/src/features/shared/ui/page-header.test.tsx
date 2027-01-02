@@ -156,6 +156,20 @@ describe("PageHeader", () => {
     expect(screen.queryByTestId("account-status-slot")).not.toBeInTheDocument();
   });
 
+  it("keeps the other facts when a time counted down has passed, with nothing in its place", () => {
+    renderHeader(<PageHeader
+      facts={[
+        { kind: "text", text: "Tiered" },
+        { kind: "timeUntil", asOf: { answeredAt: "2027-04-08T12:36:00.000Z", receivedAt: Date.now() }, label: "Entries close in", until: "2027-04-08T12:35:00.000Z" },
+        { kind: "text", text: "12 entered" },
+      ]}
+      testId="contest"
+      title="Masters Pick 6"
+    />);
+
+    expect(screen.getByTestId("contest-meta")).toHaveTextContent(/^Tiered12 entered$/);
+  });
+
   it("gives a description in words the header's test id, and takes facts or a drawn line, never both", () => {
     renderHeader(<PageHeader description="Friends from work" testId="league" title="Weekend Warriors" />);
     expect(screen.getByTestId("league-description")).toHaveTextContent(/^Friends from work$/);

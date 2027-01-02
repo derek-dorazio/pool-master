@@ -1,62 +1,47 @@
-import { useMemo, useState } from 'react';
-import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ListSection, useDisplayPreferences } from '@/features/shared/ui';
+import { listSportLeagueParticipantOverviewsOptions, type ListSportLeagueParticipantOverviewsResponse } from '@/lib/api';
 import { leagueParticipantColumnIds, leagueParticipantColumns } from './league-participant-columns';
 import { LeagueParticipantDialog } from './league-participant-dialog';
 import { useLeaguePage } from './league-page-context';
-import { useSportLeagueParticipantOverviewsQuery } from './use-sport-league-page';
+
+/** One read of a league's participants, as the API orders them. */
+function participantsOf(sportLeagueId: string) {
+  return {
+    ...listSportLeagueParticipantOverviewsOptions({ path: { sportLeagueId } }),
+    select: ({ participants }: ListSportLeagueParticipantOverviewsResponse) => participants,
+  };
+}
 
 /**
- * The League page's Participants tab (#1866): every participant of the league in one grid, its
- * columns fitting the league's kind; ⤢ opens a participant's dialog.
+ * The League page's Participants tab (#1866): every participant of the league in one list, its
+ * columns fitting the league's kind; a row opens the form that changes it.
  */
 export function LeagueParticipantsTab() {
   const { sportLeague } = useLeaguePage();
-  const participantsQuery = useSportLeagueParticipantOverviewsQuery(sportLeague.id);
-  const [openParticipantId, setOpenParticipantId] = useState<string | null>(null);
-  const participants = participantsQuery.data;
+  const { locale } = useDisplayPreferences();
+  const read = participantsOf(sportLeague.id);
+  // The same read the list draws, asked here only to know which columns have anything in them.
+  const { data: participants } = useQuery(read);
   const columns = useMemo(
-    () => leagueParticipantColumns(leagueParticipantColumnIds(participants ?? [])),
-    [participants],
+    () => leagueParticipantColumns(leagueParticipantColumnIds(participants ?? []), locale),
+    [participants, locale],
   );
-  // poolmaster-allow-list-lookup: one lookup on the grid's own rows when the dialog opens
-  const openParticipant = participants?.find((participant) => participant.id === openParticipantId);
 
   return (
-    <SectionCard
-      padded
+    <ListSection
+      columns={columns}
+      empty={displayString('page.rootAdmin.leagueParticipantsNone')}
+      failed={displayString('page.rootAdmin.leagueParticipantsFailed')}
+      loading={displayString('page.rootAdmin.leagueParticipantsLoading')}
+      read={read}
+      row={{ dialog: (participantId, close) => <LeagueParticipantDialog key={participantId} onClose={close} participantId={participantId} sportLeagueId={sportLeague.id} /> }}
+      rowNoun="page.shared.gridRowParticipant"
       testId="root-admin-league-participants"
-      title="Participants"
-    >
-      <QueryState
-        error={extractErrorMessage(participantsQuery.error, { fallback: 'We could not load the participants right now.' })}
-        loading="Loading participants..."
-        query={participantsQuery}
-        testId="root-admin-league-participants-state"
-      >
-        {(loaded) => (
-          <DataGrid
-            columns={columns}
-            data={loaded}
-            emptyMessage="No participants yet."
-            rowNoun="page.shared.gridRowParticipant"
-            filterTestIdPrefix="root-admin-league-participants-filter"
-            getRowId={(participant) => participant.id}
-            openRowDialog={(participant) => setOpenParticipantId(participant.id)}
-            rowTestId={(participant) => `root-admin-league-participant-${participant.id}`}
-            tableTestId="root-admin-league-participants-table"
-            urlKey="participants"
-          />
-        )}
-      </QueryState>
-      {openParticipant ? (
-        <LeagueParticipantDialog
-          onClose={() => setOpenParticipantId(null)}
-          participant={openParticipant}
-          sportLeagueId={sportLeague.id}
-          sportLeagueName={sportLeague.name}
-        />
-      ) : null}
-    </SectionCard>
+      title={displayString('page.rootAdmin.leagueParticipantsTitle')}
+      urlKey="participants"
+    />
   );
 }

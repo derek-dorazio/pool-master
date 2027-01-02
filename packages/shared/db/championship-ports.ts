@@ -154,7 +154,7 @@ export type ClosedYearContestFinishRecord =
     squadId: string;
     outcome: typeof ClosedYearFinishOutcome.PLACED;
     place: number;
-    /** Entries sharing the place, the squad's own included. */
+    /** Squads tied at the place, this one included; a squad's own entries never count twice (#4624). */
     tiedCount: number;
     /** Tenths of a point under the year's frozen points profile, whether or not the contest counted. */
     points: number;

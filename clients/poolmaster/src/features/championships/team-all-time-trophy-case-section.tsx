@@ -1,10 +1,10 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { Trophy } from 'lucide-react';
 import type { SquadAllTimeHistoryDto } from '@/lib/api';
-import { buildLeagueChampionshipsPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows } from '@/features/shared/ui';
 import { SquadPerpetualPlates } from './components';
-import { isChampionshipTrophy } from './squad-year-view';
+import { TROPHY_TONE } from './squad-year-view';
 
 /** A team's trophy case on its All time page (#4122): its contest medals, every trophy and perpetual plate, each opening where it was won. */
 export function TeamAllTimeTrophyCaseSection({ leagueCode, trophyCase }: { leagueCode: string; trophyCase: SquadAllTimeHistoryDto['trophyCase'] }) {
@@ -20,11 +20,11 @@ export function TeamAllTimeTrophyCaseSection({ leagueCode, trophyCase }: { leagu
         <SectionBody>
           {/* The medals count every contest the team placed in, counted toward the Championship or not. */}
           <SectionNote testId="team-history-medals-scope">{displayString('page.championships.historyAllContests')}</SectionNote>
-          <MetricGrid columns={4}>
-            <div data-testid="team-history-medal-firsts"><MetricTile label={displayString('page.championships.historyContest1sts')} value={medals.firsts} /></div>
-            <div data-testid="team-history-medal-seconds"><MetricTile label={displayString('page.championships.historyContest2nds')} value={medals.seconds} /></div>
-            <div data-testid="team-history-medal-thirds"><MetricTile label={displayString('page.championships.historyContest3rds')} value={medals.thirds} /></div>
-            <div data-testid="team-history-medal-top-tens"><MetricTile label={displayString('page.championships.historyContestTop10s')} value={medals.topTens} /></div>
+          <MetricGrid columns={4} testId="team-history-medals">
+            <MetricTile label={displayString('page.championships.historyContest1sts')} value={medals.firsts} />
+            <MetricTile label={displayString('page.championships.historyContest2nds')} value={medals.seconds} />
+            <MetricTile label={displayString('page.championships.historyContest3rds')} value={medals.thirds} />
+            <MetricTile label={displayString('page.championships.historyContestTop10s')} value={medals.topTens} />
           </MetricGrid>
         </SectionBody>
       )}
@@ -34,12 +34,12 @@ export function TeamAllTimeTrophyCaseSection({ leagueCode, trophyCase }: { leagu
             <SectionRow
               facts={enumLabel('CupTrophy', trophy.trophy)}
               key={`${trophy.kind}-${trophy.cupId ?? 'championship'}-${trophy.year}`}
-              icon={{ icon: Trophy, tone: isChampionshipTrophy(trophy) ? 'primary' : 'muted' }}
+              icon={{ icon: Trophy, tone: TROPHY_TONE[trophy.kind] }}
               name={trophy.name}
               testId={`team-history-trophy-${trophy.year}-${trophy.cupId ?? 'championship'}`}
               to={trophy.cupId === null
-                ? buildLeagueChampionshipsPath(leagueCode, trophy.year)
-                : buildLeaguePointsRacePath(leagueCode, trophy.year, trophy.cupId)}
+                ? pathTo('championship', { leagueCode, year: trophy.year })
+                : pathTo('cupPointsRace', { leagueCode, year: trophy.year, cupId: trophy.cupId })}
             />
           ))}
           <SquadPerpetualPlates plates={plates} />

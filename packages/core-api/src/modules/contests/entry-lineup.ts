@@ -1,14 +1,13 @@
 import { LineupValue, lineupSpent, pricedRosterSizeOf, type Contest } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
-import type { ContestEntryParticipantRow, ContestEntrySpendRow } from '../../mappers/contests.mapper';
+import type { ContestEntryLineupRow, ContestEntryParticipantRow } from '../../mappers/contests.mapper';
 import type { EventPickValues } from '../events/sport-event-tier-service';
 
-/** An entry's shown picks as its lineup shows them (#3140), and a budget entry's spend in each event it has picks in. */
-export interface EntryLineup {
+/** An entry's shown picks (#3140), a lineup for each event it has picks in. */
+export interface EntryLineups {
   /** The value each pick shows (`ContestTypeDefinition.lineupValueShown`), so a client heads the column without knowing contest types. */
   lineupValue: LineupValue | null;
-  participants: ContestEntryParticipantRow[];
-  spends: ContestEntrySpendRow[];
+  lineups: ContestEntryLineupRow[];
 }
 
 /**
@@ -33,18 +32,18 @@ export function shownPickValue(
 }
 
 /**
- * An entry's picks as its lineup shows them (#3140): each with its tier or price in the set its
- * event's picks come from (`values`, by event), in lineup order (`compareLineupPicks`), and for a
- * budget contest its spend in each of the contest's events it has picks in, against that event's
- * cap (`lineupSpent`, the sum the pick room judges it by).
+ * An entry's picks as its lineups show them (#3140): one lineup for each event it has picks in, in
+ * the contest's event order, its picks in lineup order (`compareLineupPicks`), each with its tier or
+ * price in the set its event's picks come from (`values`, by event), and for a budget contest what
+ * they cost against that event's cap (`lineupSpent`, the sum the pick room judges it by).
  */
-export function entryLineup(
+export function entryLineups(
   contest: Pick<Contest, 'typeDefinition' | 'sportEventIds'>,
   picks: readonly ContestEntryPickWithParticipant[],
   values: ReadonlyMap<string, EventPickValues>,
-): EntryLineup {
+): EntryLineups {
   const shown = contest.typeDefinition.lineupValueShown;
-  const participants = picks
+  const sorted = picks
     .map((pick): ContestEntryParticipantRow => ({
       pickId: pick.id,
       sportEventParticipantId: pick.sportEventParticipantId,
@@ -55,15 +54,18 @@ export function entryLineup(
       ...shownPickValue(shown, values.get(pick.sportEventId), pick.sportEventParticipantId),
     }))
     .sort(compareLineupPicks(contest.sportEventIds));
-  const spends = shown !== LineupValue.PRICE ? [] : contest.sportEventIds.flatMap((sportEventId) => {
-    const inEvent = participants.filter((pick) => pick.sportEventId === sportEventId);
-    return inEvent.length === 0 ? [] : [{
-      sportEventId,
+  // Sorted by event first, so the events come out in the contest's order.
+  const picksByEvent = new Map<string, ContestEntryParticipantRow[]>();
+  for (const pick of sorted) picksByEvent.set(pick.sportEventId, [...picksByEvent.get(pick.sportEventId) ?? [], pick]);
+  const lineups = [...picksByEvent].map(([sportEventId, inEvent]) => ({
+    sportEventId,
+    picks: inEvent,
+    spend: shown !== LineupValue.PRICE ? null : {
       spent: lineupSpent(inEvent.map((pick) => pick.price)),
       salaryCap: values.get(sportEventId)?.salaryCap ?? null,
-    }];
-  });
-  return { lineupValue: shown, participants, spends };
+    },
+  }));
+  return { lineupValue: shown, lineups };
 }
 
 /**

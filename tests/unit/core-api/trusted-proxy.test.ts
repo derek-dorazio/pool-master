@@ -16,7 +16,7 @@ const FORGED = '203.0.113.99';
 
 type ProxySettings = { TRUSTED_PROXY_HOPS?: string; TRUSTED_PROXY_NETWORK?: string };
 const trustProxyOf = (env: ProxySettings) =>
-  readSystemConfig({ POOLMASTER_ENVIRONMENT: 'test', JWT_SECRET: 'a-secret', DATABASE_URL: 'postgresql://no-database.test/none', ...env }).deployment.trustProxy;
+  readSystemConfig({ POOLMASTER_ENVIRONMENT: 'test', JWT_SECRET: 'a-secret-long-enough-to-sign-with', DATABASE_URL: 'postgresql://no-database.test/none', ...env }).deployment.trustProxy;
 
 async function ipSeen(
   env: ProxySettings,

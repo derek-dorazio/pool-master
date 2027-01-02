@@ -10,6 +10,7 @@ import {
   AdminOverrideSubject,
   BackgroundJobStatus,
   BackgroundJobType,
+  EmailTemplateKey,
   FindingsRowSource,
   JobTrigger,
   ProviderSyncFindingSeverity,
@@ -20,6 +21,7 @@ import {
 import { FindingsService } from '../../../packages/core-api/src/modules/ingestion/findings/findings-service';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import type { ActivityJob } from '../../../packages/core-api/src/modules/activity/activity-service';
+import type { FailedEmailKind } from '@poolmaster/shared/db';
 import type { ProviderSyncFindingView } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
 const NOW = new Date('2027-03-01T12:00:00Z');
@@ -34,7 +36,7 @@ function failure(id: string, failedAt: Date, sportLeague: { id: string; name: st
   return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds: [], sportLeague, sportEvent: null, canRetry: true, canClose: true };
 }
 
-function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], counts = { total: 0, sportLeagues: [] as { sportLeagueId: string; count: number }[] }) {
+function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], counts = { total: 0, sportLeagues: [] as { sportLeagueId: string; count: number }[] }, failedEmails: FailedEmailKind[] = []) {
   return new FindingsService({
     syncFindings: { list: async () => findings, countNeedingAction: async () => counts },
     failedJobs: {
@@ -42,6 +44,7 @@ function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], c
       // The count by league that ActivityService reads without the jobs whole, as these failures give it.
       countOpenFailuresByLeague: async () => failures.map((each) => ({ sportLeagueId: each.sportLeague?.id ?? null, count: 1 })),
     },
+    failedEmails: { findKindsWithOpenFailure: async () => failedEmails, countKindsWithOpenFailure: async () => failedEmails.length },
   });
 }
 
@@ -93,5 +96,26 @@ describe('FindingsService', () => {
     }).countNeedingAction();
 
     expect(counts).toEqual({ total: 6, sportLeagues: [{ sportLeagueId: 'league-1', count: 4 }, { sportLeagueId: 'league-2', count: 1 }], withoutSportLeague: 1 });
+  });
+
+  it('lists each kind of email we failed to send as one ERROR row needing action, among the errors by when the newest failed email was queued, and counts it under no league', async () => {
+    const results: FailedEmailKind = { templateKey: EmailTemplateKey.CONTEST_RESULTS, failedCount: 200, newestQueuedAt: minutesAgo(5), newestError: 'Access denied' };
+    const findings = service(
+      [finding('newer-error', ProviderSyncFindingSeverity.ERROR, minutesAgo(1)), finding('warning', ProviderSyncFindingSeverity.WARNING, minutesAgo(2))],
+      [failure('older-job', minutesAgo(10), { id: 'league-1', name: 'Tour' })],
+      { total: 2, sportLeagues: [{ sportLeagueId: 'league-1', count: 2 }] },
+      [results],
+    );
+
+    const rows = await findings.list();
+
+    expect(rows.map((row) => [row.source, row.severity, row.needsAction, row.at])).toEqual([
+      [FindingsRowSource.SYNC_FINDING, ProviderSyncFindingSeverity.ERROR, true, minutesAgo(1)],
+      [FindingsRowSource.FAILED_EMAIL, ProviderSyncFindingSeverity.ERROR, true, minutesAgo(5)],
+      [FindingsRowSource.FAILED_JOB, ProviderSyncFindingSeverity.ERROR, true, minutesAgo(10)],
+      [FindingsRowSource.SYNC_FINDING, ProviderSyncFindingSeverity.WARNING, true, minutesAgo(2)],
+    ]);
+    expect(rows.flatMap((row) => (row.source === FindingsRowSource.FAILED_EMAIL ? [row.failedEmail] : []))).toEqual([results]);
+    expect(await findings.countNeedingAction()).toEqual({ total: 4, sportLeagues: [{ sportLeagueId: 'league-1', count: 3 }], withoutSportLeague: 1 });
   });
 });

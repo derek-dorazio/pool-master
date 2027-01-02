@@ -14,7 +14,7 @@ import {
 } from '@/features/shared/ui';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/components';
-import { hasErrorCode } from '@/lib/errors';
+import { isNotThere } from '@/lib/errors';
 import { ContestRow } from '@/features/contests/components';
 import { useChampionshipsRoute } from './use-championships-route';
 import { useCupSquadPointsQuery } from './use-cups-query';
@@ -36,7 +36,7 @@ export function CupSquadPointsPage() {
   if (pointsQuery.isLoading) {
     return <LoadingState body={displayString('page.championships.cupSquadLoadingCupPoints')} />;
   }
-  if (pointsQuery.isError && !hasErrorCode(pointsQuery.error, 'CUP_NOT_FOUND')) {
+  if (pointsQuery.isError && !isNotThere(pointsQuery.error)) {
     return <ErrorState body={displayString('page.championships.cupSquadWeCouldnT')} onRetry={() => void pointsQuery.refetch()} testId="cup-squad-points-error" />;
   }
   if (!pointsQuery.data) {

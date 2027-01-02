@@ -71,16 +71,17 @@ export const MANAGE_MENU: Menu = {
     // Load a document opens from a provider's or a sync's row, so it goes back to Providers.
     { pages: ['manageLoadDocument'], lights: 'settings', wayBack: () => ({ page: 'manageProviders' }) },
     {
-      pages: ['manageLeagueEvents', 'manageLeagueParticipants', 'manageLeagueActivity', 'manageLeagueContestTemplates', 'manageLeagueStructure'],
+      pages: ['manageLeagueEvents', 'manageLeagueParticipants', 'manageLeagueSeason', 'manageLeagueDefinitions', 'manageLeagueContestTemplates', 'manageLeagueActivity'],
       lights: 'sports',
       label: 'page.menus.manageLeagueViews',
       wayBack: () => ({ page: 'manageSports' }),
       views: [
         { page: 'manageLeagueEvents', testId: 'root-admin-league-tab-events' },
         { page: 'manageLeagueParticipants', testId: 'root-admin-league-tab-participants' },
-        { page: 'manageLeagueActivity', testId: 'root-admin-league-tab-activity' },
+        { page: 'manageLeagueSeason', testId: 'root-admin-league-tab-season' },
+        { page: 'manageLeagueDefinitions', testId: 'root-admin-league-tab-definitions' },
         { page: 'manageLeagueContestTemplates', testId: 'root-admin-league-tab-contest-templates' },
-        { page: 'manageLeagueStructure', testId: 'root-admin-league-tab-structure' },
+        { page: 'manageLeagueActivity', testId: 'root-admin-league-tab-activity' },
       ],
     },
     recordWithRead({

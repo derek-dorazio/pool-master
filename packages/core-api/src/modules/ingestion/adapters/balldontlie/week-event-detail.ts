@@ -34,5 +34,6 @@ export function weekEventDetail(input: {
     providerSlots: [],
     participants: input.participants,
     games: input.games,
+    failedRows: [],
   };
 }

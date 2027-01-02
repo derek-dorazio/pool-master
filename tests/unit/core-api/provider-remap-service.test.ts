@@ -3,13 +3,14 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapKickoffOverride, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { JobStartedAs, AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeagueSyncKindProvider, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
+import { SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, JobStartedAs, AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeagueSyncKindProvider, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 import { ProviderRemapService, type ProviderRemapResult } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 import { inParts } from '../../support/fetch-then-write';
 import { ServerBusyError } from '../../../packages/core-api/src/core/unit-of-work';
+import type { FailedSyncRow } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 /** A mapping to a provider league of this code and id, under the Provider row and feed id named. */
 function remapMapping(id: string, league: { id: string; code: string }, provider: { id: string; providerCode: ProviderCode; name: string; namesOurKeys?: boolean }): RemapProviderMapping {
@@ -42,6 +43,8 @@ interface HarnessData {
   unmappedEvents?: RemapUnmappedEvent[];
   players?: RemapPlayers;
   rosterBySeason?: Record<string, ProviderRosterPlayer[]>;
+  /** The players of the new provider's roster that could not be read: none unless given. */
+  unreadPlayers?: FailedSyncRow[];
   confirmed?: RemapConfirmedSlotGame[];
   /** The standing kickoff overrides of the league, as read at the new mapping. */
   kickoffOverrides?: RemapKickoffOverride[];
@@ -52,7 +55,7 @@ interface HarnessData {
   failingSeason?: string;
 }
 
-function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents = [], players = { providerSeasonIdAtTarget: null, players: [], externalIdsMappedAtTarget: [] }, rosterBySeason = {}, confirmed = [], kickoffOverrides = [], selected = CURRENT.id, syncProviders, failingSeason }: HarnessData) {
+function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents = [], players = { providerSeasonIdAtTarget: null, players: [], externalIdsMappedAtTarget: [] }, rosterBySeason = {}, unreadPlayers = [], confirmed = [], kickoffOverrides = [], selected = CURRENT.id, syncProviders, failingSeason }: HarnessData) {
   const raised: unknown[] = [];
   const resolved: unknown[] = [];
   const written: RemapGameMappingWrite[] = [];
@@ -86,7 +89,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
         if (providerSeasonId === failingSeason) return Promise.reject(new Error(`The new provider did not answer for Season ${providerSeasonId}`));
         return Promise.resolve(feedBySeason[providerSeasonId] ?? []);
       },
-      listSeasonRosterAt: (_league, _mapping, providerSeasonId) => Promise.resolve(rosterBySeason[providerSeasonId] ?? []),
+      listSeasonRosterAt: (_league, _mapping, providerSeasonId) => Promise.resolve({ rows: rosterBySeason[providerSeasonId] ?? [], failedRows: unreadPlayers }),
     },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
@@ -238,6 +241,15 @@ describe('ProviderRemapService.parts', () => {
     await expect(write()).rejects.toBeInstanceOf(ServerBusyError);
     expect(written).toEqual([]);
     expect(raised).toEqual([]);
+  });
+
+  it('fails the roster\'s part, mapping no player, when the new provider\'s roster has a player that could not be read, since one missing from it is matched to nobody (#4494)', async () => {
+    const players = { providerSeasonIdAtTarget: 'S2026', players: [{ participantId: 'p1', name: 'P', currentExternalId: '1', teamExternalIdAtTarget: 'n-kc', inOpenContest: false }], externalIdsMappedAtTarget: [] };
+    const unread: FailedSyncRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, error: 'a player has no name', providerCode: ProviderCode.BALLDONTLIE };
+    const { service, playersWritten } = harness({ players, unreadPlayers: [unread] });
+
+    await expect(partOf(service, TO_NEXT, 'roster')).rejects.toThrow('1 rows that could not be read, the first: a player has no name');
+    expect(playersWritten).toEqual([]);
   });
 
   it('fails the roster\'s part with a retry, writing nothing, when its write meets a player the plan did not see', async () => {

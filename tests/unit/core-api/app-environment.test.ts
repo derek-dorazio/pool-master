@@ -11,7 +11,7 @@ import { allowsTestData, AppEnvironment, readListenPort, readSystemConfig } from
 
 /** The environment a start on these settings runs as; the credentials are there, so only the name can refuse it. */
 const environmentOf = (env: NodeJS.ProcessEnv): AppEnvironment =>
-  readSystemConfig({ JWT_SECRET: 'a-secret', DATABASE_URL: 'postgresql://no-database.test/none', BALLDONTLIE_API_KEY: 'key', ...env }).deployment.environment;
+  readSystemConfig({ JWT_SECRET: 'a-secret-long-enough-to-sign-with', DATABASE_URL: 'postgresql://no-database.test/none', BALLDONTLIE_API_KEY: 'key', ...env }).deployment.environment;
 
 describe('the environment a start runs as', () => {
   it.each(Object.values(AppEnvironment))('returns %s when POOLMASTER_ENVIRONMENT names it', (value) => {

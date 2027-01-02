@@ -1,13 +1,13 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useParams, useSearchParams } from 'react-router';
-import type { SquadYearHistoryDto } from '@/lib/api';
+import { useParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { PlanLockedNotice } from '@/features/plans/components';
-import { ErrorState, LoadingState } from '@/features/shared/ui';
+import { QueryState, Stack } from '@/features/shared/ui';
+import { ChampionshipYearPage, type ChampionshipYearView } from './championship-year-page';
 import { TeamHistorySection } from './team-history-section';
 import { TeamYearChampionshipSection } from './team-year-championship-section';
 import { TeamYearContestsSection } from './team-year-contests-section';
 import { TeamYearCupsSection } from './team-year-cups-section';
-import { useChampionshipsRoute } from './use-championships-route';
 import { useSquadYearHistoryQuery } from './use-championship-query';
 
 /**
@@ -17,49 +17,42 @@ import { useSquadYearHistoryQuery } from './use-championship-query';
  * A part the league lacks shows its note, as the API says of each.
  */
 export function TeamYearPage() {
-  const { leagueCode, leagueId, year } = useChampionshipsRoute();
-  const { teamId = '' } = useParams<{ teamId: string }>();
-  const historyQuery = useSquadYearHistoryQuery(leagueId, teamId, year);
-
+  const { leagueCode = '', teamId = '' } = useParams<{ leagueCode: string; teamId: string }>();
   return (
-    <TeamHistorySection leagueCode={leagueCode} leagueId={leagueId} teamId={teamId} teamName={historyQuery.data?.squadName} view="year" year={year}>
-      {historyQuery.isError ? (
-        <ErrorState body={displayString('page.championships.yearWeCouldnT')} onRetry={() => void historyQuery.refetch()} testId="team-year-error" />
-      ) : !historyQuery.data ? (
-        <LoadingState body={displayString('page.championships.historyLoadingThisTeam')} />
-      ) : (
-        <TeamYear history={historyQuery.data} />
-      )}
-    </TeamHistorySection>
+    <ChampionshipYearPage testId="team-year-page" yearPath={(year) => pathTo('teamYear', { leagueCode, year, teamId })}>
+      {(view) => <TeamYear {...view} teamId={teamId} />}
+    </ChampionshipYearPage>
   );
 }
 
-function TeamYear({ history }: { history: SquadYearHistoryDto }) {
-  const { league, leagueCode, viewer } = useChampionshipsRoute();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { cups, squadId } = history;
-  const championship = history.championship.place;
-  // The API sends one count per place of the finish matrix.
-  const places = championship?.standing.finishes.length ?? 0;
-  const asked = Number(searchParams.get('place'));
-  const place = Number.isInteger(asked) && asked >= 1 && asked <= places ? asked : null;
-  const setPlace = (next: number | null) => setSearchParams(next === null ? {} : { place: String(next) }, { replace: true });
+/** The team's sections of one year, over one read of its history: they stand or fail together, under the team picker. */
+function TeamYear({ teamId, ...view }: ChampionshipYearView & { teamId: string }) {
+  const { league, leagueCode, viewer, year } = view;
+  const historyQuery = useSquadYearHistoryQuery(league.id, teamId, year);
 
   return (
-    <div className="space-y-4" data-testid="team-year">
-      {history.championship.lockedBy !== null ? (
-        <PlanLockedNotice league={league} feature={history.championship.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
-      ) : (
-        <TeamYearChampionshipSection championship={championship} onPlace={setPlace} place={place} squadId={squadId} />
-      )}
+    <TeamHistorySection leagueCode={leagueCode} leagueId={league.id} teamId={teamId} teamName={historyQuery.data?.squadName} view="year" year={year}>
+      <QueryState
+        error={displayString('page.championships.yearWeCouldnT')}
+        loading={displayString('page.championships.historyLoadingThisTeam')}
+        query={historyQuery}
+        size="tile"
+        testId="team-year"
+      >
+        {(history) => (
+          <Stack testId="team-year">
+            {history.championship.lockedBy === null
+              ? <TeamYearChampionshipSection {...view} championship={history.championship.place} />
+              : <PlanLockedNotice league={league} feature={history.championship.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />}
 
-      {cups.lockedBy !== null ? (
-        <PlanLockedNotice league={league} feature={cups.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
-      ) : (
-        <TeamYearCupsSection cups={cups.places} squadId={squadId} />
-      )}
+            {history.cups.lockedBy === null
+              ? <TeamYearCupsSection {...view} cups={history.cups.places} squadId={history.squadId} />
+              : <PlanLockedNotice league={league} feature={history.cups.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />}
 
-      <TeamYearContestsSection history={history} onPlace={setPlace} place={place} />
-    </div>
+            <TeamYearContestsSection {...view} history={history} />
+          </Stack>
+        )}
+      </QueryState>
+    </TeamHistorySection>
   );
 }

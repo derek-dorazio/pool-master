@@ -15,7 +15,7 @@ import { readsOf } from '@/lib/api-reads';
 const logger = getLogger().child({ feature: 'root-admin-season-slot-games' });
 
 /**
- * A Season slot's games from the Structure tab (#2375), for a slot its provider places by confirmed
+ * A Season slot's games from the Season tab (#2375), for a slot its provider places by confirmed
  * games (a bowl or a conference title game): the Season's feed games with no place of their own,
  * read from the provider when opened, the slot's own ticked.
  */

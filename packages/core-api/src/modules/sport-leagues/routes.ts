@@ -179,7 +179,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + 'Which provider each sync reads is `selectSyncProviders`\' (#3288). '
         + '409 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
-        + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
+        + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160), its `details` a `ProfileFirstSourcesRefusalDetails` naming the field `pricingProfile`. '
         + '409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when platformTierProfileId would leave a tier of a team playoff the league has a tiered contest setup for with too few teams, every place in its field filled (#4367), its `details` a `PlayoffTierTooSmallDetails` naming the tier. '
         + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). '
         + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). '

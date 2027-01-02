@@ -46,6 +46,8 @@ import type {
   ScoringFamilyDefinition,
   SlotKind,
   SlotKindDefinition,
+  SyncWriteDisposition,
+  SyncWriteDispositionDefinition,
 } from '../domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
@@ -157,6 +159,13 @@ export type ProviderSyncFindingActionDefinitionReader = DefinitionReader<Provide
  * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
  */
 export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;
+
+/**
+ * What each disposition of a sync's change row is (#4494): whether the row counts as one the sync
+ * failed to do. The sync run ledger asks it to count a run's failed rows.
+ * Don't use for: why a row failed, which the row itself says (`SyncRowFailureReason`).
+ */
+export type SyncWriteDispositionDefinitionReader = DefinitionReader<SyncWriteDisposition, SyncWriteDispositionDefinition>;
 
 /**
  * What each plan feature is (#4421): its group and the league switch that takes it away. The plan

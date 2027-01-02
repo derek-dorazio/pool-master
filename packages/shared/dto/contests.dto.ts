@@ -111,7 +111,7 @@ export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 
 const ContestEntryReminderOfferDtoSchema = z.object({
-  block: z.enum(EntryReminderBlock).nullable().describe('Why no reminder can be sent now, by the rule `sendContestEntryReminder` refuses by; null when one can. ENTRIES_CLOSED: the contest takes no entries. NOT_IN_PLAN: the league\'s plan leaves the reminder sent by hand out, which its plan note says where to change. SENT_RECENTLY: one was sent for the slot being entered; the next may go at `availableAgainAt`.'),
+  block: z.enum(EntryReminderBlock).nullable().describe('Why no reminder can be sent now, by the rule `sendContestEntryReminder` refuses by; null when one can. ENTRIES_CLOSED is the send\'s refusal alone, since a contest that takes no entries has no offer. NOT_IN_PLAN: the league\'s plan leaves the reminder sent by hand out, which its plan note says where to change. SENT_RECENTLY: one was sent for the slot being entered; the next may go at `availableAgainAt`.'),
   availableAgainAt: z.iso.datetime().nullable().describe('When the next reminder may be sent, while `block` is SENT_RECENTLY; null otherwise.'),
   unlockedBy: z.enum(LeaguePlan).nullable().describe('The lowest plan whose commissioners can send the reminder by hand (#4510), while `block` is NOT_IN_PLAN; null otherwise.'),
 }).describe('Whether a commissioner may send the contest\'s entry reminder by hand now (#4109). It does not say whether anyone is left to remind: the send answers that (409 CONTEST_ENTRY_REMINDER_NOBODY_LEFT).');
@@ -190,16 +190,18 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   entryRefusal: z.enum(ContestEntryRefusal).nullable().describe('Why the viewer cannot start an entry in the contest now, by the rule the entry create refuses by (#2633, #4148); null when they can. The first that applies: ENTRIES_CLOSED, the contest takes no entries; NO_TEAM, the viewer has no active team in its league; TEAM_ENTRIES_USED, their team holds as many entries as the contest gives one team; CONTEST_FULL, the contest holds `entriesPerContest`. On its page a client offers to start or add an entry only when this is null. Not on a list row: a list offers entry by `entriesOpen`, and the enter call refuses. Don\'t use for: whether the contest is full whatever the viewer\'s team (`isFull`).'),
   canWithdraw: z.boolean().describe('Whether the viewer can withdraw their team\'s entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest\'s entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). An entry is renamed by the same rule (#2873). A client offers "Withdraw" and ✎ (the entry\'s pick screen, where its picks and name change) on each of the team\'s own entries only when this is true. Don\'t use for: whether a slot\'s picks can still change, which `editRefusal` on the entry\'s slots says; a live contest picked slot by slot takes its later slots\' picks after this turns false (`MyContestEntrySummaryDto.openPickSlot`).'),
   canManage: z.boolean().describe('Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest\'s manage page only when this is true.'),
-  entryReminder: ContestEntryReminderOfferDtoSchema.nullable().describe('Whether the viewer may send the contest\'s entry reminder by hand now (#4109); null for a viewer who does not manage it.'),
+  entryReminder: ContestEntryReminderOfferDtoSchema.nullable().describe('Whether the viewer may send the contest\'s entry reminder by hand now (#4109); null for a viewer who does not manage it, and while the contest takes no entries (`entriesOpen`), when there is nothing to remind anyone of.'),
+  isBeingSetUp: z.boolean().describe('Whether the contest is still in Set up: nobody can enter it, it lists no entries, and only those who manage it can read it. A client shows such a contest as being set up from this, never from `status`. Don\'t use for: whether the viewer may manage it (`canManage`), whether it can be opened to the league (`canOpen`) or takes entries now (`entriesOpen`).'),
   isPickingOver: z.boolean().describe('Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot\'s picks have closed. False in Set up.'),
   resultsShown: z.boolean().describe('Whether the contest shows its results (#4386): true once it is live, and when it is final. A client shows the contest\'s board when this is true and who has entered when it is false. A random draw\'s contest shows who entered until it goes live, though its picks are dealt before then.'),
   historyYear: z.number().int().nullable().describe('The championship year whose finished contests list this one (#4386): the year it counts toward, once the contest is final. Null until then, while it is among the league\'s current contests. A client chooses the page a contest leads back to from this, never from `status` or `endsAt`. Don\'t use for: the year a contest counts toward at any stage (`championshipYear`).'),
   myEntryIds: z.array(z.string()).describe('The requester\'s own squad\'s entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Bounded by the entries one team may hold.'),
+  myFinishes: z.array(z.number().int().min(1)).describe('The places the viewer\'s team\'s entries finished in, best first, as the contest\'s settlement saved them: "You finished 3rd and 12th". An entry that was not placed is left out. Empty until the contest is final, and without an active squad in the league. Bounded by the entries one team may hold. Don\'t use for: a place while the contest is being played (the board\'s rows, and `BracketLeaderboardResponse.myBestEntryId`).'),
   endsAt: z.iso.datetime().nullable().describe('When the contest ended; null until it has.'),
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest\'s own row last changed.'),
 }, {
-  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, how an entry is made, whether its entries pick players, whether it shows its results, the year whose finished contests list it, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
+  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, how an entry is made, whether its entries pick players, whether it is being set up or shows its results, the year whose finished contests list it, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder, and where their entries finished',
   returnedBy: ['getContest', 'createContest'],
 });
 export type ContestDetailDto = z.infer<typeof ContestDetailDtoSchema>;
@@ -227,11 +229,14 @@ const ContestEntryDetailSlotDtoSchema = ContestEntrySlotDtoSchema.extend({
   editRefusal: z.enum(SlotPicksRefusal).nullable().describe('Why this viewer cannot change this slot\'s picks now, by the same rule the pick saves refuse by (#4110, #4153); null while they can. An entry that is out says so before a slot with no lock yet, and that before one that has locked. A lineup over several events can change while one of them is still to lock. Once the slot\'s first game locks, a week whose games lock one by one takes changes only when it was submitted before then. A ranked pick\'em\'s week takes changes until its slate\'s last game locks, or its tiebreaker\'s game where it has one (#4137); while its poll is awaited it is open, with nothing to pick yet. Another team\'s entry is always NOT_OWN_ENTRY, and a squares entry, which holds boxes and no picks, CONTEST_NOT_PICKING (`SquaresBoardDto.claimsOpen`). Don\'t use for: whether the entry can be renamed or withdrawn (`ContestDetailDto.canWithdraw`), or whether its results can be read (`ContestEntryDetailDto.resultSlotIds`).'),
 }).describe('An entry\'s status on one covered slot of its contest, and why the viewer cannot change its picks there, if they cannot.');
 
-const ContestEntrySpendDtoSchema = z.object({
-  sportEventId: z.uuid().describe('One of the contest\'s events the entry has picks in.'),
-  spent: z.number().describe('What the entry\'s picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.'),
-  salaryCap: z.number().nullable().describe('The event\'s salary cap (#2050); null when its set has none.'),
-}).describe('A budget entry\'s spend in one event (#3140).');
+const ContestEntryLineupDtoSchema = z.object({
+  sportEventId: z.uuid().describe('The contest\'s event the lineup is for.'),
+  picks: z.array(ContestEntryParticipantDetailDtoSchema).min(1).describe('The participants picked for the event, in lineup order (#3140): tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. Bounded by the contest\'s roster size.'),
+  spend: z.object({
+    spent: z.number().describe('What the picks cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.'),
+    salaryCap: z.number().nullable().describe('The event\'s salary cap (#2050); null when its set has none.'),
+  }).nullable().describe('What a budget entry spent in the event (#3140); null in any other contest.'),
+}).describe('An entry\'s picks in one of its contest\'s events.');
 
 /**
  * The row of the contest's entry list (`listContestEntries`): who has entered, and nothing an
@@ -252,10 +257,16 @@ export const ContestEntrySummaryDtoSchema = summarySchema('ContestEntrySummaryDt
       teamShortName: z.string().nullable().describe('Its short name; null when it has none.'),
     }).nullable().describe('In a contest whose entries have one pick a slot (survivor), the viewer\'s own entry\'s pick on the slot the contest\'s pages open on (#4380), submitted or still a draft. Null for another team\'s entry, always, revealed or not; with no pick there, or one voided when its game was postponed or moved; and in every other contest. Don\'t use for: how the pick stands, or another team\'s pick (`getContestEntryStanding`).'),
   },
+  currentSlotStatus: {
+    kind: LoadedKind.CHILD_JOIN,
+    from: 'ContestEntrySlot',
+    why: 'The viewer\'s own row says whether its picks are in, so the page reads no entry whole to say it. One read of the viewer\'s team\'s entries in the contest with their slots, however many entries.',
+    schema: z.enum(ContestEntryStatus).nullable().describe('The viewer\'s own entry\'s status on the slot the contest\'s pages open on (`ContestDetailDto.currentSlotId`): SUBMITTED once its picks there are in, DRAFT until then. In a contest picked once it is the entry\'s one status. Null for another team\'s entry, always. Don\'t use for: its status on any other slot (`ContestEntryDetailDto.slots`), or whether its picks can change (`slots[].editRefusal`).'),
+  },
 }, {
   what: 'A contest entry',
-  holds: 'its id, its name, the team that made it and, on the viewer\'s own where an entry has one pick a slot, that pick',
-  leavesOut: 'other picks, pick count, slot statuses, tiebreaker or spend',
+  holds: 'its id, its name, the team that made it and, on the viewer\'s own where an entry has one pick a slot, that pick, and its status on the slot the contest\'s pages open on',
+  leavesOut: 'other picks, pick count, statuses on other slots, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });
 export type ContestEntrySummaryDto = z.infer<typeof ContestEntrySummaryDtoSchema>;
@@ -273,11 +284,10 @@ export const ContestEntryDetailDtoSchema = detailSchema('ContestEntryDetailDto',
   picksCount: z.number().int().min(0).describe('Number of roster picks saved on this entry, whether or not the viewer may see them yet.'),
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
   updatedAt: z.iso.datetime().describe('When the contest entry was last updated.'),
-  participants: z.array(ContestEntryParticipantDetailDtoSchema).describe('The entry\'s picked participants, each naming its event, in lineup order (#3140): by the contest\'s event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed, so another team\'s entry lists none before then. Bounded by the contest\'s roster size.'),
+  lineups: z.array(ContestEntryLineupDtoSchema).describe('The entry\'s picked participants, one lineup for each of the contest\'s events it has picks in, in the contest\'s event order. To anyone but the owning squad only the events whose picks are revealed are listed, so another team\'s entry lists none before then; an event with no picks to show is never listed. Empty in a contest that picks no participants. Bounded by the contest\'s events. Don\'t use for: how the picks scored (`getContestEntryStanding`).'),
   lineupValue: z.enum(LineupValue).nullable().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it.'),
-  spends: z.array(ContestEntrySpendDtoSchema).describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Bounded by the contest\'s events.'),
 }, {
-  adds: 'its contest, its status on each covered slot and why the viewer cannot change its picks there, the slot its page opens on, the slots its page shows results for, its tiebreaker, its pick count, its picks as the viewer may see them, and a budget entry\'s spend',
+  adds: 'its contest, its status on each covered slot and why the viewer cannot change its picks there, the slot its page opens on, the slots its page shows results for, its tiebreaker, its pick count, and its picks in each event as the viewer may see them with what a budget entry spent',
   returnedBy: ['getContestEntry', 'enterContest', 'updateContestEntry'],
 });
 export type ContestEntryDetailDto = z.infer<typeof ContestEntryDetailDtoSchema>;
@@ -493,7 +503,7 @@ registerSchema('ContestLeaderboardQuery', ContestLeaderboardQuerySchema);
 registerSchema('PredictionLeaderboardQuery', PredictionLeaderboardQuerySchema);
 registerSchema('WeeklyLeaderboardQuery', WeeklyLeaderboardQuerySchema);
 registerSchema('ContestEntryParticipantDetailDto', ContestEntryParticipantDetailDtoSchema);
-registerSchema('ContestEntrySpendDto', ContestEntrySpendDtoSchema);
+registerSchema('ContestEntryLineupDto', ContestEntryLineupDtoSchema);
 registerSchema('ParticipantScoringDefinitionId', ParticipantScoringDefinitionIdSchema);
 registerSchema('ContestCountingRuleDto', ContestCountingRuleDtoSchema);
 registerSchema('ContestLeaderboardEventDto', ContestLeaderboardEventDtoSchema);

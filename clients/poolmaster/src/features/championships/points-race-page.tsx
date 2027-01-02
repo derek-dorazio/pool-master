@@ -3,7 +3,7 @@ import { cupWords, displayString } from '@poolmaster/contract/display-strings';
 import { useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import type { CupDto } from '@/lib/api';
-import { hasErrorCode } from '@/lib/errors';
+import { isRefusal } from '@/lib/errors';
 import { buildLeagueCupSquadPath, buildLeaguePointsRaceIndexPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 import { Button, Chip, ErrorState, formatCupPoints, formatDateDisplay, formatDateTimeDisplay, formatPlace, LoadingState, MetricGrid, MetricTile, SectionCard, SectionEmpty, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { hasPlanFeature } from '@/features/plans/plan-features';
@@ -134,8 +134,8 @@ export function PointsRacePage() {
 
   const showProjection = async () => {
     const { data, error } = await projectionQuery.refetch();
-    // The live contest ended since the cup was read, and may have crowned it: the cup's standings hold the result, so read them again.
-    if (data?.contests.length === 0 || hasErrorCode(error, 'CUP_CROWNED')) void cupsQuery.refetch();
+    // The live contest ended since the cup was read, and may have crowned it, which refuses a projection: the cup's standings hold the result, so read them again.
+    if (data?.contests.length === 0 || isRefusal(error)) void cupsQuery.refetch();
   };
 
   if (!isInPlan) {

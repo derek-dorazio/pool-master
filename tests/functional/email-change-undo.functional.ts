@@ -41,7 +41,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
     const newEmail = createFunctionalEmail('taken-over');
 
     const changed = await updateUserProfile({
-      client: createCookieSessionClient(user.login.tokens),
+      client: createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }),
       path: { userId: 'me' },
       body: { firstName: 'Taken', lastName: 'Over', email: newEmail },
     });
@@ -56,7 +56,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
     expect(SuccessResponseSchema.safeParse(undone.data).success).toBe(true);
 
     expectFunctionalError(
-      await refreshToken({ throwOnError: false, client: createCookieSessionClient(user.login.tokens) }),
+      await refreshToken({ throwOnError: false, client: createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }) }),
       { status: 401, code: 'INVALID_REFRESH_TOKEN' },
     );
     // Whoever changed the address knew this password, so the undo replaced it.
@@ -71,7 +71,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
   it('refuses a used link with EMAIL_CHANGE_UNDO_LINK_INVALID in the error envelope', async () => {
     const user = await buildRegisteredUser();
     await updateUserProfile({
-      client: createCookieSessionClient(user.login.tokens),
+      client: createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }),
       path: { userId: 'me' },
       body: { firstName: 'Taken', lastName: 'Over', email: createFunctionalEmail('taken-over') },
     });
