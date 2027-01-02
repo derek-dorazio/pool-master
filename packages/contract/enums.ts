@@ -705,7 +705,7 @@ export const SlotPicksRefusalOrder = explicitOrder<SlotPicksRefusal>({
 /**
  * Why the caller cannot submit an entry's picks for a slot now (#4323), as the API's picks
  * read answers it and the submit refuses by. It says nothing of what the submit itself carries, the
- * name and the tiebreaker.
+ * name and the tiebreaker guess, except a guess that is missing and cannot be given (#4753).
  */
 export const PicksSubmitRefusal = {
   /** The picks take no changes, so none can be submitted; why is `SlotPicksRefusal`'s to say. */
@@ -726,6 +726,10 @@ export const PicksSubmitRefusal = {
   TEAM_ALREADY_USED: 'TEAM_ALREADY_USED',
   /** A budget roster's picks cost more than the salary cap. */
   OVER_BUDGET: 'OVER_BUDGET',
+  /** The entry has no tiebreaker guess, and none can be given yet (`TiebreakerGuessRefusal.GAME_NOT_SET`). */
+  TIEBREAKER_NOT_SET: 'TIEBREAKER_NOT_SET',
+  /** The entry has no tiebreaker guess, and none can be given any more (`TiebreakerGuessRefusal.LOCKED`). */
+  TIEBREAKER_LOCKED: 'TIEBREAKER_LOCKED',
 } as const;
 export type PicksSubmitRefusal = (typeof PicksSubmitRefusal)[keyof typeof PicksSubmitRefusal];
 /** The order the reasons are checked in; the first that applies is the answer. */
@@ -739,6 +743,8 @@ export const PicksSubmitRefusalOrder = explicitOrder<PicksSubmitRefusal>({
   [PicksSubmitRefusal.ONE_PICK_REQUIRED]: 6,
   [PicksSubmitRefusal.TEAM_ALREADY_USED]: 7,
   [PicksSubmitRefusal.OVER_BUDGET]: 8,
+  [PicksSubmitRefusal.TIEBREAKER_NOT_SET]: 9,
+  [PicksSubmitRefusal.TIEBREAKER_LOCKED]: 10,
 });
 
 /** Why an entry cannot pick one of a game's teams though the game takes its picks, as the API's game picks answer it and the pick saves refuse by. */

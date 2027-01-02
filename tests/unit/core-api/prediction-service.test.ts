@@ -525,10 +525,70 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
     });
 
-    // The picks are complete, which is all `submitRefusal` says: the submit itself can carry the tiebreaker (#4313).
+    // The picks are complete and the guess can still be given, so `submitRefusal` leaves it to the submit, which can carry it (#4313).
     expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
     await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING');
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
+  });
+
+  describe('a week with every game picked and a closed tiebreaker guess (#4753)', () => {
+    const pickAll = ({ service, input, pick, games }: ReturnType<typeof setup>, tiebreakerValue?: number) => service.saveGamePicks({
+      ...input, picks: [pick(games.thursday, 3), pick(games.sunday, 2), pick(games.monday, 1)], tiebreakerValue,
+    });
+
+    it('cannot be submitted with no guess while the tiebreaker\'s game has no lock yet, and says so until it has one, when it takes the guess and submits', async () => {
+      const context = setup();
+      await pickAll(context);
+      const timed = [...context.week.matches.values()];
+      takeLocksAway(context);
+
+      expect(await context.service.getGamePicks(context.input)).toMatchObject({
+        submitRefusal: PicksSubmitRefusal.TIEBREAKER_NOT_SET, tiebreakerRefusal: TiebreakerGuessRefusal.GAME_NOT_SET,
+      });
+      await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING');
+
+      context.week.putMatches(timed);
+      expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
+      await expect(context.service.submitGamePicks({ ...context.input, tiebreakerValue: 41 })).resolves.toMatchObject({ status: ContestEntryStatus.SUBMITTED });
+    });
+
+    it('cannot be submitted with no guess once the tiebreaker\'s game has locked ahead of the week, and says the guess is locked', async () => {
+      const context = setup();
+      await pickAll(context);
+      const sunday = expectDefined(context.week.matches.get(context.games.sunday.id));
+      context.week.matches.set(sunday.id, { ...sunday, games: sunday.games.map((game) => ({ ...game, locksAt: at(-1) })) });
+
+      expect(await context.service.getGamePicks(context.input)).toMatchObject({
+        submitRefusal: PicksSubmitRefusal.TIEBREAKER_LOCKED, tiebreakerRefusal: TiebreakerGuessRefusal.LOCKED,
+      });
+      await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING');
+    });
+
+    it('is submitted with the guess it saved before the guess closed', async () => {
+      const context = setup();
+      await pickAll(context, 41);
+      takeLocksAway(context);
+
+      expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
+      await expect(context.service.submitGamePicks(context.input)).resolves.toMatchObject({ status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 41 });
+    });
+
+    it('says what its picks lack ahead of the closed guess', async () => {
+      const context = setup();
+      await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] });
+      takeLocksAway(context);
+
+      expect((await context.service.getGamePicks(context.input)).submitRefusal).toBe(PicksSubmitRefusal.PICKS_INCOMPLETE);
+    });
+
+    it('is submitted with no guess in a contest that has no tiebreaker', async () => {
+      const context = setup({ tiebreaker: null });
+      await pickAll(context);
+      takeLocksAway(context);
+
+      expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
+      await expect(context.service.submitGamePicks(context.input)).resolves.toMatchObject({ status: ContestEntryStatus.SUBMITTED });
+    });
   });
 
   it('submits a full week with no tiebreaker guess in a contest that has no tiebreaker', async () => {
@@ -722,7 +782,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     const context = setup();
     const { service, input, games, sportEvent, tap } = context;
     // Sunday's pick takes 3 and keeps it once its game has moved away.
-    await service.saveGamePicks({ ...input, picks: [tap(games.sunday)] });
+    await service.saveGamePicks({ ...input, picks: [tap(games.sunday)], tiebreakerValue: 41 });
     moveAway(context, games.sunday);
     await service.voidUnplayedGamePicks(sportEvent.id);
 

@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, entrySlotIdsOf, HomeAway, PickEmMode, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, entrySlotIdsOf, HomeAway, PickEmMode, PicksSubmitRefusal, Sport, TiebreakerGuessRefusal, TiebreakerKind } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
@@ -13,7 +13,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { PICK_EM_SCORING, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
 import { seedLeagueWithTeams } from '../list-route-seeds';
 import { predictionService } from '../season-of-two-weeks';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
@@ -435,9 +435,9 @@ describe('the tiebreaker rule run again on a polled week', () => {
   });
 });
 
-describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', () => {
-  /** An open top-25 pick'em on the polled week, with one team's entry and its owner. */
-  async function rankedPool() {
+describe('a pick\'em\'s picks against its week\'s stored poll (#2685)', () => {
+  /** An open pick'em on the polled week, its top 25 or every game, with one team's entry and its owner. */
+  async function rankedPool({ rankedTopN }: { rankedTopN: number | null } = { rankedTopN: 25 }) {
     const prisma = getPrisma();
     const fixture = await week({ polled: true });
     const seeded = await seedLeagueWithTeams(1);
@@ -448,8 +448,8 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
     const templateId = await fixtureTemplateId(prisma, { sportLeagueId: fixture.sportLeague.id, contestType: ContestType.PICK_EM });
     await prisma.contestConfiguration.create({
       data: {
-        contestId: created.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
-        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 }),
+        contestId: created.id, templateId, scoringConfigurationId: await scoringConfigurationIdWithTiebreaker(prisma, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 }, PICK_EM_SCORING),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN }),
       },
     });
     const contest = expectDefined(await integrationAdapters().contests.findWithDrawById(created.id));
@@ -458,13 +458,14 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
     });
     const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
     const matchOf = async (index: number) => (await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: fixture.gameOf(index) }, select: { sportEventRoundMatchId: true } })).sportEventRoundMatchId;
+    const input = { contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(contest.coveredSlots[0]).contestSeasonSlotId, actorUserId: owner.userId };
     /** Saves a pick of `team` (by its index: A, B, C, D) to win game `index` (0: A v B, 1: C v D). */
     const pick = async (index: number, team: number) => predictionService().saveGamePicks({
-      contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(contest.coveredSlots[0]).contestSeasonSlotId, actorUserId: owner.userId,
+      ...input,
       picks: [{ sportEventRoundMatchId: await matchOf(index), sportEventParticipantId: fixture.fieldRow(team), fedSeasonSeatId: null, confidence: null }],
     });
     const savedPicks = () => prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } });
-    return { ...fixture, pick, savedPicks };
+    return { ...fixture, input, pick, savedPicks };
   }
 
   it('refuses every pick with 409 PREDICTION_SLATE_NOT_SET while the week\'s poll is awaited, and saves none', async () => {
@@ -482,5 +483,18 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
     await expect(pool.pick(0, 0)).resolves.toBeDefined();
     await expect(pool.pick(1, 2)).rejects.toMatchObject({ code: 'PREDICTION_GAME_NOT_IN_SLATE' });
     expect(await pool.savedPicks()).toBe(1);
+  });
+
+  it('holds the submit of a week picked in full while the poll is awaited, since the tiebreaker takes no guess yet, and takes guess and submit once the poll is in (#4753)', async () => {
+    const pool = await rankedPool({ rankedTopN: null });
+    await tiebreakers().refreshHeld([pool.event.id]);
+    await pool.pick(0, 0);
+
+    expect(await pool.pick(1, 2)).toMatchObject({ pickedCount: 2, tiebreakerRefusal: TiebreakerGuessRefusal.GAME_NOT_SET, submitRefusal: PicksSubmitRefusal.TIEBREAKER_NOT_SET });
+
+    await pool.storePoll([[0, 5]]);
+    await tiebreakers().refreshHeld([pool.event.id]);
+    expect(await predictionService().getGamePicks(pool.input)).toMatchObject({ tiebreakerRefusal: null, submitRefusal: null });
+    await expect(predictionService().submitGamePicks({ ...pool.input, tiebreakerValue: 41 })).resolves.toMatchObject({ status: ContestEntryStatus.SUBMITTED });
   });
 });

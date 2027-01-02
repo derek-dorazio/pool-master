@@ -243,6 +243,8 @@ export const enUS = {
       ONE_PICK_REQUIRED: 'Make your one pick before you submit.',
       TEAM_ALREADY_USED: 'Your pick was used in another week or round. Pick another before you submit.',
       OVER_BUDGET: 'Your picks cost more than the salary cap. Remove one before you submit.',
+      TIEBREAKER_NOT_SET: 'You can submit once the tiebreaker opens.',
+      TIEBREAKER_LOCKED: 'The tiebreaker locked before you gave a guess, so these picks can’t be submitted.',
     },
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
