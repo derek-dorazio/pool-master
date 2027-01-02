@@ -6317,6 +6317,30 @@
       "key": "isAddressLeadingNowhere",
       "now": 0,
       "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "nextTrialIds",
+      "now": 0,
+      "reason": "retired by #4683"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "trialPickedAtById",
+      "now": 0,
+      "reason": "retired by #4683"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toPreviewWeek",
+      "now": 0,
+      "reason": "retired by #4683"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getNextSelectedParticipantIds",
+      "now": 0,
+      "reason": "retired by #4683"
     }
   ]
 }

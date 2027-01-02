@@ -116,7 +116,7 @@ import {
 } from './selection-rules';
 import { getSelectionEngine } from './selection-engines/registry';
 import { dealRandomDraw } from './selection-engines/random-draw';
-import { SelectionOutcomeKind, type EngineRules, type SelectionEngine } from './selection-engines/selection-engine';
+import { placeSelection, SelectionOutcomeKind, type EngineRules, type SelectionEngine } from './selection-engines/selection-engine';
 import type {
   LineupPreview,
   SelectionContext,
@@ -190,7 +190,6 @@ export interface GetSelectionStateInput {
   actorIsRootAdmin?: boolean;
 }
 
-/** A roster setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
 /**
  * A setup's trial picks after a tap, by the rule a pick change on an entry follows: a held row is
  * dropped; another is placed by the engine, which may swap one out. A row that cannot be picked,
@@ -208,18 +207,19 @@ function trialPicksAfter(
 ): readonly SelectionParticipant[] {
   const others = (rowId: string) => standing.filter((row) => row.sportEventParticipantId !== rowId);
   if (standing.includes(tapped)) return engine.refuseUnselect() === null ? others(tapped.sportEventParticipantId) : standing;
-  if (participantPickRefusal(tapped, { needsPrice }) !== null) return standing;
-  const outcome = engine.evaluate({
+  const outcome = placeSelection(engine, {
     participant: tapped,
     existingPicks: standing.map((row) => ({ id: row.sportEventParticipantId, participantId: row.participantId })),
     tiers,
     rosterSize,
-  });
+  }, { needsPrice });
+  if ('participantRefusal' in outcome) return standing;
   if (outcome.kind === SelectionOutcomeKind.REJECT) return standing;
   const kept = outcome.kind === SelectionOutcomeKind.REPLACE ? others(outcome.replacedPickId) : standing;
   return [...kept, tapped];
 }
 
+/** A roster setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
 export interface PreviewLineupInput {
   sportEventId: string;
   /** Who asks: a draft event is there only for a root admin (#431). */

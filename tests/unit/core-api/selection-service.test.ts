@@ -2249,6 +2249,24 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     expect(preview.pickCount).toBe(stands.length);
   });
 
+  const TIERED_TWO_EACH = { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 2 } as const;
+
+  it('swaps the newest pick out of a full tier of two, the newest by tap and not by its place in the field', async () => {
+    const { service } = setup({ tierGroups: [{ ...TIER_GROUPS[0], participants: ['a', 'b', 'c'].map((letter, index) => ({ sportEventParticipantId: `sep-${letter}`, participantId: `p-${letter}`, tierOrderIndex: index + 1, price: 100 })) }] });
+
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_TWO_EACH, sportEventParticipantIds: ['sep-b', 'sep-a'], change: 'sep-c' });
+
+    expect(preview.sportEventParticipantIds).toEqual(['sep-b', 'sep-c']);
+  });
+
+  it('changes nothing on a tap of a withdrawn row, and still drops a held one that has since withdrawn', async () => {
+    const { service } = setup({ field: FIELD.map((row) => (row.id === 'sep-a' ? { ...row, status: SportEventParticipantStatus.WITHDRAWN } : row)) });
+    const after = (standing: string[]) => service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: standing, change: 'sep-a' });
+
+    expect((await after(['sep-d'])).sportEventParticipantIds).toEqual(['sep-d']);
+    expect((await after(['sep-a', 'sep-d'])).sportEventParticipantIds).toEqual(['sep-d']);
+  });
+
   it('answers 422 PARTICIPANT_NOT_IN_EVENT for a tapped row outside the event\'s field', async () => {
     await expect(tap(TIERED_ONE_EACH, [], 'sep-elsewhere')).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT' });
   });

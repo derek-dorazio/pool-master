@@ -1034,7 +1034,11 @@
     "refreshBracketWrittenLocksHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
     "refreshBracketWrittenSlotTiebreakersHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
     "refreshLockProfileLocksHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
-    "refreshEventLocks": "epic #4476: #4550: EventDerivations, whose lock step is LockTimeService.refreshHeldEventLocks"
+    "refreshEventLocks": "epic #4476: #4550: EventDerivations, whose lock step is LockTimeService.refreshHeldEventLocks",
+    "nextTrialIds": "epic #4683: #4683: the roster preview takes `change` (SelectionService.previewLineup)",
+    "trialPickedAtById": "epic #4683: #4683: the roster preview answers the picks that stand in order",
+    "toPreviewWeek": "epic #4683: #4683: GamePickPreviewResponse is a week as the pick screen reads it",
+    "getNextSelectedParticipantIds": "epic #4683: #4683: placeSelection, the selection engine"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2069,5 +2073,9 @@
   "refreshBracketWrittenLocksHandler": 0,
   "refreshBracketWrittenSlotTiebreakersHandler": 0,
   "refreshLockProfileLocksHandler": 0,
-  "refreshEventLocks": 0
+  "refreshEventLocks": 0,
+  "nextTrialIds": 0,
+  "trialPickedAtById": 0,
+  "toPreviewWeek": 0,
+  "getNextSelectedParticipantIds": 0
 }

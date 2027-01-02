@@ -80,11 +80,11 @@ export type SquaresAutoDrawOutcome = 'drawn' | 'alreadyDrawn' | 'notDue' | 'clos
 export interface SquaresServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
-  entries: Pick<ContestEntryRepository, 'findNameInContest' | 'findNamesByContest'>;
+  entries: Pick<ContestEntryRepository, 'findNameInContest' | 'findNamesByContest' | 'findIdsByContestAndSquad'>;
   /** What a draw's receipts name each entry's team by. */
   entriesWithSquads: Pick<EntryWithSquadReads, 'findNamesByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
-  squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser' | 'findByLeagueAndUser'>;
   gameResults: Pick<GameResultsReads, 'gameResult'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
@@ -160,11 +160,14 @@ export interface SquaresBoard {
   scoringMoments: SquaresMoment[];
   winners: SquaresBoardWinner[];
   entries: SquaresBoardEntry[];
-  /** The entry a commissioner with no entry or link of their own opens claiming on (#4683). */
+  /** The entry the viewer claims for until they choose another (#4683): theirs, else for a commissioner the first, else none. */
   claimOpensOnEntryId: string | null;
   /** When the board was read, and when to read it again (#4400). */
   times: CheckTimes;
 }
+
+/** The grid before it is answered to a viewer: everything every viewer of a contest sees alike. */
+type SquaresGrid = Omit<SquaresBoard, 'claimOpensOnEntryId'>;
 
 /** A squares contest and the one Game it is played on: what the draw reads (`drawContextOf`), and what every board is drawn from. */
 interface SquaresGameContext {
@@ -209,7 +212,7 @@ export class SquaresService {
 
   /** The grid. A draft is its commissioners' alone: anyone else is told it does not exist (#117). */
   async getBoard(contestId: string, actor: SquaresActor): Promise<SquaresBoard> {
-    return this.buildBoard(await this.boardContextOf(contestId, actor));
+    return this.forViewer(await this.buildBoard(await this.boardContextOf(contestId, actor)), actor);
   }
 
   /** Claims an empty box for an entry: the caller's own, or any entry for the commissioner. */
@@ -246,8 +249,8 @@ export class SquaresService {
     );
     const claimed = await this.undrawnBoardOf(context);
     // The claim that fills the board draws the numbers (#1760).
-    if (isBoardFull(claimed.squares.length) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed);
-    return this.buildBoard(claimed);
+    const board = isBoardFull(claimed.squares.length) && isDrawOpen(claimed) ? await this.drawFilledBoard(claimed) : await this.buildBoard(claimed);
+    return this.forViewer(board, actor);
   }
 
   /**
@@ -255,7 +258,7 @@ export class SquaresService {
    * does not fail it: the failure is logged and the board answered as it stands, drawn if the draw
    * was recorded before the failure; an undrawn full board is drawn by the next sweep.
    */
-  private async drawFilledBoard(claimed: SquaresBoardContext): Promise<SquaresBoard> {
+  private async drawFilledBoard(claimed: SquaresBoardContext): Promise<SquaresGrid> {
     try {
       return (await this.recordDraw(claimed, null)).board;
     } catch (error) {
@@ -285,7 +288,7 @@ export class SquaresService {
       { action: 'squares.clear.cleared', data: { contestId, contestEntryId: box.contestEntryId, rowIndex, columnIndex, userId: actor.userId } },
       'Cleared a squares box',
     );
-    return this.buildBoard(await this.undrawnBoardOf(context));
+    return this.forViewer(await this.buildBoard(await this.undrawnBoardOf(context)), actor);
   }
 
   /**
@@ -299,7 +302,7 @@ export class SquaresService {
     if (!isDrawOpen(context)) throw squaresErrors.drawClosed();
     const { outcome, board } = await this.recordDraw(context, actor.userId);
     if (outcome === 'alreadyDrawn') throw squaresErrors.alreadyDrawn();
-    return board;
+    return this.forViewer(board, actor);
   }
 
   /**
@@ -322,7 +325,7 @@ export class SquaresService {
    * recorded first by another caller wins: this one answers alreadyDrawn with that draw's board and
    * sends nothing, so the receipts go out once per board however it was drawn.
    */
-  private async recordDraw(context: SquaresGameContext, drawnByUserId: string | null): Promise<{ outcome: 'drawn' | 'alreadyDrawn'; board: SquaresBoard }> {
+  private async recordDraw(context: SquaresGameContext, drawnByUserId: string | null): Promise<{ outcome: 'drawn' | 'alreadyDrawn'; board: SquaresGrid }> {
     const contestId = context.contest.id;
     const seed = this.deps.drawSeed?.() ?? randomBytes(16).toString('hex');
     const digits = Array.from({ length: SQUARES_GRID_SIZE }, (_, digit) => String(digit));
@@ -414,7 +417,7 @@ export class SquaresService {
     return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEventId, match: played.match, game: played.game, periods };
   }
 
-  private async buildBoard(context: SquaresBoardContext): Promise<SquaresBoard> {
+  private async buildBoard(context: SquaresBoardContext): Promise<SquaresGrid> {
     const { contest, match, game, entries, squares, draw } = context;
     const nameOf = new Map(entries.map((entry) => [entry.id, entry.name]));
     const settled = contest.status === ContestStatus.COMPLETED;
@@ -476,7 +479,6 @@ export class SquaresService {
         entryName: winner.contestEntryId === null ? null : nameOf.get(winner.contestEntryId) ?? null,
       })),
       entries: boardEntries.map(({ position: _position, ...entry }) => entry),
-      claimOpensOnEntryId: boardEntries.at(0)?.contestEntryId ?? null,
       times: squaresCheckTimesOf({
         contestStatus: contest.status,
         closesAt: game.locksAt,
@@ -485,6 +487,20 @@ export class SquaresService {
         kickoff: gameKickoffOf(game, match),
       }, now),
     };
+  }
+
+  /**
+   * The grid as its viewer is answered it: with the entry they claim for until they choose another.
+   * Their squad's first entry in the contest; with none, the grid's first for a commissioner, who
+   * may claim for any, and none for anyone else.
+   */
+  private async forViewer(board: SquaresGrid, actor: SquaresActor): Promise<SquaresBoard> {
+    const seat = await this.deps.squadMemberships.findByLeagueAndUser(board.contest.leagueId, actor.userId);
+    const own = isActiveSquadMembership(seat)
+      ? (await this.deps.entries.findIdsByContestAndSquad(board.contest.id, seat.squadId)).at(0)
+      : undefined;
+    const fallback = own === undefined && await this.isCommissioner(board.contest, actor) ? board.entries.at(0)?.contestEntryId : undefined;
+    return { ...board, claimOpensOnEntryId: own ?? fallback ?? null };
   }
 
   /** The match's two teams' names, side 1's down the side and side 2's across the top, from their two field rows alone (#1201). */
