@@ -157,7 +157,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownloads: [], lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownload: null, lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {

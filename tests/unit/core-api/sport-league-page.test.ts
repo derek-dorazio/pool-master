@@ -92,7 +92,7 @@ function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEven
   return { league: league(), tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
-const context = { scoresByWebhook: false, syncsRoster: false, readsBoxScores: false, rowsOf: 'LEAGUE' as const, now: NOW, documentDownloads: new Map<ProviderSyncKind, readonly ProviderDocumentDownload[]>() };
+const context = { scoresByWebhook: false, syncsRoster: false, readsBoxScores: false, rowsOf: 'LEAGUE' as const, now: NOW, downloads: new Map<ProviderSyncKind, ProviderDocumentDownload>() };
 
 describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
@@ -168,18 +168,18 @@ describe('buildSportLeagueSyncs', () => {
     expect(buildSportLeagueSyncs(loaded, [], { ...context, rowsOf: 'EVENT' }).every((sync) => sync.action === SportLeagueSyncAction.LOAD_DOCUMENT)).toBe(true);
   });
 
-  it('sends each row the document downloads it is given, only where the row offers a load (#3283)', () => {
+  it('sends each row the one document download it is given, only where the row offers a load (#3283)', () => {
     const loaded = league({ syncProviders: pageSyncProviders(LOADED_PROVIDER) });
-    const documentDownloads = new Map([[ProviderSyncKind.EVENTS, [ProviderDocumentDownload.LAST_LOADED]], [ProviderSyncKind.ROSTER, [ProviderDocumentDownload.SAMPLE]]]);
-    const all = { ...context, syncsRoster: true, readsBoxScores: true, documentDownloads };
+    const downloads = new Map<ProviderSyncKind, ProviderDocumentDownload>([[ProviderSyncKind.EVENTS, ProviderDocumentDownload.LAST_LOADED], [ProviderSyncKind.ROSTER, ProviderDocumentDownload.SAMPLE]]);
+    const all = { ...context, syncsRoster: true, readsBoxScores: true, downloads };
 
     const ofLeague = buildSportLeagueSyncs(loaded, [], all);
     const called = buildSportLeagueSyncs(league(), [], { ...all, syncsRoster: true });
 
-    expect(ofLeague.map((sync) => [sync.kind, sync.documentDownloads])).toEqual([
-      [ProviderSyncKind.EVENTS, [ProviderDocumentDownload.LAST_LOADED]], [ProviderSyncKind.FIELD, []], [ProviderSyncKind.SCORES, []], [ProviderSyncKind.ROSTER, [ProviderDocumentDownload.SAMPLE]], [ProviderSyncKind.BOX_SCORES, []],
+    expect(ofLeague.map((sync) => [sync.kind, sync.documentDownload])).toEqual([
+      [ProviderSyncKind.EVENTS, ProviderDocumentDownload.LAST_LOADED], [ProviderSyncKind.FIELD, null], [ProviderSyncKind.SCORES, null], [ProviderSyncKind.ROSTER, ProviderDocumentDownload.SAMPLE], [ProviderSyncKind.BOX_SCORES, null],
     ]);
-    expect(called.every((sync) => sync.documentDownloads.length === 0)).toBe(true);
+    expect(called.every((sync) => sync.documentDownload === null)).toBe(true);
   });
 
   it('offers nothing, and names no provider, on the rows of a league that is off or that no provider syncs (#3282)', () => {
@@ -383,7 +383,7 @@ describe('SportLeaguePageService', () => {
     id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'Aaron Judge', participantType: 'INDIVIDUAL' as const, shortName: null, nationality: 'USA',
     abbreviation: null, ranking: 1, createdAt: NOW,
   };
-  const service = (rows: SportLeaguePageParticipant[] | null) => new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),
+  const service = (rows: SportLeaguePageParticipant[] | null) => new SportLeaguePageService({ ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),
     reader: makeReader(rows),
     webhooks: { isOn: () => false },
   });
@@ -405,7 +405,7 @@ describe('SportLeaguePageService', () => {
   it('leaves a league\'s live scores to the webhook by its provider row read with the league: on only while the switch says that row\'s webhooks are on (#3383)', async () => {
     const asked: unknown[] = [];
     const reader = makeReader([]);
-    const syncsOf = (on: boolean) => new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn: (provider) => { asked.push(provider); return on; } } }).listSyncs('mlb');
+    const syncsOf = (on: boolean) => new SportLeaguePageService({ ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn: (provider) => { asked.push(provider); return on; } } }).listSyncs('mlb');
 
     const on = await syncsOf(true);
     const off = await syncsOf(false);
@@ -420,7 +420,7 @@ describe('SportLeaguePageService', () => {
     const events = pageSyncProviders(CALLED_PROVIDER);
     const scoresFromDocuments = pageSyncProviders(LOADED_PROVIDER, ProviderCode.POOLMASTER).find((row) => row.syncKind === ProviderSyncKind.SCORES);
     const split = [...events.filter((row) => row.syncKind !== ProviderSyncKind.SCORES), ...(scoresFromDocuments === undefined ? [] : [scoresFromDocuments])];
-    const syncsOf = (syncProviders: SportLeaguePageLeague['syncProviders']) => new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) },
+    const syncsOf = (syncProviders: SportLeaguePageLeague['syncProviders']) => new SportLeaguePageService({ ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) },
       now: () => new Date(),
       reader: { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: league({ syncProviders }), latestRuns: [], syncsRoster: false, readsBoxScores: false }) },
       webhooks: { isOn: () => false },
@@ -434,20 +434,20 @@ describe('SportLeaguePageService', () => {
 
   it('asks for the downloads of a league\'s rows only for the kinds whose documents cover a Season, and sends what it is answered on those rows (#3283)', async () => {
     const loaded = league({ syncProviders: pageSyncProviders(LOADED_PROVIDER) });
-    const downloadsOf = jest.fn((_asked: unknown) => Promise.resolve(new Map([[ProviderSyncKind.EVENTS, [ProviderDocumentDownload.SAMPLE]]])));
+    const downloadsOf = jest.fn((_asked: unknown) => Promise.resolve(new Map([[ProviderSyncKind.EVENTS, ProviderDocumentDownload.SAMPLE]])));
     const reader = { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: loaded, latestRuns: [], syncsRoster: true, readsBoxScores: false }) };
 
-    const syncs = await new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf }, now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSyncs('mlb');
+    const syncs = await new SportLeaguePageService({ ...noSeasonListCounts(), documentScopes: { downloadsOf }, now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSyncs('mlb');
 
     expect(downloadsOf).toHaveBeenCalledWith({ sportLeagueId: 'mlb', sportEventId: null, kinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.ROSTER] });
-    expect(syncs?.syncs.find((sync) => sync.kind === ProviderSyncKind.EVENTS)?.documentDownloads).toEqual([ProviderDocumentDownload.SAMPLE]);
+    expect(syncs?.syncs.find((sync) => sync.kind === ProviderSyncKind.EVENTS)?.documentDownload).toBe(ProviderDocumentDownload.SAMPLE);
   });
 
   it('asks for the downloads of an event\'s rows by the event, for its field and scores, and for none of a test event (#3283)', async () => {
     const loaded = league({ syncProviders: pageSyncProviders(LOADED_PROVIDER) });
-    const downloadsOf = jest.fn((_asked: unknown) => Promise.resolve(new Map([[ProviderSyncKind.SCORES, [ProviderDocumentDownload.LAST_LOADED]]])));
+    const downloadsOf = jest.fn((_asked: unknown) => Promise.resolve(new Map([[ProviderSyncKind.SCORES, ProviderDocumentDownload.LAST_LOADED]])));
     const pageOf = (event: SportLeaguePageEvent) => new SportLeaguePageService({ ...noSeasonListCounts(),
-      documentDownloads: { downloadsOf }, now: () => NOW, webhooks: { isOn: () => false },
+      documentScopes: { downloadsOf }, now: () => NOW, webhooks: { isOn: () => false },
       reader: { ...makeReader([]), readEventPageFacts: () => Promise.resolve(eventPageFacts({ league: loaded, event })) },
     }).getEventOverview(event.id);
 
@@ -456,14 +456,14 @@ describe('SportLeaguePageService', () => {
 
     expect(downloadsOf).toHaveBeenNthCalledWith(1, { sportLeagueId: 'mlb', sportEventId: 'e1', kinds: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] });
     expect(downloadsOf).toHaveBeenNthCalledWith(2, { sportLeagueId: 'mlb', sportEventId: 'e-test', kinds: [] });
-    expect(overview?.syncs.map((sync) => [sync.kind, sync.documentDownloads])).toEqual([[ProviderSyncKind.FIELD, []], [ProviderSyncKind.SCORES, [ProviderDocumentDownload.LAST_LOADED]]]);
+    expect(overview?.syncs.map((sync) => [sync.kind, sync.documentDownload])).toEqual([[ProviderSyncKind.FIELD, null], [ProviderSyncKind.SCORES, ProviderDocumentDownload.LAST_LOADED]]);
   });
 
   it('asks the switch nothing for a league no provider syncs, whose live scores are on the schedule', async () => {
     const isOn = jest.fn(() => true);
     const reader = { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: league({ syncProviders: [] }), latestRuns: [], syncsRoster: false, readsBoxScores: false }) };
 
-    const syncs = await new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn } }).listSyncs('mlb');
+    const syncs = await new SportLeaguePageService({ ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn } }).listSyncs('mlb');
 
     expect(syncs?.syncs.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.SCHEDULE);
     expect(isOn).not.toHaveBeenCalled();
@@ -476,7 +476,7 @@ describe('SportLeaguePageService', () => {
       isCurrent: false, readBySync: false, scheduleState: null, providerMappings: [], phases: [],
     });
     const reader = { ...makeReader([]), readSeasons: () => Promise.resolve([season('s2025', 2025), season('s2026', 2026)]) };
-    const seasons = await new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSeasons('mlb');
+    const seasons = await new SportLeaguePageService({ ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSeasons('mlb');
 
     expect(seasons?.seasons.map((each) => each.id)).toEqual(['s2026', 's2025']);
   });
@@ -502,7 +502,7 @@ describe('SportLeaguePageService', () => {
       readSlotEvents: (ids: readonly string[]) => { askedEvents.push([...ids]); return Promise.resolve([{ id: 'final', name: { name: 'Final', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: null }]); },
     };
     const list = await new SportLeaguePageService({
-      documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, reader, webhooks: { isOn: () => false },
+      documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, reader, webhooks: { isOn: () => false },
       // Four contests, one on both of the event's slots: counted once.
       eventContests: { findContestIdsOnSlots: async (ids) => { askedSlots.push([...ids]); return new Map([['semi', ['contest-1', 'contest-2']], ['last', ['contest-2', 'contest-3', 'contest-4']]]); } },
       findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map([['semi', 1]]), bySportEvent: new Map([['final', 2]]) }) },

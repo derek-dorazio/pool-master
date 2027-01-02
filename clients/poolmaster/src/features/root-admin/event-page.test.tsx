@@ -363,8 +363,8 @@ describe('Event page syncs', () => {
   const syncedOverview = eventOverview({
     syncHealth: 'OK',
     syncs: [
-      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownloads: [], lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
-      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownloads: [], lastRun: null },
+      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownload: null, lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
+      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownload: null, lastRun: null },
     ],
   });
 
@@ -411,7 +411,7 @@ describe('Event page syncs', () => {
   it('leads a sync run by loaded documents to the load screen for this event, with its last loaded document to start from', async () => {
     const overview = eventOverview({
       syncHealth: 'OK',
-      syncs: [{ kind: 'FIELD', health: 'OK', mode: 'ON_LOAD', offReason: null, providerName: 'Poolmaster documents', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, documentDownloads: ['LAST_LOADED'], lastRun: null }],
+      syncs: [{ kind: 'FIELD', health: 'OK', mode: 'ON_LOAD', offReason: null, providerName: 'Poolmaster documents', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, documentDownload: 'LAST_LOADED', lastRun: null }],
     });
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ syncKinds: [] }), overview, synced: true });
 

@@ -37,12 +37,12 @@ export interface SportLeagueSync {
   /** How long its provider league may go between loads of it while an event is in play, in minutes (#3282); null where none is set. */
   expectedGapMinutes: number | null;
   /**
-   * The document downloads this row offers (#3283): where its row offers a load and names all the
+   * The one document this row offers to download (#3283): where its row offers a load and names all the
    * document's scope needs (a league's row does for a kind whose documents cover a Season; a kind
    * whose documents cover one event needs an event's row), the last loaded document once one is
-   * loaded for that scope, and a sample until then. Empty everywhere else.
+   * loaded for that scope, and a sample until then. Null everywhere else.
    */
-  documentDownloads: readonly ProviderDocumentDownload[];
+  documentDownload: ProviderDocumentDownload | null;
   lastRun: SportLeagueSyncLastRun | null;
 }
 
