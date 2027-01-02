@@ -8,6 +8,7 @@ import type { PrismaClient } from '@prisma/client';
 import { BackgroundJobStatus, ParticipantType, ProviderSyncFindingReason, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
+import { PrismaJobItemRepository } from '../../../packages/core-api/src/adapters/prisma-job-item-repository';
 import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { DueRowClaims } from '../../../packages/core-api/src/adapters/due-row-claims';
 import { PrismaRemapCatalogRepository } from '../../../packages/core-api/src/adapters/prisma-remap-catalog-repository';
@@ -46,7 +47,7 @@ function remapRowsOver(double: RemapTables, reads: Partial<ProviderRemapRowsDeps
     definitionMappings: new PrismaProviderDefinitionMappingRepository(asOwnerClient<'ingestion'>(double)),
     providers: { findLeaguesToCall: jest.fn().mockResolvedValue(new Map()) },
     overrides: new PrismaAdminOverrideRepository(asOwnerClient<'adminOverrides'>(double), { sportEvent: jest.fn(), sportLeagueSeason: jest.fn(), participantsForOverrides: jest.fn() }),
-    jobs: new PrismaBackgroundJobRepository(asOwnerClient<'jobQueue'>(double), new DueRowClaims(asAppClient({})), TEST_TUNING.jobs, backgroundJobTypeDefinitions),
+    jobs: new PrismaBackgroundJobRepository(asOwnerClient<'jobQueue'>(double), new DueRowClaims(asAppClient({})), TEST_TUNING.jobs, backgroundJobTypeDefinitions, new PrismaJobItemRepository(asOwnerClient<'jobQueue'>(double), new DueRowClaims(asAppClient({})), TEST_TUNING.jobs)),
     ...reads,
   });
 }

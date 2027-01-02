@@ -697,6 +697,34 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     type is the literal `true`: a type that is not safe does not compile, and the runner has no path
     for one. The first that is not widens the type, builds that path, and comes to architecture
     review with its reason (`workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+- **One cause on one subject is one job, and a set of subjects under it is its items** (#4476,
+  #4552). Work for the same cause on the same subject is one job: a Season slot that finished is
+  one settle job, and each contest covering it is a **job item** (`JobItem`, a row of `job_items`),
+  not a job of its own. A split into more job types is kept only for a real difference in who does
+  the work, when, or what happens on failure. Whether a timed sweep's jobs become one job with items
+  is a cost check for that sweep, not a flat rule.
+  - **Three steps, and the runner owns them.** A type whose items run together
+    (`BackgroundJobTypeDefinition.itemsRun`) registers `{ list, item, close? }` (`WithItems`, in
+    `modules/background-jobs/job-with-items.ts`). `list` names the items once, and the set is fixed
+    there; each item then runs `item` in a unit of work of its own, in the item slots, with its own
+    lease, tries and waits; when every item has ended the runner closes the job. The job's `step`
+    (`BackgroundJobStep`) says where it is, and only the claim (`jobDueFor` in `DueRowClaims`) reads it.
+  - **An item never writes a job's row and never lists items.** It answers what it did, the jobs
+    it queues (`JobItemQueues`) or that it waits (`JobItemWait`), and the runner writes the item's
+    end. Items have no items.
+  - **Nothing reads the items to work out a job's end.** The runner writes the end once, at the
+    close, from one grouped count of the job's own items (`jobEndOfItems`): every item done is
+    completed, some failed is completed with item errors, every one failed is failed. There is no
+    counter on the job that items raise, and no reader works the end out from item rows.
+  - **One try mechanism.** Jobs and items share `JobTries` (what a throw, a wait, a lapsed lease
+    and a permanent failure do); a second copy of those rules is refused in review.
+  - **Every wait has a stated end, held by a type.** An item that waits answers `JobItemWait`,
+    which carries when the wait ends and the words the item fails with then ("The contest never
+    went live"): a wait with no end does not compile, and the runner, not the handler, fails the
+    item at that end. The bound is a product value beside the rule it belongs to
+    (`contest-status.ts`), not environment tuning.
+  - **A close may run twice.** A lapsed lease or a throw runs it again, so a handler's `close`
+    is safe to repeat, like every handler.
 - **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
   one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
   answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
@@ -850,7 +878,7 @@ family, never by finding guards scattered through the code:
   default round count, round labels and round-name arrays, period layouts, pick'em and
   shoot-out flags, contest types and scoring definitions. Each is a model column or row in
   the league model plan, and the slice that owns it deletes it from the registry
-  (`scripts/retired-names.json` names the owner of each). Until then **nothing is added**: no
+  (its retired names entry, in `scripts/retired-names.json` or a ticket's file in `scripts/retired-names/`, names the owner of each). Until then **nothing is added**: no
   `SportDefinition` field and no new export from the folder (`rules:check:sport-registry-frozen`
   fails on either), and no new reader of a retired one (`rules:check:retired-names`). A fact a
   new feature needs about a sport or league goes in the model and comes from the API. What a
@@ -1454,8 +1482,10 @@ when it answers and roll back together when it throws, so no failure leaves half
   place for follow-up work before a commit (§4 *Follow-up work is a domain event handler*), and a
   second use of it goes to an architecture review first (`workflow-rules.md` §2 *Architecture review
   before a cross-cutting change*).
-- **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
-  an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
+- **Independent subjects of one job are its items, each in a unit of work of its own** (§4 *One
+  cause on one subject is one job, and a set of subjects under it is its items*, #4552; before it,
+  a job queued one job each, #3069); a loop never catches an item's error and carries on writing.
+  `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.

@@ -45,7 +45,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | A list route with no query-scaling test (statements counted for 2 rows and 20) | `rules:check:query-scaling` |
 | An app query on a growing table that no index can serve | the integration run's index check (`rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*) |
 | A route running more than 26 queries per request | the functional suite's query budget check (`rules/testing-rules.md` §6 *Backend Functional API Tests*) |
-| A new use of a name a plan retired (the registry's round labels, `eventSeries`, `IngestionFeedType`…) | `rules:check:retired-names` (`scripts/retired-names.json`) |
+| A new use of a name a plan retired (the registry's round labels, `eventSeries`, `IngestionFeedType`…) | `rules:check:retired-names` (`scripts/retired-names/`, and the old `scripts/retired-names.json`) |
 | A new field or export in the frozen sport registry | `rules:check:sport-registry-frozen` |
 | A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts (a whole `Record<Sport, …>` passes: the compiler asks it for every sport) | `poolmaster/no-clock-year-or-league-tables` (ESLint, no list; a marker never excuses a table) |
 | A web import of anything but the contract (`@poolmaster/shared*`, `@poolmaster/core-api*`, an undeclared package, or a relative path into another package), or a contract import of the shared package, the API or a path outside the contract | `no-restricted-imports`, `import-x/no-extraneous-dependencies` and `import-x/no-relative-packages` (ESLint, no list, no exception) |
@@ -644,7 +644,7 @@ every review of a ticketed slice also reads the ticket against the whole branch:
    merged branch, not the diff (`git grep -nw <name>` over production source, tests, e2e,
    scripts and docs). A hit that is not a migration or a deliberate historical note is a
    leftover: blocking when the slice owns it, a linked ticket when a later slice does. The
-   name's entry in `scripts/retired-names.json` is lowered or deleted in the same PR, which
+   name's entry in its retired names file is lowered or deleted in the same PR, which
    `rules:check:retired-names` enforces once the count drops.
 4. **The fact is not now held twice.** When the slice moves a fact into the model, search for
    the old computation by what it computes, not by its name (§9 item 5), so a copy under

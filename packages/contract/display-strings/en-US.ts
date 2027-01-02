@@ -1277,7 +1277,6 @@ export const enUS = {
       CONTEST_SETTLED_EMAILS: 'Results',
       CONTEST_EVENT_CHANGED_EMAILS: 'Event changed',
       SETTLE_SLOT_CONTESTS: 'Settle a slot\'s contests',
-      SETTLE_CONTEST: 'Settle contest',
       RESETTLE_SLOT_CONTESTS: 'Re-settle a slot\'s contests',
       RESETTLE_CONTEST: 'Re-settle contest',
       CLOSE_RESETTLED_SLOT_FINDINGS: 'Close a re-settled slot\'s findings',
@@ -1354,9 +1353,25 @@ export const enUS = {
       NEEDS_ADMIN: 'Needs a root admin',
       NEXT_RUN_REPLACES: 'The next run replaces it',
     },
-    BackgroundJobItemKind: {
+    JobItemKind: {
       NONE: 'No items',
       PART: 'Parts',
+      CONTEST: 'Contests',
+    },
+    BackgroundJobStep: {
+      LIST: 'Listing its items',
+      ITEMS: 'Waiting on its items',
+      CLOSE: 'Closing',
+    },
+    JobItemStatus: {
+      QUEUED: 'Queued',
+      RUNNING: 'Running',
+      SUCCEEDED: 'Done',
+      FAILED: 'Failed',
+    },
+    JobItemsRun: {
+      TOGETHER: 'Together',
+      IN_TURN: 'In turn',
     },
     BackgroundJobRerunBy: {
       QUEUE: 'The queue',

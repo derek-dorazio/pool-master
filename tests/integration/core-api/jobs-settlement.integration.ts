@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 /**
  * The settlement jobs run twice (rules/testing-rules.md §8A): a season of two weeks is settled
  * and re-settled through the app's own routes and job runner, then each job that ran is queued
@@ -5,7 +6,8 @@
  * docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim each test holds the job to.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, EmailSubjectKind, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
+import { Prisma } from '@prisma/client';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailSubjectKind, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
 import { createEmailOutbox, EMAIL_SETTINGS, type EmailService } from '../../../packages/core-api/src/modules/email';
 import { QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
@@ -19,7 +21,7 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, drainBackgroundJobs, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, drainBackgroundJobs, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { correctResult, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -36,22 +38,102 @@ beforeEach(() => cleanupTestData());
 const resultsEmails = (contestId: string) => getPrisma().emailMessage.count({ where: { contestId, templateKey: EmailTemplateKey.CONTEST_RESULTS } });
 
 describe('SETTLE_SLOT_CONTESTS job', () => {
-  it('[run-twice] queued again after its slot settled, it queues no second contest job and settles nothing more', async () => {
-    await seasonSettled();
-
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, {});
-  });
-});
-
-describe('SETTLE_CONTEST job', () => {
-  it('[run-twice] queued again for a settled contest, it freezes no second standings row, moves no status and queues no second results email', async () => {
+  it('[run-twice] queued again after its slot settled, its list finds no contest left to settle: it lists no item, freezes no second standings row, moves no status and queues no second results email', async () => {
     const season = await seasonSettled();
     await expect(resultsEmails(season.contest.id)).resolves.toBeGreaterThan(0);
 
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_CONTEST, {});
+    const copies = await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, {});
+
+    // The contest is COMPLETED, so the second run's list leaves it out: the copy has no item and changed nothing.
+    const again = await getPrisma().backgroundJob.findMany({ where: { id: { in: copies.map((copy) => copy.id) } }, select: { step: true, itemCount: true, changedCount: true, _count: { select: { items: true } } } });
+    expect(again.length).toBeGreaterThan(0);
+    expect(again).toEqual(again.map(() => ({ step: 'CLOSE', itemCount: 0, changedCount: 0, _count: { items: 0 } })));
   });
 });
 
+
+describe('SETTLE_SLOT_CONTESTS job, stopped part way (#4552)', () => {
+  /**
+   * The season's last week completed with its jobs still queued, and the stop points a task can
+   * reach in its slot's settle, each left as that task leaves the tables: the contract suite holds
+   * the delivery port to these states.
+   */
+  async function lastWeekCompleted() {
+    const prisma = getPrisma();
+    const season = await seasonPlayed();
+    await season.completeWeek(season.week1);
+    await season.completeWeek(season.week2, { runJobs: false });
+    const job = await prisma.backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } });
+    const lapsed = new Date(Date.now() - 60_000);
+    const contest = await prisma.contest.findUniqueOrThrow({ where: { id: season.contest.id }, select: { id: true, name: true } });
+    /** Its list committed: one item, the contest, and the job waiting on it. */
+    const listCommitted = async () => {
+      await prisma.backgroundJob.update({ where: { id: job.id }, data: { status: BackgroundJobStatus.RUNNING, step: 'ITEMS', itemCount: 1, attempts: 0, startedAt: new Date(), leaseUntil: null, dedupeKey: null } });
+      return prisma.jobItem.create({ data: { jobId: job.id, subjectKind: 'CONTEST', subjectId: contest.id, name: contest.name } });
+    };
+    /**
+     * Its one item's unit of work committed, settling the contest, and no close yet: the whole job
+     * run by the app, then the job's row put back to where it waited on its items. A close commits
+     * the job's end with everything else it writes, so a close that stopped leaves the same rows.
+     */
+    const itemDone = async () => {
+      await drainBackgroundJobs();
+      await prisma.backgroundJob.update({ where: { id: job.id }, data: { status: BackgroundJobStatus.RUNNING, step: 'ITEMS', completedAt: null, leaseUntil: null, changedCount: null, itemErrorCount: 0, result: Prisma.DbNull } });
+    };
+    const stops = {
+      'after its list committed': async () => { await listCommitted(); },
+      'during an item, whose lease then ended': async () => {
+        const item = await listCommitted();
+        await prisma.jobItem.update({ where: { id: item.id }, data: { status: 'RUNNING', attempts: 1, startedAt: lapsed, leaseUntil: lapsed } });
+      },
+      'after its last item, before its close': itemDone,
+      'during its close, whose lease then ended': async () => {
+        await itemDone();
+        await prisma.backgroundJob.update({ where: { id: job.id }, data: { step: 'CLOSE', attempts: 1, leaseUntil: lapsed } });
+      },
+    };
+    return { season, jobId: job.id, stops };
+  }
+  type StopPoint = keyof Awaited<ReturnType<typeof lastWeekCompleted>>['stops'];
+
+  it.each<StopPoint>(['after its list committed', 'during an item, whose lease then ended', 'after its last item, before its close', 'during its close, whose lease then ended'])(
+    '[stopped-halfway] a task that stopped %s leaves the job to the next task, which finishes it: the contest is settled once, told of its results once, and the job ends Done',
+    async (stop) => {
+      const { season, jobId, stops } = await lastWeekCompleted();
+      await stops[stop]();
+
+      await drainBackgroundJobs();
+
+      const prisma = getPrisma();
+      const settled = await season.settled();
+      expect([settled.contestStatus, settled.slotStandings.length, settled.totals.length]).toEqual([ContestStatus.COMPLETED, 2, 1]);
+      await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_SETTLED_EMAILS, payload: { path: ['contestId'], equals: season.contest.id } } })).resolves.toBe(1);
+      await expect(prisma.backgroundJob.findUniqueOrThrow({ where: { id: jobId }, select: { status: true, step: true, itemCount: true, itemErrorCount: true, changedCount: true } }))
+        .resolves.toEqual({ status: BackgroundJobStatus.SUCCEEDED, step: 'CLOSE', itemCount: 1, itemErrorCount: 0, changedCount: 2 });
+      await expect(prisma.jobItem.findMany({ where: { jobId }, select: { status: true, subjectId: true } })).resolves.toEqual([{ status: 'SUCCEEDED', subjectId: season.contest.id }]);
+    },
+  );
+
+  it('a contest whose item failed for good stays unsettled and its job ends Failed, and a root admin\'s Re-settle of the slot then settles it: the way to settle it until a failed item can be retried (#4495)', async () => {
+    const { season, jobId, stops } = await lastWeekCompleted();
+    const prisma = getPrisma();
+    await stops['after its list committed']();
+    await prisma.jobItem.updateMany({ where: { jobId }, data: { status: 'FAILED', attempts: 4, completedAt: new Date(), errorType: 'OTHER', lastError: 'connection lost' } });
+    await drainBackgroundJobs();
+    await expect(prisma.backgroundJob.findUniqueOrThrow({ where: { id: jobId }, select: { status: true, itemCount: true, itemErrorCount: true } }))
+      .resolves.toEqual({ status: BackgroundJobStatus.FAILED, itemCount: 1, itemErrorCount: 1 });
+    expect((await season.settled()).slotStandings).toHaveLength(1);
+    const admin = await createTestUser({ displayName: 'Re-settle Admin', isRootAdmin: true });
+    const week2Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week2.input.contestSeasonSlotId));
+
+    const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week2Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
+    expect(res.statusCode).toBe(200);
+    await drainBackgroundJobs();
+
+    const settled = await season.settled();
+    expect([settled.contestStatus, settled.slotStandings.length, settled.totals.length]).toEqual([ContestStatus.COMPLETED, 2, 1]);
+  });
+});
 
 describe('RESETTLE_SLOT_CONTESTS job', () => {
   it('[run-twice] queued again after its contests were re-settled, the contest jobs it queues again settle nothing and send no second "Results corrected" email', async () => {
@@ -99,7 +181,7 @@ describe('CLOSE_RESETTLED_SLOT_FINDINGS job', () => {
   });
 });
 
-describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
+describe('SETTLE_SLOT_CONTESTS job, settling a week long after it finished', () => {
   /** The live standings over `email`, each job's handler in its job's scope (#3414). */
   function liveStandingsOver(email: EmailService, readConfig = () => EMAIL_SETTINGS.defaults('prod')) {
     return calledVia(createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),

@@ -8,6 +8,7 @@ export function backgroundJobRunnerTuning({ rerun, checkEvery, timeout, jobs }: 
     pollMs: checkEvery.queueMs,
     leaseMs: timeout.leaseMs,
     concurrency: jobs.concurrency,
+    itemConcurrency: jobs.itemConcurrency,
     shutdownGraceMs: jobs.shutdownGraceMs,
   };
 }
