@@ -100,12 +100,34 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     handler: handlers.listOfferingParticipants,
   });
 
+  fastify.get('/offerings/chosen-game-choices', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'Get the games a contest played on one chosen game can be set up on',
+      description:
+        'Purpose: which game to play a contest on, for Create contest\'s game picker once a preset of a contest type played on one chosen game is picked (CreateContestSetUpTypeDto.needsGame; #2050, #4655). Returns: the event\'s games such a contest of the preset can be played on now, the final\'s first, then by lock, in two lists: `games`, the ones to choose from, each with the contest name to suggest on it (#4681), and `usedGames`, the ones the league already has the preset\'s contest on, each with that contest, for which createContest refuses a second; the game to start on, the first of `games`; and, when the league has used every one, why none can be chosen. Detail: a game is offered when its slot is one the preset covers and takes such a contest, its lock is ahead and no period is scored; one with no lock yet is not listed. Another preset\'s contest on a game leaves it free. createContest stays the check. Don\'t use for: whether a contest type needs a game at all. Use getCreateContestSetUp. Whether the league can set up an event page\'s offer. Use getContestOfferingAtSlot. An event\'s schedule. Use getEventSchedule. Loads: the same reads however many games or contests: the template, the event, its games that can take the contest with their sides and no score, its field\'s team names, the Season\'s slots the preset covers, and the league\'s current contests. Commissioner only. 404 SPORT_EVENT_NOT_FOUND or CONTEST_CONFIG_TEMPLATE_NOT_FOUND; 409 SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED, as createContest; 422 CONTEST_CONFIGURATION_INVALID for a preset no longer offered, CONTEST_SQUARES_GAME_INVALID for one of a contest type not played on one game, CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH for another sport league\'s.',
+      operationId: 'getChosenGameChoices',
+      querystring: schemaRef('GetChosenGameChoicesQuery'),
+      response: {
+        200: schemaRef('ChosenGameChoicesResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.getChosenGameChoices,
+  });
+
   fastify.get('/offerings/at-slot', {
     schema: {
       tags: ['Contest Management'],
       summary: 'Get the league\'s contest already on a template\'s offering on one Season slot',
       description:
-        'Purpose: can this league set up the offer an event page names (one template on one Season slot), for its commissioner on Start, which shows View, the plan\'s limit or Set up (#2693). Returns: the league\'s current contest already on it, its contests of the type from other presets there, and the one reason the league cannot set it up (setUpRefusal, null when it can), by the rules createContest refuses by, the contest it already has first; squares on any one game of the slot count as that contest, though createContest takes another of its games. The offering is the template\'s starting on the slot, else the one covering it, and a contest is on it when it covers exactly its slots: a whole-playoff contest is not the Super Bowl\'s. Nothing and no refusal when the template has no offering on the slot now. Don\'t use for: everything a contest on an event can be. Use getCreateContestSetUp. Whether the offer\'s event takes contests yet. Use getEventPage. Moving a contest already in Set up to another start. Use listContestStarts. Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings by the event-level step, and for this template\'s offering on the slot alone one read of its event\'s matches without results (#3953, #3960), and the league\'s current contests; with a capped plan also the event and its championship year\'s sports leagues used.',
+        'Purpose: can this league set up the offer an event page names (one template on one Season slot), for its commissioner on Start, which shows View, the plan\'s limit or Set up (#2693). Returns: the league\'s current contest already on it, its contests of the type from other presets there, and the one reason the league cannot set it up (setUpRefusal, null when it can), by the rules createContest refuses by, the contest it already has first; squares are refused for it only once the league has them on every game of the slot still to lock. The offering is the template\'s starting on the slot, else the one covering it, and a contest is on it when it covers exactly its slots: a whole-playoff contest is not the Super Bowl\'s. Nothing and no refusal when the template has no offering on the slot now. Don\'t use for: everything a contest on an event can be. Use getCreateContestSetUp. Whether the offer\'s event takes contests yet. Use getEventPage. Moving a contest already in Set up to another start. Use listContestStarts. Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings by the event-level step, and for this template\'s offering on the slot alone one read of its event\'s matches without results (#3953, #3960), and the league\'s current contests; for squares the league already runs there also one of the slot\'s games still to lock, by id; with a capped plan also the event and its championship year\'s sports leagues used.',
       operationId: 'getContestOfferingAtSlot',
       querystring: schemaRef('GetContestOfferingAtSlotQuery'),
       response: {

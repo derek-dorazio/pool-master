@@ -28,7 +28,7 @@ type SettingUp = {
 
 /**
  * Set up, the one form (#3960): the chosen preset's rules and scoring to change, then the name,
- * which starts as the API suggests it. It waits for the preset's rules, and for a contest made on
+ * which starts as the API suggests it for the chosen game, else for the start. It waits for the preset's rules, and for a contest made on
  * one game, for the games.
  */
 export function CreateContestRulesSection({ sportEventId, templateId, ...settingUp }: SettingUp & { sportEventId: string; templateId: string }) {
@@ -53,19 +53,31 @@ function PresetState({ templateId, waiting, ...settingUp }: SettingUp & {
       {(preset) => {
         if (preset === null) return null;
         if (!settingUp.type.needsGame) return <CreateContestForm {...settingUp} games={null} preset={preset} />;
-        return <SquaresGamesState sportEventId={settingUp.event.id}>{(games) => <CreateContestForm {...settingUp} games={games} preset={preset} />}</SquaresGamesState>;
+        return (
+          <SquaresGamesState leagueCode={settingUp.league.leagueCode} leagueId={settingUp.league.id} sportEventId={settingUp.event.id} templateId={templateId}>
+            {(games) => <CreateContestForm {...settingUp} games={games} preset={preset} />}
+          </SquaresGamesState>
+        );
       }}
     </QueryState>
   );
 }
 
-/** The game a contest is made on, for a format that needs one. */
-function gamePart(games: SquaresGames | null): ContestFormPart<{ sportEventRoundMatchGameId?: string }> {
+/**
+ * The game a contest is made on, for a format that needs one. It holds the contest's name too, drawn
+ * with the name part: choosing a game proposes the API's name for it until the person types one (#4681).
+ */
+function gamePart(games: SquaresGames | null, name: string): ContestFormPart<{ sportEventRoundMatchGameId?: string }> {
   if (games === null) return contestFormPart({ shape: {}, values: {}, fields: () => [], said: () => ({}) });
   return contestFormPart({
-    shape: { sportEventRoundMatchGameId: zCreateContestRequest.shape.sportEventRoundMatchGameId.unwrap() },
-    values: { sportEventRoundMatchGameId: games.defaultGameId },
-    fields: (field) => [field.select('sportEventRoundMatchGameId', { label: displayString('page.contests.squaresGame'), helperText: displayString('page.contests.squaresGameHelp'), options: games.options })],
+    shape: { name: zCreateContestRequest.shape.name, sportEventRoundMatchGameId: zCreateContestRequest.shape.sportEventRoundMatchGameId.unwrap() },
+    values: { name, sportEventRoundMatchGameId: games.defaultGameId },
+    fields: (field) => [field.select('sportEventRoundMatchGameId', {
+      label: displayString('page.contests.squaresGame'),
+      helperText: displayString('page.contests.squaresGameHelp'),
+      options: games.options,
+      proposes: { field: 'name', from: games.options.map((game) => ({ when: game.value, value: game.suggestedName })) },
+    })],
     said: (checked) => checked,
   });
 }
@@ -75,7 +87,9 @@ function CreateContestForm({ changeRefusal, event, games, league, preset, start,
   const navigate = useNavigate();
   const [previewed, setPreviewed] = useState<Record<string, unknown> | null>(null);
   const vocabulary = sportVocabulary(event.sport);
-  const game = gamePart(games);
+  const startingGame = games?.options.find((option) => option.value === games.defaultGameId);
+  const suggestedName = (startingGame ?? start).suggestedName;
+  const game = gamePart(games, suggestedName);
   const setup = contestSetupPart({
     byeCountsAsWin: preset.byeCountsAsWin,
     configuration: preset.configuration,
@@ -90,7 +104,7 @@ function CreateContestForm({ changeRefusal, event, games, league, preset, start,
     },
     scoring: { contestFormat: preset.contestFormat, vocabulary },
   });
-  const name = contestNamePart(start.suggestedName, setup);
+  const name = contestNamePart(suggestedName, setup);
   const form = joinFormParts(joinFormParts(game, setup), name);
   const typed = previewed === null ? null : form.read(previewed);
   return (

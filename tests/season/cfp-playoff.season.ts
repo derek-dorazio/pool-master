@@ -16,14 +16,13 @@ import {
   getSeasonSlotBracketSeats,
   getSquaresBoard,
   listEventParticipants,
-  listEventSquaresGames,
   runContestDraw,
   setSeasonSlotBracketSeats,
   setSeasonSlotWindow,
   updateIngestionSchedule,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitOpenFinding, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot, survivorEndedOnFirstSlot } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitOpenFinding, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot, survivorEndedOnFirstSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
@@ -127,8 +126,7 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   if (!eventId || !event || event.status === 'DRAFT') throw new Error(`The playoff was never released (${JSON.stringify(events.map((each) => [each.name, each.status]))})`);
 
   const cast = await seasonCast(active, 'Season Suite Playoff');
-  const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: cast[0].commissioner.client, path: { eventId } }), 'List the squares games');
-  if (squaresGameId === null) throw new Error('The playoff offers no squares game');
+  const { defaultGameId: squaresGameId } = await chosenGames(cast[0].commissioner.client, cast[0].leagueId, league.id, 'cfp-squares', eventId);
 
   // Every contest type the playoff offers, set up in both leagues on the one event.
   const plays: LeaguePlay[] = [];

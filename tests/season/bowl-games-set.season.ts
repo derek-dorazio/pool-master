@@ -7,12 +7,12 @@
  * sweepstakes whose dealt team's bowl win scores 1 (#2225), the bowls being a slate of one-off
  * games. The league's reference rows (its BOWLS slot and the bowls' setups) are the migrations' own.
  */
-import { getContest, getEvent, getEventSchedule, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, listEventSquaresGames, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventSchedule, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
 import { must, SEASON_DATABASE_URL } from './harness';
-import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
+import { chosenGames, contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 import { openedLineupBoard } from '../support/opened-lineups';
@@ -69,8 +69,7 @@ test('releases the bowls event though its unseeded field fills none of the leagu
   expect(picked.games.every((game) => game.pick !== null)).toBe(true);
 
   // --- Squares on one bowl game ---------------------------------------------------------------------
-  const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: commissioner.client, path: { eventId } }), 'List the squares games');
-  if (squaresGameId === null) throw new Error('The bowls offer no squares game');
+  const { defaultGameId: squaresGameId } = await chosenGames(commissioner.client, north.leagueId, sportLeagueId, 'bowls-squares', eventId);
   expect((await contestFromSetup(commissioner.client, north.leagueId, sportLeagueId, 'bowls-squares', [eventId], 'Bowl Squares', { squaresGameId })).status).toBe(ContestStatus.OPEN);
 
   // --- A sweepstakes: the draw deals each entry one bowl team ---------------------------------------

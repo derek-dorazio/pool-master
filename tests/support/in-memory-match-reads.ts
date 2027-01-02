@@ -18,7 +18,7 @@ export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
-  | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
+  | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findSquaresGameIdsInSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent'
@@ -56,6 +56,8 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
     findSquaresGames: async (sportEventId, now) => squaresGames([sportEventId], now),
     findSquaresGameSlot: async (sportEventIds, gameId, now) =>
       (await squaresGames(sportEventIds, now)).find(({ game }) => game.id === gameId)?.match.slot.seasonSlotId ?? null,
+    findSquaresGameIdsInSlot: async (sportEventId, seasonSlotId, now) =>
+      (await squaresGames([sportEventId], now)).flatMap(({ game, match }) => (match.slot.seasonSlotId === seasonSlotId ? [game.id] : [])).sort(),
     findNextSquaresLocks: async (sportEventIds, now) => {
       const games = (await squaresGames(sportEventIds, now)).map(({ game }) => game);
       return [...new Set(games.map((game) => game.sportEventId))].sort().map((sportEventId) => ({

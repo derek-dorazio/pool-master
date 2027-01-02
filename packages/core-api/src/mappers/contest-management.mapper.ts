@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, CreateContestSetUpResponse, CreateContestSetUpStartDto, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ChosenGameChoicesResponse, ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, CreateContestSetUpResponse, CreateContestSetUpStartDto, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestScoringBounds,
@@ -6,12 +6,17 @@ import {
   ContestType,
   ContestEventGroupOrder,
   explicitOrderValues,
+  gameKickoffOf,
+  gameScheduleNaming,
   getSportDefinition,
+  homeAwayOf,
   isParticipantScoring,
   isPickEmScoring,
   ScoringDefinition,
   type CheckTimes,
   type ContestConfigTemplate,
+  type ChosenGameChoices,
+  type SquaresGameChoice,
   type TemplateChoice,
   type ContestRules,
   type ContestScoring,
@@ -92,6 +97,29 @@ export function mapContestTemplateChoiceDto(
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(template.typeDefinition),
     tiebreaker: template.tiebreaker,
+  };
+}
+
+/** A Game a contest can be played on, with its kickoff (`gameKickoffOf`), its round and who plays where. */
+function toChosenGameDto({ game, match }: SquaresGameChoice): ChosenGameChoicesResponse['games'][number]['game'] {
+  const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
+  return {
+    sportEventRoundMatchGameId: game.id,
+    gameNumber: game.gameNumber,
+    scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
+    roundNumber: match.roundNumber,
+    isNeutralSite,
+    sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
+  };
+}
+
+/** The Games a contest can be played on (#4655): the free ones with the name each suggests, and the used ones with the league's contest on each. */
+export function toChosenGameChoicesResponse({ games, usedGames, defaultGameId, setUpRefusal }: ChosenGameChoices): ChosenGameChoicesResponse {
+  return {
+    games: games.map((choice) => ({ game: toChosenGameDto(choice), suggestedName: choice.suggestedName })),
+    usedGames: usedGames.map((used) => ({ game: toChosenGameDto(used), existingContestId: used.existingContestId })),
+    defaultSportEventRoundMatchGameId: defaultGameId,
+    setUpRefusal,
   };
 }
 

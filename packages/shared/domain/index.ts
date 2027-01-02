@@ -54,6 +54,7 @@ export * from './field-ordering';
 export * from './opening-round';
 export * from './round-progress';
 export * from './sport-event-contests';
+export * from './chosen-game-choices';
 export * from './contest-already-running';
 export * from './email-delivery';
 export * from './email-subject';

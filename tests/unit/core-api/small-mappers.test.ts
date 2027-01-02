@@ -53,7 +53,8 @@ import {
   mapSportToDto,
   toSeasonSlotStartResponse,
 } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
-import { mapMatchGameToDto, mapSportEventRoundMatchToDto, toGameResultDto, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
+import { toChosenGameChoicesResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { mapMatchGameToDto, mapSportEventRoundMatchToDto, toGameResultDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
 import { toLiveSurvivorPick } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
@@ -277,7 +278,7 @@ describe('one game on every answer that carries it', () => {
     const row = played(isNeutralSite);
     const game = expectDefined(row.games[0]);
     const schedule = mapSportEventRoundMatchToDto(row);
-    const choice = expectDefined(toSquaresGameChoicesResponse([{ game, match: row }]).games[0]);
+    const choice = expectDefined(toChosenGameChoicesResponse({ games: [{ game, match: row, suggestedName: 'Final Squares' }], usedGames: [], defaultGameId: null, setUpRefusal: null }).games[0]).game;
     const board = mapMatchGameToDto(game, row);
     const week = weekGameSidesOf(row)(() => null);
 

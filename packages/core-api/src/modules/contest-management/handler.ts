@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingParticipantsQuery, type GetCreateContestSetUpQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
-import { toContestEventListResponse, toCreateContestSetUpResponse, toContestOfferingParticipantListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
+import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetChosenGameChoicesQuery, type GetContestOfferingAtSlotQuery, type ListContestOfferingParticipantsQuery, type GetCreateContestSetUpQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import { toChosenGameChoicesResponse, toContestEventListResponse, toCreateContestSetUpResponse, toContestOfferingParticipantListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
 import {
@@ -20,6 +20,7 @@ export function createContestManagementHandlers(
     listContestEvents,
     getCreateContestSetUp,
     listOfferingParticipants,
+    getChosenGameChoices,
     getOfferingAtSlot,
     listContestStarts,
     getContest,
@@ -75,6 +76,18 @@ export function createContestManagementHandlers(
     const participants = await contestManagementService.listOfferingParticipants(request.params.id, { sportEventId, seasonSlotIds });
     logger.info({ leagueId: request.params.id, sportEventId, participantCount: participants.length }, 'contest management offering participants route completed');
     return reply.send(toContestOfferingParticipantListResponse(participants));
+  }
+
+  async function getChosenGameChoices(
+    request: FastifyRequest<{ Params: { id: string }; Querystring: GetChosenGameChoicesQuery }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const logger = createRequestContextLogger(request);
+    const { sportEventId, templateId } = request.query;
+    logger.debug({ leagueId: request.params.id, sportEventId, templateId }, 'contest management game choices route start');
+    const choices = await contestManagementService.chosenGameChoices({ leagueId: request.params.id, sportEventId, templateId });
+    logger.info({ leagueId: request.params.id, sportEventId, templateId, gameCount: choices.games.length, usedGameCount: choices.usedGames.length, setUpRefusal: choices.setUpRefusal }, 'contest management game choices route completed');
+    return reply.send(toChosenGameChoicesResponse(choices));
   }
 
   async function getOfferingAtSlot(

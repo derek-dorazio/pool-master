@@ -390,6 +390,22 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findSquaresGameIdsInSlot', () => {
+      it('answers the ids of the slot\'s Games a squares contest can be played on, leaving out one that has locked, one played, one with a quarter scored, another slot\'s and another event\'s', async () => {
+        const { w, mine, theirs, open, final } = await squaresWorld();
+        const [openMatch, finalMatch] = [await matchOf(w, mine.event, open), await matchOf(w, mine.event, final)];
+        const openIn = async (seasonSlotId: string, now: Date) => (await w.matches.findSquaresGames(mine.event, now)).filter(({ match }) => match.slot.seasonSlotId === seasonSlotId).map(({ game }) => game.id);
+
+        for (const slot of [openMatch.slot.seasonSlotId, finalMatch.slot.seasonSlotId]) {
+          expect(await w.matches.findSquaresGameIdsInSlot(mine.event, slot, at(8.5))).toEqual(await openIn(slot, at(8.5)));
+        }
+        expect(await w.matches.findSquaresGameIdsInSlot(mine.event, openMatch.slot.seasonSlotId, at(8.5))).toContain(openMatch.games[0].id);
+        expect(await w.matches.findSquaresGameIdsInSlot(mine.event, openMatch.slot.seasonSlotId, at(9))).not.toContain(openMatch.games[0].id);
+        expect(await w.matches.findSquaresGameIdsInSlot(theirs.event, openMatch.slot.seasonSlotId, at(8.5))).not.toContain(openMatch.games[0].id);
+        expect(await w.matches.findSquaresGameIdsInSlot(mine.event, randomUUID(), at(1))).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findNextSquaresLocks', () => {
       it('answers each event\'s soonest lock among the Games a squares contest can still be played on, by event id, and nothing for an event with none left or for no events', async () => {
         const { w, mine, theirs } = await squaresWorld();

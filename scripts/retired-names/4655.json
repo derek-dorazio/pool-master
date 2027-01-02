@@ -1,0 +1,14 @@
+{
+  "$owners": {
+    "listEventSquaresGames": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "SquaresGameChoicesResponse": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "SquaresGameChoiceDto": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "listSquaresGameChoices": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "useSquaresGameChoices": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league"
+  },
+  "listEventSquaresGames": 0,
+  "SquaresGameChoicesResponse": 0,
+  "SquaresGameChoiceDto": 0,
+  "listSquaresGameChoices": 0,
+  "useSquaresGameChoices": 0
+}

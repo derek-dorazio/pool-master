@@ -15,10 +15,9 @@ import {
   type SportEventRoundMatchGame,
   type SportEventRoundMatchStructure,
   type SportEventRoundSlot,
-  type SquaresGameChoice,
   homeAwayOf,
 } from '@poolmaster/shared/domain';
-import type { GameResultDto, SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchupsResponse, SportEventRoundSlotDto, SquaresGameChoicesResponse } from '@poolmaster/shared/dto/bracket.dto';
+import type { GameResultDto, SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchupsResponse, SportEventRoundSlotDto } from '@poolmaster/shared/dto/bracket.dto';
 import type { RoundMatchup } from '../modules/events/bracket-reseed';
 
 /** A match for the wire as it is scheduled, with who won it: no score, which is read one Game at a time (`toGameResultDto`). */
@@ -96,24 +95,6 @@ function toGameSideResults(game: SportEventRoundMatchGame, results: SportEventRo
 /** The slot a round is played in, for the wire (#2006): its series length and pairing stay server-side. */
 export function mapRoundSlotToDto({ seasonSlotId, name, slotKind, weekNumber, periods }: SportEventRoundSlot): SportEventRoundSlotDto {
   return { seasonSlotId, name, slotKind, weekNumber, periods: periods === null ? null : { unit: periods.unit, count: periods.count } };
-}
-
-/** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`), its round and who plays where; the first is the default. */
-export function toSquaresGameChoicesResponse(choices: readonly SquaresGameChoice[]): SquaresGameChoicesResponse {
-  return {
-    games: choices.map(({ game, match }) => {
-      const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
-      return {
-        sportEventRoundMatchGameId: game.id,
-        gameNumber: game.gameNumber,
-        scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-        roundNumber: match.roundNumber,
-        isNeutralSite,
-        sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
-      };
-    }),
-    defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,
-  };
 }
 
 /** A reseeded round's proposed matchups, each match's sides as the admin would set them. */

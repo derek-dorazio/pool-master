@@ -5,9 +5,9 @@
  * each round's games from the last round's winners. The better seed hosts and wins every game. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/contract/sdk';
+import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, survivorEndedOnFirstSlot } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, survivorEndedOnFirstSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NflWorld, type NflGameRow, type NflTeam } from './world/nfl-world';
@@ -104,11 +104,7 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   }
   // Squares opens on the Super Bowl from the start: its one match takes the kickoff the vendor posted
   // before its teams are known, so its Game has a lock and is the default, the final's coming first (#3252).
-  const squaresGames = await must(listEventSquaresGames({ client: cast[0].commissioner.client, path: { eventId: playoffEventId } }), 'List the squares games');
-  const squaresGameId = squaresGames.defaultSportEventRoundMatchGameId;
-  if (squaresGameId === null) throw new Error('The playoffs offer no squares game');
-  expect(squaresGames.games.length).toBeGreaterThan(0);
-  const [superBowlChoice] = squaresGames.games;
+  const { defaultGameId: squaresGameId, games: [{ game: superBowlChoice }] } = await chosenGames(cast[0].commissioner.client, cast[0].leagueId, league.id, 'nfl-squares', playoffEventId);
   expect([superBowlChoice.sportEventRoundMatchGameId, superBowlChoice.scheduledDate, superBowlChoice.roundNumber, superBowlChoice.sides.map((side) => side.sportEventParticipantId)])
     .toEqual([squaresGameId, superBowlKickoff.toISOString(), postseason.length, [null, null]]);
 

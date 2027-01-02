@@ -339,7 +339,7 @@ export interface SportEventRoundMatchRepository {
    * Due: a Game's lock passes: the lock is a time no status holds, and no squares contest can be made on the Game from then.
    *
    * Don't use for: only when the next one locks (use `findNextSquaresLocks`); whether one named Game
-   * is among them (use `findSquaresGameSlot`); the Game a squares contest is on (use `findGameLocks`
+   * is among them (use `findSquaresGameSlot`); which are in one slot (use `findSquaresGameIdsInSlot`); the Game a squares contest is on (use `findGameLocks`
    * or `findResultsByGameIds`).
    */
   findSquaresGames(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
@@ -352,6 +352,17 @@ export interface SportEventRoundMatchRepository {
    * Don't use for: the Games to choose from (use `findSquaresGames`); the slot of any other Game.
    */
   findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
+  /**
+   * Which of an event's `findSquaresGames` Games are played in one Season slot (#4611), by Game id,
+   * in id order; empty when none is left. For the event games reader's `squaresGameIdsInSlot`
+   * (whether a league has a squares contest on every one of them). One statement.
+   * Returns: the Games' ids alone.
+   * Due: a Game's lock passes, as in `findSquaresGames`, and no squares contest can be made on it from then.
+   *
+   * Don't use for: the Games to choose from, with their matchups (use `findSquaresGames`); whether
+   * one named Game is among them (use `findSquaresGameSlot`).
+   */
+  findSquaresGameIdsInSlot(sportEventId: string, seasonSlotId: string, now: Date): Promise<string[]>;
   /**
    * The soonest lock among each event's `findSquaresGames` Games (#4064), worked out by the
    * database, by event id; an event with no such Game leaves nothing. For the event games reader's

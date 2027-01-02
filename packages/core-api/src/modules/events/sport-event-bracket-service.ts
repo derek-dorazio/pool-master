@@ -64,7 +64,6 @@ import {
   type SportEventRoundMatchStructure,
   type SportEventStatus,
   isInField,
-  type SquaresGameChoice,
   StartPrecision,
   MATCH_INITIAL_STATUS,
   AdminOverrideFact,
@@ -259,8 +258,8 @@ export interface SportEventBracketServiceDeps {
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'findTeamRows' | 'isSeated'>;
   /** The writes of the bracket: its load, added rounds, a match's edit and a reseeded round's teams. */
   matches: Pick<SportEventRoundMatchRepository, 'replaceBracket' | 'addMatches' | 'edit' | 'placeSides'>;
-  /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064); as scheduled: the event's games route and the match a spread changed. */
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'squaresGameChoices' | 'gameSchedules' | 'matchSchedule'>;
+  /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, and the one match whose spread is set (#4064); as scheduled: the event's games route and the match a spread changed. */
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'gameSchedules' | 'matchSchedule'>;
   /** The route of one Game's result, and whether a reseeded round has begun. */
   gameResults: Pick<GameResultsReads, 'eventGameResult' | 'roundHoldsPeriodScore'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
@@ -306,16 +305,6 @@ export class SportEventBracketService {
     const found = await this.deps.gameResults.eventGameResult(sportEventId, gameId);
     if (found === null) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
     return found;
-  }
-
-  /**
-   * The Games a squares contest can be played on now (#2050), the default
-   * first: what Create contest lists, and the one rule create checks a chosen Game against.
-   * 422 SPORT_EVENT_NOT_BRACKET for an event that plays no matches.
-   */
-  async listSquaresGameChoices(sportEventId: string): Promise<SquaresGameChoice[]> {
-    await this.requireBracketEvent(sportEventId);
-    return this.deps.eventGames.squaresGameChoices(sportEventId, this.deps.now());
   }
 
   /**

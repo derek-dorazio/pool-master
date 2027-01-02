@@ -2393,6 +2393,8 @@ export const enUS = {
     gameNameAt: '{{first}} at {{second}}',
     gameNameAtSymbol: '{{first}} @ {{second}}',
     gameNameVs: '{{first}} vs {{second}}',
+    /** A later game of a series, after its teams or its round: "Bills at Chiefs, Game 2". */
+    seriesGameName: '{{name}}, Game {{n}}',
     matchupVs: 'vs',
     /** A side of a game whose team is not known yet. */
     sideToBeDecided: 'To be decided',

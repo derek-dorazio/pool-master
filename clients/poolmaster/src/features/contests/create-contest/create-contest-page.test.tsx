@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { Sport, ContestType, SlotKind, type RefusalOffer } from '@poolmaster/contract';
+import { LeagueOfferRefusal, Sport, ContestType, SlotKind, type RefusalOffer } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
@@ -55,7 +55,7 @@ const {
   previewRosterPicksMock,
   listEventFieldTeamsMock,
   listEventRoundsMock,
-  listEventSquaresGamesMock,
+  getChosenGameChoicesMock,
   listEventsMock,
   mockLogger,
 } = vi.hoisted(() => {
@@ -80,7 +80,7 @@ const {
     previewRosterPicksMock: vi.fn(),
     listEventFieldTeamsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
-    listEventSquaresGamesMock: vi.fn(),
+    getChosenGameChoicesMock: vi.fn(),
     listEventsMock: vi.fn(),
     mockLogger: logger,
   };
@@ -96,7 +96,7 @@ bindApiMocks({
   listContestOfferingParticipants: listContestOfferingParticipantsMock,
   listEventFieldTeams: listEventFieldTeamsMock,
   listEventRounds: listEventRoundsMock,
-  listEventSquaresGames: listEventSquaresGamesMock,
+  getChosenGameChoices: getChosenGameChoicesMock,
 });
 
 beforeEach(() => {
@@ -1800,6 +1800,28 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     ...overrides,
   });
 
+  const SUPER_BOWL_GAME = '91000000-0000-4000-8000-000000000001';
+  const AFC_GAME = '91000000-0000-4000-8000-000000000002';
+
+  /** The API's answer on the games: the free ones, and the named ones the league already has the preset's contest on (#4655). */
+  function primeGameChoices(usedGameIds: readonly string[] = []) {
+    // The API's squares Game choices (#2050), the Super Bowl's first; a played game is not one.
+    const answered = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: match.id === 'game-sb' ? SUPER_BOWL_GAME : AFC_GAME, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber, isNeutralSite: match.isNeutralSite,
+      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
+    const all = [
+      { game: answered(game({ id: 'game-sb', roundNumber: 4, matchNumber: 1, isNeutralSite: true, scheduledDate: '2099-02-07T23:30:00.000Z', advancesTo: null })), suggestedName: 'Super Bowl Squares' },
+      { game: answered(game({ id: 'game-afc', roundNumber: 3, matchNumber: 1, scheduledDate: '2099-01-25T20:00:00.000Z', home: 'field-chiefs', away: 'field-bills' })), suggestedName: 'Buffalo Bills at Kansas City Chiefs Squares' },
+    ];
+    const isUsed = (choice: (typeof all)[number]) => usedGameIds.includes(choice.game.sportEventRoundMatchGameId);
+    const games = all.filter((choice) => !isUsed(choice));
+    getChosenGameChoicesMock.mockResolvedValue({ data: {
+      games,
+      usedGames: all.filter(isUsed).map((choice) => ({ game: choice.game, existingContestId: 'contest-there' })),
+      defaultSportEventRoundMatchGameId: games[0]?.game.sportEventRoundMatchGameId ?? null,
+      setUpRefusal: games.length === 0 ? LeagueOfferRefusal.ALREADY_RUNNING : null,
+    } });
+  }
+
   function primeFootballMocks() {
     primeCommonMocks();
     // The playoff's rounds are named by their slots.
@@ -1815,18 +1837,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     listContestConfigTemplatesMock.mockImplementation((options: TemplateQuery): Promise<unknown> => (queriesSlot(options, sportSlotId('FOOTBALL'))
       ? Promise.resolve({ data: { templates: [NFL_SQUARES_TEMPLATE] } })
       : golfTemplates?.(options) ?? Promise.resolve({ data: { templates: [] } })));
-    // The API's squares Game choices (#2050), the Super Bowl's first and the default; a played game is not one.
-    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: match.id === 'game-sb' ? '91000000-0000-4000-8000-000000000001' : '91000000-0000-4000-8000-000000000002', gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber, isNeutralSite: match.isNeutralSite,
-      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
-    listEventSquaresGamesMock.mockResolvedValue({
-      data: {
-        games: [
-          choice(game({ id: 'game-sb', roundNumber: 4, matchNumber: 1, isNeutralSite: true, scheduledDate: '2099-02-07T23:30:00.000Z', advancesTo: null })),
-          choice(game({ id: 'game-afc', roundNumber: 3, matchNumber: 1, scheduledDate: '2099-01-25T20:00:00.000Z', home: 'field-chiefs', away: 'field-bills' })),
-        ],
-        defaultSportEventRoundMatchGameId: '91000000-0000-4000-8000-000000000001',
-      },
-    });
+    primeGameChoices();
     listEventFieldTeamsMock.mockResolvedValue({
       data: {
         teams: [
@@ -1840,7 +1851,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
   afterEach(() => {
     for (const mock of [
       createContestMock, getLeagueByCodeMock,
-      listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventRoundsMock, listEventSquaresGamesMock, listEventsMock,
+      listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventRoundsMock, getChosenGameChoicesMock, listEventsMock,
     ]) {
       mock.mockReset();
     }
@@ -1862,7 +1873,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
     expect(await screen.findByTestId('contest-squares-games-loading')).toBeInTheDocument();
     await waitFor(() => {
-      expect(listEventSquaresGamesMock).toHaveBeenCalled();
+      expect(getChosenGameChoicesMock).toHaveBeenCalled();
       expect(listEventFieldTeamsMock).toHaveBeenCalled();
     });
     await act(async () => {
@@ -1953,7 +1964,8 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(screen.getByTestId('contest-covers-slot-conference')).not.toContainElement(count);
     // The Super Bowl's teams are not known yet, so it says no number.
     expect(screen.queryByTestId('contest-covers-slot-super-bowl-count')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Conference Championship Squares'));
+    // The name is the chosen game's, which decides what a squares contest is on, not the start's.
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Super Bowl Squares'));
 
     fireEvent.click(screen.getByTestId('contest-covers-slot-super-bowl'));
 
@@ -1984,7 +1996,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   it('says every game has kicked off, and draws no form, when the event has no game left to make squares on', async () => {
     primeFootballMocks();
-    listEventSquaresGamesMock.mockResolvedValue({ data: { games: [], defaultSportEventRoundMatchGameId: null } });
+    getChosenGameChoicesMock.mockResolvedValue({ data: { games: [], usedGames: [], defaultSportEventRoundMatchGameId: null, setUpRefusal: null } });
     renderCreateContestPage(setUpPath('nfl-playoffs'));
 
     await chooseFormat(ContestType.SQUARES);
@@ -1993,17 +2005,86 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
   });
 
+  it('opens on a game the league has no squares on, lists the one it has as already running with a link and not as a choice, and creates the contest on the free one', async () => {
+    primeFootballMocks();
+    primeGameChoices([SUPER_BOWL_GAME]);
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+
+    await chooseFormat(ContestType.SQUARES);
+
+    const picker = await screen.findByTestId('create-contest-sportEventRoundMatchGameId');
+    expect(picker).toHaveValue(AFC_GAME);
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([expect.stringMatching(/^Conference Championship · Buffalo Bills @ Kansas City Chiefs · 1\/25\/2099, 8:00 PM UTC$/)]);
+    const running = screen.getByTestId('contest-squares-games-running');
+    expect(running).toHaveTextContent('Already running');
+    expect(running).toHaveTextContent('2/7/2099, 11:30 PM UTC');
+    expect(within(running).getByRole('link', { name: /Super Bowl/ })).toHaveAttribute('href', expect.stringContaining('contest-there'));
+    expect(screen.queryByTestId('contest-squares-games-refused')).not.toBeInTheDocument();
+    // The games are asked for the league, event and preset the contest would be made with.
+    expect(getChosenGameChoicesMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { sportEventId: 'nfl-playoffs', templateId: NFL_SQUARES_TEMPLATE.id } }));
+    await submitOnceReady();
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
+    expect(submittedBody()).toMatchObject({ sportEventRoundMatchGameId: AFC_GAME });
+  });
+
+  it('reads the games again once a contest is created, so the game it took is listed as running for the next one', async () => {
+    primeFootballMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+    await chooseFormat(ContestType.SQUARES);
+    expect(await screen.findByTestId('create-contest-sportEventRoundMatchGameId')).toHaveValue(SUPER_BOWL_GAME);
+    expect(screen.queryByTestId('contest-squares-games-running')).not.toBeInTheDocument();
+    expect(getChosenGameChoicesMock).toHaveBeenCalledTimes(1);
+
+    await submitOnceReady();
+
+    await waitFor(() => expect(getChosenGameChoicesMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('suggests the name the API gives the chosen game and follows a change of game, until the commissioner types their own', async () => {
+    primeFootballMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+    await chooseFormat(ContestType.SQUARES);
+    const picker = await screen.findByTestId('create-contest-sportEventRoundMatchGameId');
+    const name = screen.getByTestId('create-contest-name');
+    expect(name).toHaveValue('Super Bowl Squares');
+
+    fireEvent.change(picker, { target: { value: AFC_GAME } });
+    await waitFor(() => expect(name).toHaveValue('Buffalo Bills at Kansas City Chiefs Squares'));
+
+    fireEvent.change(name, { target: { value: 'Our Squares' } });
+    fireEvent.change(picker, { target: { value: SUPER_BOWL_GAME } });
+    await submitOnceReady();
+
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
+    expect(submittedBody()).toMatchObject({ name: 'Our Squares', sportEventRoundMatchGameId: SUPER_BOWL_GAME });
+  });
+
+  it('draws no form, says why and links to each contest once the league has squares on every game', async () => {
+    primeFootballMocks();
+    primeGameChoices([SUPER_BOWL_GAME, AFC_GAME]);
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+
+    await chooseFormat(ContestType.SQUARES);
+
+    expect(await screen.findByTestId('contest-squares-games-refused')).toHaveTextContent('This league already has this contest.');
+    expect(within(screen.getByTestId('contest-squares-games-running')).getAllByRole('link')).toHaveLength(2);
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
+  });
+
   it('says the games could not load, in red with Try again, and offers them once Try again succeeds', async () => {
     primeFootballMocks();
-    const choices: unknown = await listEventSquaresGamesMock();
-    listEventSquaresGamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+    const choices: unknown = await getChosenGameChoicesMock();
+    getChosenGameChoicesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     renderCreateContestPage(setUpPath('nfl-playoffs'));
 
     await chooseFormat(ContestType.SQUARES);
 
     const error = await screen.findByTestId('contest-squares-games-error');
     expect(error).toHaveTextContent("We couldn't load this event's games.");
-    listEventSquaresGamesMock.mockResolvedValue(choices);
+    getChosenGameChoicesMock.mockResolvedValue(choices);
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('create-contest-sportEventRoundMatchGameId')).toBeInTheDocument();

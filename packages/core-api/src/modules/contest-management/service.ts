@@ -86,6 +86,7 @@ import {
   type ContestRow,
   type ContestWithCoverage,
   type ContestWithDraw,
+  type ChosenGameChoices,
   type ContestConfigTemplate,
   type ContestConfiguration,
   type ContestTypeDefinition,
@@ -109,6 +110,7 @@ import {
   type ContestTiebreaker,
   type ContestRulesInput,
   type RunningContestShape,
+  type SquaresGameChoice,
   type League,
   type SportEventRoundMatchStructure,
   type CheckTimes,
@@ -163,7 +165,9 @@ import {
   previewsFromTeamSet,
   contestTierCounts,
   isPicksByTierRules,
+  chosenGameChoicesOf,
   contestsRunningOnSlots,
+  isOfferingTaken,
   formatContestTypeName,
   itemAt,
   RefusalOffer,
@@ -293,6 +297,12 @@ export interface ContestCreateSportEventReader {
   findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /** The Season slot of the Game a squares contest names, or null when none can be played on it at `now` (the event games reader's `squaresGameSlot`, #2050, #4064). */
   findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
+  /** The Games of an event a contest played on one Game can be made on at `now`, each with its match, in choice order (the event games reader's `squaresGameChoices`, #4655). */
+  findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
+  /** The names of an event's teams by field row id, for a chosen Game's suggested contest name (`findFieldTeams`, #4681). */
+  findFieldTeamNames(sportEventId: string): Promise<ReadonlyMap<string, string>>;
+  /** The Games of an event's slot a squares contest can be made on at `now`, by id (the event games reader's `squaresGameIdsInSlot`, #4611). */
+  findSquaresGameIdsInSlot(sportEventId: string, seasonSlotId: string, now: Date): Promise<string[]>;
   /**
    * When a contest with this cutoff closes on each event, in the order given (#721): at its start,
    * or at its squares game's kickoff. One read of the events' games however many (#3738), and none
@@ -401,6 +411,9 @@ export interface ContestManagementServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
   now: Clock;
 }
+
+/** What the server says when a game is named, or asked for, for a contest type not played on one game. */
+const NOT_PLAYED_ON_ONE_GAME = 'Only a squares contest is played on one game.';
 
 /** What the server says when a new contest's coverage cannot be resolved (#2014), one line per problem. */
 const COVERAGE_REFUSALS: Readonly<Record<ContestCoverageProblem, { message: string; code: PlainErrorCode }>> = {
@@ -687,7 +700,8 @@ export class ContestManagementService {
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * The offerings' event checks and games are read for this template's offerings on the slot alone
    * (#3960). `setUpRefusal` is why this league cannot set it up, by the two reasons createContest
-   * refuses by (`leagueOfferRefusal`). The template, the offerings' reads, and the league's current contests.
+   * refuses by (`leagueOfferRefusal`): a contest played on one Game is taken only once every Game
+   * of the slot is, so an `existingContestId` can come with no refusal (#4611). The template, the offerings' reads, and the league's current contests.
    */
   async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; setUpRefusal: LeagueOfferRefusal | null } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
@@ -702,13 +716,66 @@ export class ContestManagementService {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
       return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
-    const [running, isOverPlanCap] = await Promise.all([
-      this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
+    const [{ isTaken, ...running }, isOverPlanCap] = await Promise.all([
+      this.runningAtSlot(input.leagueId, offering, now),
       this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
     ]);
-    const setUpRefusal = leagueOfferRefusal({ existingContestId: running.existingContestId, isOverPlanCap });
+    const setUpRefusal = leagueOfferRefusal({ isAlreadyRunning: isTaken, isOverPlanCap });
     this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, setUpRefusal }, 'contest management offering at slot read');
     return { offering, setUpRefusal, ...running };
+  }
+
+  /**
+   * The Games a contest of one preset can be played on, on one event, for a league (#4655): what
+   * Create contest's game picker lists once such a preset is chosen. Any contest type played on one
+   * chosen Game (`playedOnOneGame`); a preset of another is refused, never answered empty, as is
+   * an event or a preset createContest would not take. The free Games, each with its
+   * suggested name, and those the league already has the preset on come apart, by create's own rule,
+   * with the one default (`chosenGameChoicesOf`). The event,
+   * the preset, the Games, the event's team names, the Season's slots the preset covers and the league's current contests:
+   * the same reads however many Games and contests.
+   * Don't use for: whether a league can set up an event page's offer (use `offeringAtSlot`).
+   */
+  async chosenGameChoices(input: { leagueId: string; sportEventId: string; templateId: string }): Promise<ChosenGameChoices> {
+    const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
+    if (template === null) {
+      this.logger.warn({ ...input }, 'contest management game choices asked for a missing template');
+      throw new CodedError('CONTEST_CONFIG_TEMPLATE_NOT_FOUND', 'Contest configuration template not found');
+    }
+    if (!template.active) {
+      this.logger.warn({ ...input }, 'contest management game choices refused for a preset no longer offered');
+      throw new CodedError('CONTEST_CONFIGURATION_INVALID', 'Contest configuration template not found');
+    }
+    if (!template.typeDefinition.playedOnOneGame) {
+      this.logger.warn({ ...input, contestType: template.contestType }, 'contest management game choices refused for a contest type not played on one game');
+      throw new CodedError(CONTEST_SQUARES_GAME_INVALID, NOT_PLAYED_ON_ONE_GAME);
+    }
+    const event = this.assertOneSportLeague(await this.findSportEventsToBuildOn([input.sportEventId], template.typeDefinition));
+    this.assertTemplateOfLeague(template, event);
+    const now = this.now();
+    const [games, teamNames, coverable, contests] = await Promise.all([
+      this.sportEventReader.findSquaresGameChoices(event.id, now),
+      this.sportEventReader.findFieldTeamNames(event.id),
+      this.coverableSlots(template, event.sportLeagueSeasonId),
+      this.contestRepo.findRunningShapesByLeague(input.leagueId, now),
+    ]);
+    const choices = chosenGameChoicesOf({ template, sportEventId: event.id, coverable, contests, games, teamNames });
+    this.logger.debug({ ...input, gameCount: choices.games.length, usedGameCount: choices.usedGames.length, defaultGameId: choices.defaultGameId, setUpRefusal: choices.setUpRefusal }, 'contest management game choices read');
+    return choices;
+  }
+
+  /**
+   * What the league runs on one offering's slots (`offeringRunning`), and whether that leaves no
+   * contest of it to make (`isOfferingTaken`, #4611). The slot's Games are read only for a contest
+   * type played on one Game (`playedOnOneGame`) that the league already runs there.
+   */
+  private async runningAtSlot(leagueId: string, offering: ContestOffering, now: Date): Promise<OfferingRunning & { isTaken: boolean }> {
+    const contests = await this.contestRepo.findRunningShapesByLeague(leagueId, now);
+    const running = offeringRunning(contests, offering);
+    const openGameIds = offering.typeDefinition.playedOnOneGame && running.existingContestId !== null
+      ? await this.sportEventReader.findSquaresGameIdsInSlot(offering.sportEventId, offering.startingSlotId, now)
+      : null;
+    return { ...running, isTaken: isOfferingTaken(contests, offering, openGameIds) };
   }
 
   /**
@@ -820,17 +887,8 @@ export class ContestManagementService {
     }
     const squaresGameSlotId = await this.assertSquaresGame(input, typeDefinition, sportEvents);
     const sportEvent = this.assertOneSportLeague(sportEvents);
-    // Every template is one sport league's (#1825), offered only on that league's events.
     const { template } = resolvedConfiguration;
-    if (template.sportLeagueId !== sportEvent.sportLeagueId) {
-      this.logger.warn({
-        sportEventId: sportEvent.id,
-        eventSportLeagueId: sportEvent.sportLeagueId,
-        templateId: template.id,
-        templateSportLeagueId: template.sportLeagueId,
-      }, 'contest management create contest rejected for another league\'s template');
-      throw new CodedError(CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH, 'That template is another sport league\'s preset; it is offered only for that league\'s events.');
-    }
+    this.assertTemplateOfLeague(template, sportEvent);
     // A contest picking players needs a league that can score and tier them (#2030), and is
     // scored by that league's scoring profile, copied onto it (#2027).
     const picksPlayers = typeDefinition.picksPlayers;
@@ -1324,6 +1382,18 @@ export class ContestManagementService {
     return { seasonSlotIds };
   }
 
+  /** Every template is one sport league's (#1825), offered only on that league's events. */
+  private assertTemplateOfLeague(template: Pick<ContestConfigTemplate, 'id' | 'sportLeagueId'>, sportEvent: Pick<ContestCreateSportEventState, 'id' | 'sportLeagueId'>): void {
+    if (template.sportLeagueId === sportEvent.sportLeagueId) return;
+    this.logger.warn({
+      sportEventId: sportEvent.id,
+      eventSportLeagueId: sportEvent.sportLeagueId,
+      templateId: template.id,
+      templateSportLeagueId: template.sportLeagueId,
+    }, 'contest management rejected another league\'s template');
+    throw new CodedError(CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH, 'That template is another sport league\'s preset; it is offered only for that league\'s events.');
+  }
+
   /** The Season's slots playing the template's listed definitions, placed by the template's slot. */
   private async coverableSlots(template: ContestConfigTemplate, sportLeagueSeasonId: string): Promise<TimedCoverableSlot[]> {
     const places = new Map(template.slots.map((slot) => [slot.id, slot]));
@@ -1502,7 +1572,7 @@ export class ContestManagementService {
     if (!typeDefinition.playedOnOneGame) {
       if (gameId !== undefined) {
         this.logger.warn({ contestType: input.contestType, sportEventRoundMatchGameId: gameId }, 'contest management create refused a game for a contest that is not squares');
-        throw new CodedError(CONTEST_SQUARES_GAME_INVALID, 'Only a squares contest is played on one game.');
+        throw new CodedError(CONTEST_SQUARES_GAME_INVALID, NOT_PLAYED_ON_ONE_GAME);
       }
       return undefined;
     }

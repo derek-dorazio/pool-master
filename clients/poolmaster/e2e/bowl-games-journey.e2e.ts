@@ -29,9 +29,6 @@ type BowlJourneyState = {
   run: JourneyRun;
   eventId?: string;
   eventName?: string;
-  /** The first bowl game, which the squares picker starts on, and its teams as the picker bills them. */
-  gameId?: string;
-  teams?: string;
   leagueId?: string;
 };
 
@@ -111,9 +108,6 @@ test('act 1: the root admin finds the loaded bowl games released for contests, w
     journey.eventId = event.id;
     if (event.name === null) throw new Error('the loaded bowl games have no name');
     journey.eventName = event.name;
-    const first = await firstSquaresGameThroughApi(api, headers, event.id);
-    journey.gameId = first.gameId;
-    journey.teams = first.teams;
   } finally {
     await api.dispose();
   }
@@ -154,13 +148,14 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
   });
 
   await test.step('open the bowls\' Set up page, choose the Squares format and the first bowl game, and create it', async () => {
+    const first = await firstSquaresGameThroughApi(page.request, { leagueId: state.leagueId, eventId: state.eventId });
     await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-format-SQUARES').click();
     const game = page.getByTestId('create-contest-sportEventRoundMatchGameId');
-    await game.selectOption(state.gameId);
-    await expect(game).toHaveValue(state.gameId);
-    await expect(game).toContainText(state.teams);
+    await game.selectOption(first.gameId);
+    await expect(game).toHaveValue(first.gameId);
+    await expect(game).toContainText(first.teams);
     await page.getByTestId('create-contest-name').fill(e2eName('Bowl Squares', run.runId));
     const created = await submitAndRead<{ contest: { contestFormat: string; contestType: string } }>(
       page,

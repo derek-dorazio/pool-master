@@ -14,7 +14,7 @@ import { registerSchema } from './schema-registry';
 export const MatchStatusDtoSchema = z.enum(MatchStatus).describe('Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.');
 export const MatchEndingDtoSchema = z.enum(MatchEnding).describe('How a match with a result ended: PLAYED to its end; RETIREMENT, the loser stopped part way; WALKOVER, the loser never started; DEFAULT, the loser was disqualified. The winner wins in full every way.');
 const MatchSideOutcomeDtoSchema = z.enum(MatchSideOutcome).describe('How a side came out of its match: PENDING until the match is decided, then WON or LOST, or TIED for both sides of a game of a week that ended level (#792).');
-const HomeAwayDtoSchema = z.enum(HomeAway).describe('Where a side played a game: HOME, AWAY, or NONE at a neutral site. Screens say "at" or "vs" from it.');
+export const HomeAwayDtoSchema = z.enum(HomeAway).describe('Where a side played a game: HOME, AWAY, or NONE at a neutral site. Screens say "at" or "vs" from it.');
 
 /** The side numbers a match has: side 1 and side 2. */
 const sideNumber = z.number().int().min(1).max(2);
@@ -116,25 +116,6 @@ export const SportEventScheduleResponseSchema = z.object({
 }).describe('An event\'s matches as they are scheduled, with who won each; no score.');
 export type SportEventScheduleResponse = z.infer<typeof SportEventScheduleResponseSchema>;
 
-const SquaresGameChoiceDtoSchema = z.object({
-  sportEventRoundMatchGameId: z.uuid().describe('The Game: what CreateContestRequest.sportEventRoundMatchGameId takes.'),
-  gameNumber: z.number().int().min(1).describe('Its number in its match: 1 for a single game, a series\' games in the order they are played.'),
-  scheduledDate: z.iso.datetime().nullable().describe('The Game\'s kickoff, which closes a squares contest on it; null while it is to be announced.'),
-  roundNumber: z.number().int().describe('The round of the match it is a Game of, for the round\'s name.'),
-  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
-  sides: z.array(z.object({
-    sideNumber: sideNumber.describe('The side\'s fixed place in the match: 1 or 2.'),
-    sportEventParticipantId: z.uuid().nullable().describe('The field row playing the side; null until it is decided.'),
-    homeAway: HomeAwayDtoSchema,
-  })).describe('The Game\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`.'),
-}).describe('A Game a squares contest can be played on.');
-
-export const SquaresGameChoicesResponseSchema = z.object({
-  games: z.array(SquaresGameChoiceDtoSchema).describe('The Games a squares contest can be played on now: each a Game of a slot that takes squares, still to kick off, with no period score in. The final\'s first, then by kickoff, round, match and game number. Empty when every game has kicked off.'),
-  defaultSportEventRoundMatchGameId: z.uuid().nullable().describe('The Game Create contest starts on: Game 1 of the soonest match, the first of `games`. Null when there is none.'),
-}).describe('The Games of an event a squares contest can be played on.');
-export type SquaresGameChoicesResponse = z.infer<typeof SquaresGameChoicesResponseSchema>;
-
 export const SportEventRoundMatchResponseSchema = z.object({
   match: SportEventRoundMatchDtoSchema,
 }).describe('One match of an event\'s bracket.');
@@ -219,8 +200,6 @@ registerSchema('SportEventRoundMatchDto', SportEventRoundMatchDtoSchema);
 registerSchema('SportEventScheduleResponse', SportEventScheduleResponseSchema);
 registerSchema('SaveGameSideLineResponse', SaveGameSideLineResponseSchema);
 registerSchema('SportEventRoundMatchResponse', SportEventRoundMatchResponseSchema);
-registerSchema('SquaresGameChoiceDto', SquaresGameChoiceDtoSchema);
-registerSchema('SquaresGameChoicesResponse', SquaresGameChoicesResponseSchema);
 registerSchema('SaveGameSideLineRequest', SaveGameSideLineRequestSchema);
 registerSchema('SetMatchSpreadRequest', SetMatchSpreadRequestSchema);
 registerSchema('EnterGameKickoffRequest', EnterGameKickoffRequestSchema);

@@ -5572,7 +5572,7 @@ export const EventPageOfferRefusalOrder = explicitOrder<EventPageOfferRefusal>({
 
 /** Why one league cannot set up an offer it is asked about (#4566): what belongs to the league, as `getContestOfferingAtSlot` answers it and `createContest` refuses by. */
 export const LeagueOfferRefusal = {
-  /** The league runs a contest of the same type and setup on the same slots already. */
+  /** The league runs a contest of the same type and setup on the same slots already, and for squares on every game of them still to lock. */
   ALREADY_RUNNING: 'ALREADY_RUNNING',
   /** The championship year uses all the sports leagues the league's plan allows, and the offer's is not one of them. */
   SPORTS_LEAGUE_LIMIT_REACHED: 'SPORTS_LEAGUE_LIMIT_REACHED',
