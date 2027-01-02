@@ -23,6 +23,7 @@ import {
   ProviderSyncStart,
   ProviderWebhookEventSet,
   Sport,
+  SyncRowFailureReason,
   SyncWriteDisposition,
   SyncWriteSubject,
   POLL_RANK_COUNT_MAX,
@@ -230,7 +231,9 @@ export type ProviderSyncWriteDisposition = z.infer<typeof ProviderSyncWriteDispo
 
 export const ProviderSyncWriteDetailRowDtoSchema = z.object({
   entityType: z.enum(SyncWriteSubject).describe('The kind of row this change row is about, named by its model.'),
-  disposition: ProviderSyncWriteDispositionSchema.describe('Write effect for the normalized row.'),
+  disposition: ProviderSyncWriteDispositionSchema.describe('Write effect for the normalized row; FAILED for a row the provider sent that could not be used, so nothing of it was written.'),
+  failureReason: z.enum(SyncRowFailureReason).optional().describe('On a FAILED row, which kind of problem it was. Absent on every other row.'),
+  error: z.string().optional().describe('On a FAILED row, what was wrong with it as the sync found it: audit text for a root admin. Absent on every other row.'),
   providerCode: z.enum(ProviderCode).optional().describe('Provider associated with this row, when applicable.'),
   externalId: z.string().optional().describe('Provider external id associated with this row, when applicable.'),
   participantExternalId: z.string().optional().describe('Provider participant id associated with this row, when applicable.'),
@@ -257,7 +260,7 @@ export type ProviderSyncWriteSummaryDto = z.infer<typeof ProviderSyncWriteSummar
 export const ProviderSyncWriteDiagnosticsDtoSchema = z.object({
   summary: ProviderSyncWriteSummaryDtoSchema,
   rows: z.array(ProviderSyncWriteDetailRowDtoSchema),
-}).describe('Normalized write-effect diagnostics for a provider sync run. The summary counts every row the sync compared; `rows` keeps only those it created, updated or deleted, so an unchanged golf field stores no rows. Raw provider payload JSON is a separate debug payload.');
+}).describe('Normalized write-effect diagnostics for a provider sync run. The summary counts every row the sync compared; `rows` keeps every one but those left unchanged, so an unchanged golf field stores no rows, and at most a fixed number of FAILED ones: the run\'s `errorCount` is how many there were. Raw provider payload JSON is a separate debug payload.');
 export type ProviderSyncWriteDiagnosticsDto = z.infer<typeof ProviderSyncWriteDiagnosticsDtoSchema>;
 
 export const SyncRequestSourceSchema = z.enum(['SCHEDULED', 'MANUAL', 'WEBHOOK']).describe('Who asked for the sync: the scheduler, a root admin, or a provider\'s webhook saying something happened in the event (#1498).');
@@ -298,7 +301,7 @@ export const ProviderSyncRunDtoSchema = z.object({
   errorMessage: z.string().nullable().describe('A FAILED run\'s error, as the provider or the sync raised it; null for any other run.'),
   stats: z.record(z.string(), z.number()).describe('The run\'s numeric counts by name, for diagnostics; empty until it reports any.'),
   changedCount: z.number().int().min(0).nullable().describe('The rows the run created, updated or deleted; null until it completes, and for a failed run.'),
-  errorCount: z.number().int().min(0).describe('The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run.'),
+  errorCount: z.number().int().min(0).describe('The errors the run hit: of one that used some of the provider\'s rows, how many it could not (its FAILED change rows); a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run.'),
 }).describe('One sync against a provider: its kind, status and outcome.');
 export type ProviderSyncRunDto = z.infer<typeof ProviderSyncRunDtoSchema>;
 

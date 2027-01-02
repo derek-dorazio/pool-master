@@ -101,15 +101,15 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   return { service, saved, reads, locksAsked, pollsAsked, raise, notice, eventResults, resultJobs };
 }
 
-describe('SlotTiebreakerService.refresh', () => {
-  it('names the latest start by the rule, writing it with the event\'s leaderboard rebuild', async () => {
+describe('SlotTiebreakerService.refreshHeld', () => {
+  it('names the latest start by the rule, leaving the event\'s results to its caller to record', async () => {
     const { resultJobs, service, saved, raise } = setup([slot()]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
     expect(saved[0]?.jobs).toEqual([]);
-    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([]);
     expect(raise).toHaveBeenCalledWith([]);
   });
 
@@ -130,7 +130,7 @@ describe('SlotTiebreakerService.refresh', () => {
       slot({ sportEventSlotId: 'chosen', tiebreakerGameId: 'g-1', chosen: { at: PAST, byUserId: 'admin-1' } }),
     ]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(saved).toEqual([]);
     // The started and the chosen game settle it by themselves: no owner is asked about their slots.
     expect(locksAsked).toEqual([['event-slot-1']]);
@@ -140,7 +140,7 @@ describe('SlotTiebreakerService.refresh', () => {
   it('keeps the slot\'s game once the slot\'s lock has passed, though neither game has started and the rule would now choose another (#3078)', async () => {
     const { service, saved, pollsAsked } = setup([slot({ tiebreakerGameId: 'g-1', locksAt: LOCK_PASSED })]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(saved).toEqual([]);
     // A locked slot's poll is asked of no one.
     expect(pollsAsked).toEqual([[]]);
@@ -149,7 +149,7 @@ describe('SlotTiebreakerService.refresh', () => {
   it('still replaces the game of a slot whose lock has passed when that game is cancelled, raising a finding (#3078)', async () => {
     const { service, saved, raise } = setup([slot({ tiebreakerGameId: 'g-2', locksAt: LOCK_PASSED, games: [game('g-1', EARLY), game('g-2', LATE, { status: MatchStatus.CANCELLED })] })]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [EVENT_ID] });
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-1', chosen: null }]);
     expect(raise).toHaveBeenCalledWith([expect.objectContaining({ kind: ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED, seasonSlotId: 'season-slot-1' })]);
   });
@@ -160,7 +160,7 @@ describe('SlotTiebreakerService.refresh', () => {
       slot({ sportEventSlotId: 'moved', tiebreakerGameId: 'g-2', chosen: { at: PAST, byUserId: 'admin-1' }, games: [game('g-1', EARLY), game('g-2', LATE, { moved: true })] }),
     ]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 2, replacedCount: 2, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 2, replacedCount: 2, changedEventIds: [EVENT_ID] });
 
     expect(saved[0]?.writes.map((write) => [write.sportEventSlotId, write.tiebreakerGameId, write.chosen])).toEqual([['event-slot-1', 'g-1', null], ['moved', 'g-1', null]]);
     const replaced = { kind: ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: EVENT_ID };
@@ -170,14 +170,14 @@ describe('SlotTiebreakerService.refresh', () => {
   it('clears the slot\'s game when its only game is cancelled and no other can be chosen', async () => {
     const { service, saved } = setup([slot({ tiebreakerGameId: 'g-1', games: [game('g-1', EARLY, { status: MatchStatus.CANCELLED })] })]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [EVENT_ID] });
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: null, chosen: null }]);
   });
 
   it('hands each rule write the slot\'s game and admin choice as it read them, so the write lands only while the slot still holds them', async () => {
     const { service, reads } = setup([slot(), slot({ sportEventSlotId: 'moved', tiebreakerGameId: 'g-2', chosen: { at: PAST, byUserId: 'admin-1' }, games: [game('g-1', EARLY), game('g-2', LATE, { moved: true })] })]);
 
-    await service.refresh([EVENT_ID]);
+    await service.refreshHeld([EVENT_ID]);
 
     expect(reads).toEqual([
       { sportEventSlotId: 'event-slot-1', read: { tiebreakerGameId: null, chosenAt: null } },
@@ -190,47 +190,47 @@ describe('SlotTiebreakerService.refresh', () => {
       slot({ tiebreakerGameId: 'g-2', games: [game('g-1', EARLY), game('g-2', LATE, { status: MatchStatus.CANCELLED })] }),
     ], ['event-slot-1']);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(saved).toEqual([]);
     expect(raise).toHaveBeenCalledWith([]);
     expect(notice.tiebreakerGamesChangedJobs).not.toHaveBeenCalled();
   });
 
-  it('follows up only the slots written when one of an event\'s rule writes did not land: the event\'s rebuild, and a change told for the written slot alone', async () => {
+  it('follows up only the slots written when one of an event\'s rule writes did not land, telling a change for the written slot alone', async () => {
     const { resultJobs, service, saved, notice } = setup([
       slot({ tiebreakerGameId: 'g-1' }),
       slot({ sportEventSlotId: 'taken', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' }),
     ], ['taken']);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
     expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' }]);
-    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([]);
     expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 });
 
-describe('SlotTiebreakerService.refresh on a polled week (#2165)', () => {
+describe('SlotTiebreakerService.refreshHeld on a polled week (#2165)', () => {
   it('chooses no game while the week\'s poll is awaited more than a day before its first game, so it never chooses one and switches when the poll arrives', async () => {
     const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.AWAITED, games: [game('g-1', NEXT_WEEK), game('g-2', NEXT_WEEK_LATE)] })]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(saved).toEqual([]);
   });
 
   it('stops waiting for a poll still missing within a day of the week\'s first game, choosing among every game', async () => {
     const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.AWAITED })]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
   });
 
   it('chooses the latest game with a ranked team once the poll is set, passing over a later unranked game', async () => {
     const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.SET, games: [game('g-1', EARLY, { ranked: true }), game('g-2', LATE)] })]);
 
-    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeld([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-1', chosen: null }]);
   });
 });
@@ -242,13 +242,13 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
       slot({ sportEventSlotId: 'cancelled', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-2', games: [game('g-1', EARLY), game('g-2', LATE, { status: MatchStatus.CANCELLED })] }),
     ]);
 
-    await service.refresh([EVENT_ID]);
+    await service.refreshHeld([EVENT_ID]);
 
     expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [
       { seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' },
       { seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' },
     ]);
-    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([]);
     expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 
@@ -258,11 +258,11 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
       slot({ sportEventSlotId: 'emptied', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1', games: [game('g-1', EARLY, { status: MatchStatus.CANCELLED })] }),
     ]);
 
-    await service.refresh([EVENT_ID]);
+    await service.refreshHeld([EVENT_ID]);
 
     expect(notice.tiebreakerGamesChangedJobs).not.toHaveBeenCalled();
     expect(saved[0]?.jobs).toEqual([]);
-    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(resultJobs()).toEqual([]);
   });
 
   it('tells a root admin\'s choice of another game, and not a choice of the game the slot already has', async () => {
@@ -276,12 +276,13 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
 });
 
 describe('SlotTiebreakerService.chooseTiebreakerGame', () => {
-  it('keeps a root admin\'s choice with who made it and when, and answers the slot as the dialog reads it', async () => {
-    const { service, saved } = setup([slot({ tiebreakerGameId: 'g-2' })]);
+  it('keeps a root admin\'s choice with who made it and when, rebuilds the event\'s boards, and answers the slot as the dialog reads it', async () => {
+    const { resultJobs, service, saved } = setup([slot({ tiebreakerGameId: 'g-2' })]);
 
     const view = await service.chooseTiebreakerGame(EVENT_ID, 'season-slot-1', 'g-1', 'admin-1');
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-1', chosen: { at: NOW, byUserId: 'admin-1' } }]);
+    expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(view).toMatchObject({ tiebreakerGameId: 'g-1', chosen: { at: NOW, byUserId: 'admin-1' }, editable: true });
   });
 

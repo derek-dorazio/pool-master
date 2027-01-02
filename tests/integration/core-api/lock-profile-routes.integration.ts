@@ -71,7 +71,7 @@ async function lockedWeek() {
 
 const slotLock = (seasonSlotId: string) => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { locksAt: true, lockSource: true } });
 const lockMovedJobs = (contestId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, payload: { path: ['contestId'], equals: contestId } } });
-const waitingRefreshes = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: sportEventId } } });
+const waitingRefreshes = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: sportEventId } } });
 
 function patchLeague(sportLeagueId: string, viewer: TestUserResult, platformLockProfileId: string) {
   return getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: viewer.headers, payload: { platformLockProfileId } });

@@ -142,7 +142,16 @@ function matches(file, prefixes, files) {
   return prefixes.some((p) => file.startsWith(p)) || files.includes(file);
 }
 
-const isDocOnly = (file) => matches(file, DOC_ONLY_PREFIXES, DOC_ONLY_FILES) || isScriptTest(file);
+// A page under a documentation folder that a test reads is not documentation: a change to it
+// must run that test. Left out of the documentation rule, it is an unclassified path, and an
+// unclassified path runs everything.
+const DOCS_A_TEST_READS = [
+  // tests/unit/core-api/provider-document-examples.test.ts checks the page's examples against the schemas.
+  'docs/PROVIDER-DOCUMENT-LOADING.md',
+];
+
+const isDocOnly = (file) => !DOCS_A_TEST_READS.includes(file)
+  && (matches(file, DOC_ONLY_PREFIXES, DOC_ONLY_FILES) || isScriptTest(file));
 // A doc-only file under an everything prefix (a rule baseline in scripts/) stays doc-only.
 const forcesEverything = (file) => !isDocOnly(file) && matches(file, EVERYTHING_PREFIXES, EVERYTHING_FILES);
 // A doc-only file under a service prefix stays doc-only.

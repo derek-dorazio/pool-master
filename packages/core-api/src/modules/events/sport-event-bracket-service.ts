@@ -784,8 +784,9 @@ export class SportEventBracketService {
   }
 
   /**
-   * What a write loading, timing or pairing the event's games carries: what follows a change to its games, and the job that works out its slots' dates, locks and
-   * tiebreaker games (`SPORT_EVENT_BRACKET_WRITTEN`). Those are one value per round, each a write of
+   * What a write loading, timing or pairing the event's games carries: what follows a change to its
+   * games, and the one job that works out its slots' dates, locks and tiebreaker games
+   * (`SPORT_EVENT_BRACKET_WRITTEN`, #4550). Those are one value per round, each a write of
    * its own, so they follow by job (#2833); a new Game's lock comes with its insert (#3376).
    */
   private async gamesWrite(sportEventId: string): Promise<JobsForWrite> {

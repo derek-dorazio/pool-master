@@ -85,6 +85,7 @@ function createMockInvitationRepo(
     findById: mockFn<LeagueInvitationRepository['findById']>(async (id) => (findByCode ? findByCode(id) : null)),
     create: mockFn<LeagueInvitationRepository['create']>(async (input) => ({
       ...input,
+      sender: null,
       status: InvitationStatus.PENDING,
       id: 'new-invite-id',
       createdAt: new Date(),
@@ -92,6 +93,7 @@ function createMockInvitationRepo(
     })),
     createMany: mockFn<LeagueInvitationRepository['createMany']>(async (inputs) => inputs.map((input) => ({
       ...input,
+      sender: null,
       status: InvitationStatus.PENDING,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -570,6 +572,14 @@ describe('InvitationService', () => {
       const update = jest.mocked(invitationRepo.renewPending).mock.calls[0][1];
       expect(update.expiresAt.getTime()).toBeGreaterThan(Date.now());
       expect(update).not.toHaveProperty('status');
+    });
+
+    it('writes only the new code and expiry when another commissioner resends an invite, so it keeps its first sender', async () => {
+      const { invitationRepo, service } = createResendService(buildInvitation({ id: 'invite-1', invitedBy: 'owner-1' }));
+
+      await service.resendEmailInvitation('league-1', 'invite-1', 'owner-2');
+
+      expect(invitationRepo.renewPending).toHaveBeenCalledWith('invite-1', { inviteCode: expect.any(String), expiresAt: expect.any(Date) });
     });
 
     it('refuses to resend a join link, and changes nothing', async () => {

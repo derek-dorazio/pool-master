@@ -1,6 +1,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { HomeAway, LockSource, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, HomeAway, LockSource, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+import { refreshEventDerivationsJobHandler } from '../../../packages/core-api/src/modules/events/event-derivations-job';
 import type { FeedBracketLoad } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { loadBracketOver } from '../../support/feed-bracket-load';
 import { calledVia } from '../../support/in-memory-background-jobs';
@@ -9,7 +11,8 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests, teardownIntegrationTests, type TestUserResult, integrationEventGames, integrationSportEventServices, viaFieldSyncUnit } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests, teardownIntegrationTests, type TestUserResult, integrationEventDerivations, integrationEventGames, integrationSportEventServices, viaFieldSyncUnit } from '../helpers';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import { recordStatements, statementCounts } from '../statement-log';
 import { resultsVersionsSince } from '../results-version';
 
@@ -31,8 +34,8 @@ const DAY = 24 * HOUR;
 /** The league's lock profile's lead: a Game locks five minutes before its kickoff. */
 const LEAD = 5 * 60 * 1000;
 
-/** A test event in DRAFT on one test slot, with `teams` teams in its field and `rounds` rounds a day apart. */
-async function draftEvent({ teams, rounds }: { teams: number; rounds: number }) {
+/** An event in DRAFT on one slot, both test data unless told otherwise, with `teams` teams in its field and `rounds` rounds a day apart. */
+async function draftEvent({ teams, rounds, isTestData = true }: { teams: number; rounds: number; isTestData?: boolean }) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: Sport.FOOTBALL },
@@ -50,7 +53,7 @@ async function draftEvent({ teams, rounds }: { teams: number; rounds: number }) 
     slots: [{ startsAt }],
     rounds,
     status: SportEventStatus.DRAFT,
-    isTestData: true,
+    isTestData,
   });
   const participants = await Promise.all(Array.from({ length: teams }, (_, index) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `Team ${index + 1}`, participantType: 'TEAM' },
@@ -285,5 +288,67 @@ describe('A feed\'s bracket load (SportEventBracketService.loadBracket)', () => 
 
     expect([deleted.statusCode, deleted.body]).toEqual([204, '']);
     await expect(getPrisma().adminOverride.count({ where: { OR: [{ sportEventRoundMatchGameId: game.id }, { sportEventRoundMatchGameSideResultId: side.id }] } })).resolves.toBe(0);
+  });
+});
+
+describe('REFRESH_EVENT_DERIVATIONS job: a bracket write\'s event is brought up to date by one job (#4550)', () => {
+  const waiting = async (sportEventId: string) => (await getPrisma().backgroundJob.findMany({
+    where: { sportEventId, type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, status: BackgroundJobStatus.QUEUED }, select: { payload: true },
+  })).map((job) => job.payload);
+
+  /** What the job works out for the event: its slot's dates and lock, each Game's lock, and the match its tiebreaker game is on. */
+  async function derivedFacts(sportEventId: string) {
+    const slot = await getPrisma().sportEventSlot.findFirstOrThrow({
+      where: { sportEventId },
+      select: { tiebreakerGame: { select: { match: { select: { matchNumber: true } } } }, seasonSlot: { select: { startsAt: true, endsAt: true, locksAt: true, lockSource: true } } },
+    });
+    const games = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId }, select: { locksAt: true, lockSource: true, match: { select: { matchNumber: true } } }, orderBy: { match: { matchNumber: 'asc' } } });
+    return { slot: slot.seasonSlot, tiebreakerMatch: slot.tiebreakerGame?.match.matchNumber ?? null, games };
+  }
+
+  it('waits as one job for its event, however many bracket writes come before it runs', async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 6, rounds: 1 });
+    const load = (games: number) => loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games }, startsAt));
+
+    await load(1);
+    expect(await waiting(event.id)).toEqual([{ sportEventId: event.id }]);
+    await load(2);
+    await load(3);
+
+    expect(await waiting(event.id)).toEqual([{ sportEventId: event.id }]);
+  });
+
+  it('leaves the slot dates, locks and tiebreaker game a writer of the same games works out in its own unit of work', async () => {
+    const byJob = await draftEvent({ teams: 6, rounds: 1, isTestData: false });
+    const inline = await draftEvent({ teams: 6, rounds: 1, isTestData: false });
+    // The same kickoffs for both, a day after the slots' own dates, so dating the slot moves it.
+    const kickoff = new Date(byJob.startsAt.getTime() + DAY);
+    for (const { event, field, rootAdmin } of [byJob, inline]) await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, kickoff));
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: inline.event.id } });
+
+    await runningEveryBackgroundJob(async () => undefined);
+    await integrationEventDerivations().afterWrite([inline.event.id], [EventWrite.GAMES_CHANGED]);
+
+    const facts = await derivedFacts(byJob.event.id);
+    expect(facts).toMatchObject({
+      slot: { startsAt: kickoff, endsAt: new Date(kickoff.getTime() + 2 * HOUR), locksAt: new Date(kickoff.getTime() - LEAD), lockSource: LockSource.START_TIME },
+      tiebreakerMatch: 3,
+    });
+    expect(await derivedFacts(inline.event.id)).toEqual(facts);
+  });
+
+  it('[run-twice] moves the event\'s results version once for the tiebreaker game it chooses, and a second run writes nothing and queues nothing', async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 6, rounds: 1, isTestData: false });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, startsAt));
+    const moved = await resultsVersionsSince([event.id]);
+    const run = refreshEventDerivationsJobHandler(integrationEventDerivations());
+
+    await holdingBackgroundJobs(async () => {
+      await expect(run({ sportEventId: event.id })).resolves.toMatchObject({ tiebreakers: 1, results: 1 });
+      await expect(moved()).resolves.toEqual([1]);
+
+      await expect(expectSecondRunWritesNothing(() => run({ sportEventId: event.id }))).resolves.toMatchObject({ changedCount: 0 });
+      await expect(moved()).resolves.toEqual([1]);
+    });
   });
 });

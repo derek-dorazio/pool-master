@@ -11,10 +11,16 @@ type Detail = Parameters<EventDetailWrite['write']>[0];
 const SCOPE = { sportEventId: 'event-1', providerRowId: 'provider-bdl' };
 const DETAIL: Detail = {
   providerCode: ProviderCode.BALLDONTLIE,
+  idKind: 'EVENT',
+  providerLeagueCode: 'nfl',
   externalId: 'evt-ext-1',
+  name: 'Week 1',
+  startDate: new Date('2026-09-10T00:00:00.000Z'),
+  providerSlots: [],
   sport: Sport.FOOTBALL,
   participants: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: '12', sport: Sport.FOOTBALL, name: 'Chiefs', status: SportEventParticipantStatus.ACTIVE }],
-} as Detail;
+  failedRows: [],
+};
 
 function harness(frozen: boolean) {
   const calls: string[] = [];

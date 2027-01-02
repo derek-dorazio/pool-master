@@ -30,7 +30,7 @@ export function EntryResultPage({ contest, editRefusal, entry, slot, switcher }:
   // Which slots have results to read is the API's answer (#4153).
   const standingSlot = slot !== null && entry.resultSlotIds.includes(slot.contestSeasonSlotId) ? slot : null;
   // Until then the viewer's own lineup is the picks their entry read holds in the slot's event.
-  const savedPicks = isMine && standingSlot === null ? entry.participants.filter((pick) => pick.sportEventId === slot?.sportEventId) : [];
+  const savedPicks = isMine && standingSlot === null ? entry.lineups.find((lineup) => lineup.sportEventId === slot?.sportEventId)?.picks ?? [] : [];
   return (
     <ContestPageFrame
       contest={contest}

@@ -49,7 +49,7 @@ const photoHero = (event: EventPage): LandingHero => ({
   art: { photo: footballPhoto },
   breadcrumbs: [{ href: "/how-to-play", label: "How to Play" }, { href: "/how-to-play/football", label: "Football" }, { label: event.name }],
   eyebrow: "NFL",
-  facts: [{ kind: "date", value: "2027-01-24" }, { kind: "labelledDate", label: "Entries close", value: event.closesAt }],
+  facts: [{ kind: "date", value: "2027-01-09" }, { kind: "labelledDate", label: "Entries close", value: event.closesAt }],
   line: "Two games decide the big one. Pick a way to play and get your group in before kickoff.",
   note: { kind: "offer", text: "Your first league is free" },
   title: event.name,

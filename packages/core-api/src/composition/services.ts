@@ -469,8 +469,8 @@ export function buildSeasonSlotWindowService(adapters: ModulePorts, deps: Omit<S
 }
 
 /** The ledger of provider sync runs; `findings` are the checks each run's outcome makes. */
-export function buildProviderSyncRunLedger(adapters: ModulePorts, deps: { now: Clock; logger?: FastifyBaseLogger; findings?: ConstructorParameters<typeof ProviderSyncRunLedger>[3] }): ProviderSyncRunLedger {
-  return new ProviderSyncRunLedger(adapters.providerSyncRuns, deps.now, deps.logger, deps.findings);
+export function buildProviderSyncRunLedger(adapters: ModulePorts, deps: { now: Clock; logger?: FastifyBaseLogger; findings?: ConstructorParameters<typeof ProviderSyncRunLedger>[4] }): ProviderSyncRunLedger {
+  return new ProviderSyncRunLedger(adapters.providerSyncRuns, adapters.syncWriteDispositionDefinitions, deps.now, deps.logger, deps.findings);
 }
 
 export function buildEventSyncJobs(adapters: ModulePorts, deps: Omit<EventSyncJobsDependencies, 'sportEvents' | 'syncRuns'>): EventSyncJobs {
@@ -653,6 +653,7 @@ function buildSportLeaguePages(owners: Owners): SportLeaguePageReader {
     tierProfiles: owners.profiles.platformTierProfiles,
     templates: owners.contests.contestSetups,
     eventPages: buildEventPageReader(owners),
+    years: owners.sportCatalog.championshipSeasons,
   });
 }
 

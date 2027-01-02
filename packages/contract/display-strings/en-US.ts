@@ -211,6 +211,11 @@ export const enUS = {
     LeagueDeleteRefusal: {
       LEAGUE_ACTIVE: 'Inactivate the league first.',
     },
+    SlotWindowRefusal: {
+      CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so its window is locked.',
+      SEASON_SLOT_TAKES_NO_WINDOW: 'It is not placed by a date window.',
+      SEASON_SLOT_WINDOW_LOCKED: 'It has finished, so its window is locked.',
+    },
     SquadChangeRefusal: {
       SQUAD_INACTIVE: 'This team is inactive, so it takes no changes until an owner joins it again.',
     },
@@ -444,6 +449,11 @@ export const enUS = {
       ENTRY_REPLACED: 'Replaced an entry',
       ENTRY_AGREED: 'Agreed with an entry',
       YEAR_CLOSED: 'Not written, year closed',
+      FAILED: 'Failed',
+    },
+    SyncRowFailureReason: {
+      UNREADABLE: 'The provider sent a row that cannot be read',
+      ROUND_NOT_IN_SLOT: 'The game names a round its slot does not have',
     },
     SyncWriteSubject: {
       SportEvent: 'Event',
@@ -620,6 +630,7 @@ export const enUS = {
       TIEBREAKER_GAME_REPLACED: 'Tiebreaker game chosen again',
       FIELD_TEAM_WITHOUT_GAME: 'Released field holds a team with no game',
       SYNC_FAILED: 'Sync failed',
+      SYNC_ROWS_FAILED: 'Sync could not use some rows',
       CONFERENCE_UNMAPPED: 'Unknown conference',
       DIVISION_UNMAPPED: 'Unknown division',
       SEED_GROUP_UNMAPPED: 'Unknown seed group',
@@ -1269,9 +1280,7 @@ export const enUS = {
       VALUE_SYNCED_FIELD: 'Tiers and prices',
       ACTIVATE_EVENT_CONTESTS: 'Contests go live',
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'Mapped participant findings',
-      REFRESH_SLOT_TIEBREAKERS: 'Tiebreaker games',
-      REFRESH_SEASON_SLOT_DATES: 'Slot dates',
-      REFRESH_EVENT_LOCKS: 'Lock times',
+      REFRESH_EVENT_DERIVATIONS: 'Slot dates, locks and tiebreakers',
       RECHECK_REMINDERS: 'Entry reminders',
       SYNC_LEAGUE_ROSTER: 'Roster',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
@@ -1816,7 +1825,6 @@ export const enUS = {
     GAME_KICKOFF_FED: 'The feed already sends this game\'s kickoff with its time.',
     GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
     GAME_NOT_UNDER_WAY: 'This game has not been played yet, so it has no score.',
-    GAME_ROUND_NOT_IN_SLOT: 'This game names a round its slot does not have, so the provider\'s games were not synced.',
     GAME_STATUS_INVALID: 'That status cannot be set by hand for this game: only a single game can be called off, and it is put back only from cancelled.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',
@@ -2957,6 +2965,7 @@ export const enUS = {
       formNotWhole: '{{label}} must be a whole number.',
       formItemNotWhole: '{{item}} is not a whole number.',
       formNumbersExample: 'Separate the numbers with commas, for example 5, 3, 1.',
+      formNotDateTime: '{{label}} needs a full date and time.',
       formNotMoney: '{{label}} must be an amount in dollars and cents, like 25.00.',
       formMoneyDecimals: "{{label}} can't have more than two decimal places.",
       formMoneyTooSmall: '{{label}} must be at least {{min}}.',
@@ -4804,7 +4813,7 @@ export const enUS = {
       pickListTitleProgress: '{{title}} · {{progress}}',
       viewRounds: '{{group}} rounds',
       viewWinner: 'Winner',
-      viewRegions: 'Bracket regions',
+      viewRegion: 'Region',
       // The league's current contests list.
       currentMakePicks: 'Make your picks',
       currentJoinTheDraw: 'Join the draw',
