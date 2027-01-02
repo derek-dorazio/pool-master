@@ -6,7 +6,7 @@ import { expect } from '@jest/globals';
 import { HomeAway, LeagueOfferRefusal, MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { errorResponses } from '../../../packages/core-api/src/plugins/schema-components';
 import { toSeasonSeatChanges } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
-import { toChosenGameChoicesResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { toChosenGameChoicesResponse, toContestStartDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 import { toRoundMatchupsResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toRoundSchedules, toTiersReplacePreviewResponse } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { expectDefined } from '../../support/expect-defined';
@@ -23,6 +23,17 @@ function seriesMatch(): SportEventRoundMatchResults {
   });
 }
 
+describe('toContestStartDto', () => {
+  it.each([
+    ['its first game\'s date', KICKOFF, KICKOFF.toISOString()],
+    ['no date while its slots have none', null, null],
+  ])('sends a start Change event lists with %s, and no slot row', (_what, startsAt, sent) => {
+    const start = { sportEventId: 'event-1', startingSlotId: 'slot-1', label: 'Wild Card', isCurrent: true };
+
+    expect(toContestStartDto({ ...start, startsAt })).toEqual({ ...start, startsAt: sent });
+  });
+});
+
 describe('toChosenGameChoicesResponse', () => {
   it('sends each Game with its round, who plays where in that Game, the side playing away in it first, and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, with the league\'s contest on it and the default it is given', () => {
     const match = seriesMatch();
@@ -38,6 +49,15 @@ describe('toChosenGameChoicesResponse', () => {
       defaultSportEventRoundMatchGameId: 'game-2',
       setUpRefusal: null,
     });
+  });
+
+  it('sends no kickoff for a Game still to be announced', () => {
+    const match = { ...seriesMatch(), scheduledDate: null };
+    const game: SportEventRoundMatchGame = { ...expectDefined(match.games[0]), scheduledDate: null };
+
+    const answer = toChosenGameChoicesResponse({ games: [{ game, match, existingContestId: null }], defaultGameId: game.id, setUpRefusal: null });
+
+    expect(answer.games.map((choice) => choice.scheduledDate)).toEqual([null]);
   });
 
   it('sends no default and why none can be chosen when every Game is used', () => {
