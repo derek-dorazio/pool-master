@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { zEmailConfig } from '@poolmaster/contract/sdk/schemas';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import type { SettingsGroup } from '@/lib/api';
 import { dismissAllToasts, Toaster } from '@/features/shared/ui';
 import { DataMemoryRouter } from '@/test/data-memory-router';
@@ -74,7 +74,7 @@ function renderPage() {
       <DataMemoryRouter initialEntries={['/manage/notifications/email-settings']}>
         <Routes>
           <Route element={<RootAdminEmailSettingsPage />} path="/manage/notifications/email-settings" />
-          <Route element={<p data-testid="notifications" />} path="/manage/notifications" />
+          <Route element={<Link data-testid="notifications" to="/manage/notifications/email-settings">Email settings</Link>} path="/manage/notifications" />
         </Routes>
         <Toaster />
       </DataMemoryRouter>
@@ -184,6 +184,35 @@ describe('RootAdminEmailSettingsPage', () => {
 
     expect(await within(screen.getByTestId(`${ID}-form`)).findByText(words)).toBeInTheDocument();
     expect(mocks.updateSettingsGroup).not.toHaveBeenCalled();
+  });
+
+  it('saves settings nobody has saved yet as having no version', async () => {
+    mocks.getSettingsGroup.mockResolvedValue({ data: { ...DEFAULT_EMAIL, source: 'defaults', updatedAt: null, updatedBy: null } });
+    renderPage();
+
+    await type('sendRatePerSecond', '5');
+    await save();
+
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1));
+    expect(saved().expectedUpdatedAt).toBeNull();
+  });
+
+  it('opened again right after a save, waits for the saved settings and saves against their version', async () => {
+    renderPage();
+    await type('sendRatePerSecond', '5');
+    let answer: (response: { data: SettingsGroup }) => void = () => undefined;
+    mocks.getSettingsGroup.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await save();
+
+    await userEvent.click(await screen.findByTestId('notifications'));
+    expect(await screen.findByTestId(`${ID}-latest-loading`)).toBeInTheDocument();
+    answer({ data: { ...DEFAULT_EMAIL, updatedAt: '2026-11-19T12:00:00.000Z', value: { ...EMAIL_DEFAULTS, sendRatePerSecond: 5 } } });
+
+    expect(await field('sendRatePerSecond')).toHaveValue('5');
+    await type('standingsBufferMinutes', '45');
+    await save();
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(2));
+    expect(saved(1)).toMatchObject({ expectedUpdatedAt: '2026-11-19T12:00:00.000Z', value: { sendRatePerSecond: 5, standingsBufferMinutes: 45 } });
   });
 
   it('stays on the form and says why when someone else saved first, still naming the version it opened with', async () => {

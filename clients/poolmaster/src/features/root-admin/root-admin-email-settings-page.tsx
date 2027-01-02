@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { z } from 'zod';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zEmailConfig } from '@poolmaster/contract/sdk/schemas';
 import { pathTo } from '@/features/app-shell/navigation/pages';
@@ -7,8 +7,13 @@ import { FormPage, Page } from '@/features/shared/ui';
 import { saveEmailSettingsWrite, settingsSave } from './settings-write';
 import { settingsGroupRead, type EmailSettingsGroup } from './use-settings-groups';
 
-/** The stored settings, but for each email's own switch, which its row changes. */
-const emailSettingsSchema = zEmailConfig.omit({ templates: true });
+/**
+ * The stored settings, and the version they were read at, which the save is checked against. Both
+ * are part of what the form opens with, so they are the page's latest answer and stay it. Each
+ * email's own switch has no field here: its row changes it. Settings never saved have no version,
+ * which the form holds as empty text.
+ */
+const emailSettingsSchema = zEmailConfig.extend({ openedAt: z.string() });
 
 /** Manage › Settings › Notifications › Email settings (#1872): what every system email obeys. Root admin, desktop only. */
 export function RootAdminEmailSettingsPage() {
@@ -26,10 +31,6 @@ export function RootAdminEmailSettingsPage() {
 
 function EmailSettingsForm({ group }: { group: EmailSettingsGroup }) {
   const navigate = useNavigate();
-  // The version the form opened with, which its save is checked against.
-  const [opened] = useState(group);
-  const { templates, ...settings } = opened.value;
-
   return (
     <FormPage
       cancelTo={pathTo('manageNotifications')}
@@ -67,13 +68,13 @@ function EmailSettingsForm({ group }: { group: EmailSettingsGroup }) {
           helperText: displayString('page.rootAdmin.emailSettingsDigestHourHelp'),
         }),
       ]}
-      request={(values) => settingsSave(opened, { ...values, templates })}
+      request={({ openedAt, ...value }) => settingsSave({ ...group, updatedAt: openedAt || null }, value)}
       schema={emailSettingsSchema}
       testId="root-admin-email-settings"
       then={() => void navigate(pathTo('manageNotifications'))}
       title={displayString('page.rootAdmin.emailSettingsSection')}
       inSection
-      values={settings}
+      values={{ ...group.value, openedAt: group.updatedAt ?? '' }}
       write={saveEmailSettingsWrite}
     />
   );
