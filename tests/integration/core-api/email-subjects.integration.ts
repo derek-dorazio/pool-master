@@ -292,6 +292,23 @@ describe('email subjects: a reminder sent by hand is an email of its own (#4545)
   });
 });
 
+describe('email subjects: an event notice is told once at each stage (#4562)', () => {
+  it('records one league\'s two stages on one slot set as two emails, and refuses either stage again as a repeat', async () => {
+    const { id: leagueId } = await league();
+    const seasonSlotIds = emailSlotSet([randomUUID()]);
+    const to = `both-stages-${RUN}@integration.test`;
+    const at = (stage: EventNoticeStage) => email('EVENT_NOTICE', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, stage, seasonSlotIds }, to, { leagueId });
+
+    const comingUp = await repository().record(at(EventNoticeStage.COMING_UP));
+    const ready = await repository().record(at(EventNoticeStage.READY));
+    const again = [await repository().record(at(EventNoticeStage.COMING_UP)), await repository().record(at(EventNoticeStage.READY))];
+
+    expect([comingUp.created, ready.created]).toEqual([true, true]);
+    expect(ready.message.id).not.toBe(comingUp.message.id);
+    expect(again.map(({ created, message }) => [created, message.id])).toEqual([[false, comingUp.message.id], [false, ready.message.id]]);
+  });
+});
+
 describe('email subjects: an admin copy goes with its email', () => {
   it('deletes each admin copy with the email it copies, as retention deletes the older email first, and keeps the other emails', async () => {
     const { id: leagueId } = await league();
