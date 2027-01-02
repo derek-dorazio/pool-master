@@ -1,16 +1,44 @@
-import { LeaderboardKind, PickOutcome } from '@poolmaster/contract';
+import { assertNever, LeaderboardKind, type PickOutcome } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
-import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { BackButton, ErrorState, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
-import { extractErrorMessage, isNotThere, isRefusal } from '@/lib/errors';
+import { Notice, QueryState, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from './contest-events';
 import { slotResultOf } from './entry-slot-result';
 import { EntryStandingBody } from './components';
 import { useContestEntryStandingQuery } from './use-contest-leaderboard';
-import { useContestLeagueCode } from './use-contest-league';
 
 const NOTHING_YET = '—';
+
+/** How the champion an entry picked is marked, by how that pick has gone. */
+const CHAMPION_MARK: Record<PickOutcome, 'wrong' | 'none'> = { BUSTED: 'wrong', CORRECT: 'none', PENDING: 'none', PUSH: 'none' };
+
+/** What the entry's picks are headed, by the kind of board it stands on. */
+function picksHeading(kind: LeaderboardKind): string {
+  switch (kind) {
+    case LeaderboardKind.ROSTER:
+    case LeaderboardKind.PICK_EM:
+    case LeaderboardKind.SURVIVOR:
+      return displayString('page.contests.pickEmPicks');
+    case LeaderboardKind.BRACKET:
+      return displayString('page.contests.bracketTitle');
+    default:
+      return assertNever(kind, 'leaderboard kind');
+  }
+}
+
+/** What stands in place of the picks of a week the API says the entry missed (#4381); null where the picks show. A survivor's missed week says so in its own body, as the week that cost it. */
+function missedWeekWords({ slotMissed, standing }: ContestEntryStandingDetailDto): string | null {
+  switch (standing.kind) {
+    case LeaderboardKind.PICK_EM:
+      return slotMissed ? displayString('page.contests.pickEmMissedNothing') : null;
+    case LeaderboardKind.ROSTER:
+    case LeaderboardKind.SURVIVOR:
+    case LeaderboardKind.BRACKET:
+      return null;
+    default:
+      return assertNever(standing, 'leaderboard kind');
+  }
+}
 
 /** What the entry's contest type shows beside its place. */
 function typeStats({ standing, totalText }: ContestEntryStandingDetailDto): StatStripItem[] {
@@ -36,7 +64,7 @@ function typeStats({ standing, totalText }: ContestEntryStandingDetailDto): Stat
         {
           label: displayString('page.contests.boardChampion'),
           value: champion === null ? NOTHING_YET : (
-            <TeamLine mark={champion.outcome === PickOutcome.BUSTED ? 'wrong' : 'none'} name={champion.name} seed={champion.seedNumber} testId="entry-result-champion" />
+            <TeamLine mark={CHAMPION_MARK[champion.outcome]} name={champion.name} seed={champion.seedNumber} testId="entry-result-champion" />
           ),
         },
       ];
@@ -50,9 +78,7 @@ function EntryStanding({ contest, isMine, slot, standing }: {
   slot: ContestCoveredSlot;
   standing: ContestEntryStandingDetailDto;
 }) {
-  const isBracket = standing.standing.kind === LeaderboardKind.BRACKET;
-  // A pick'em week the API says the entry missed (#4381). A survivor's missed week says so in its own body, as the week that cost it.
-  const isMissedWeek = standing.slotMissed && standing.standing.kind === LeaderboardKind.PICK_EM;
+  const missedWords = missedWeekWords(standing);
   const slotResult = slotResultOf(contest, slot, standing);
   return (
     <>
@@ -64,30 +90,12 @@ function EntryStanding({ contest, isMine, slot, standing }: {
         ]}
         testId="entry-result-stats"
       />
-      {isMissedWeek ? <Notice data-testid="entry-result-missed-week">{displayString('page.contests.pickEmMissedNothing')}</Notice> : (
-        <SectionCard headingLevel={3} testId="entry-result-picks" title={displayString(isBracket ? 'page.contests.bracketTitle' : 'page.contests.pickEmPicks')}>
+      {missedWords !== null ? <Notice data-testid="entry-result-missed-week">{missedWords}</Notice> : (
+        <SectionCard headingLevel={3} testId="entry-result-picks" title={picksHeading(standing.standing.kind)}>
           <EntryStandingBody contest={contest} entry={standing} isMine={isMine} />
         </SectionCard>
       )}
     </>
-  );
-}
-
-/** The slot's results while their read has no answer: loading, or why there is none. */
-function StandingPending({ contestId, error, onRetry }: { contestId: string; error: unknown; onRetry: () => void }) {
-  const leagueCode = useContestLeagueCode();
-  if (error === null) return <LoadingState body={displayString('page.contests.standingLoading')} testId="entry-result-loading" />;
-  // The entry itself was just read, so a standing without it means it was never submitted.
-  if (isNotThere(error)) return <Notice data-testid="entry-result-not-submitted">{displayString('page.contests.standingNotSubmitted')}</Notice>;
-  // Reading again cannot reveal picks before their time.
-  const isRefused = isRefusal(error);
-  return (
-    <ErrorState
-      action={isRefused ? <BackButton label={displayString('page.contests.standingBackToBoard')} to={buildLeagueContestPath(leagueCode, contestId)} /> : undefined}
-      body={extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
-      onRetry={isRefused ? null : onRetry}
-      testId="entry-result-error"
-    />
   );
 }
 
@@ -98,7 +106,18 @@ export function EntryResultStandingSection({ contest, entry, isMine, slot }: {
   isMine: boolean;
   slot: ContestCoveredSlot;
 }) {
-  const { data, error, refetch } = useContestEntryStandingQuery({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: slot.contestSeasonSlotId });
-  if (!data) return <StandingPending contestId={contest.id} error={error} onRetry={() => void refetch()} />;
-  return <EntryStanding contest={contest} isMine={isMine} slot={slot} standing={data} />;
+  const query = useContestEntryStandingQuery({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: slot.contestSeasonSlotId });
+  return (
+    <QueryState
+      error={displayString('page.contests.standingLoadFailed')}
+      loading={displayString('page.contests.standingLoading')}
+      // The entry itself was just read, so a standing that is not there is most likely one never submitted.
+      notFound={displayString('page.contests.standingNotSubmitted')}
+      query={query}
+      size="tile"
+      testId="entry-result"
+    >
+      {(standing) => <EntryStanding contest={contest} isMine={isMine} slot={slot} standing={standing} />}
+    </QueryState>
+  );
 }

@@ -17,7 +17,7 @@ import {
   buildLeagueSquadMember,
   getLeagueByCodeData,
 } from '@/features/leagues/test/fixtures';
-import { ContestLeaderboardPage } from './contest-leaderboard-page';
+import { ContestPage } from './contest-page';
 
 const {
   getContestMock,
@@ -99,7 +99,7 @@ function renderLeaderboard(search = '', queryClient = new QueryClient({ defaultO
       >
         <Routes>
           <Route
-            element={<><ContestLeaderboardPage /><AddressProbe /></>}
+            element={<><ContestPage /><AddressProbe /></>}
             path="/league/:leagueCode/contests/:contestId"
           />
           <Route
@@ -134,6 +134,8 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
         status,
         contestType: 'TIERED',
         board: 'ROSTER',
+        // The API says the contest's page shows its board.
+        resultsShown: true,
         leagueId: 'league-1',
         sport: 'GOLF',
         entryCount: 1,
@@ -262,8 +264,8 @@ describe('ContestLeaderboardPage', () => {
 
     renderLeaderboard();
 
-    expect(await screen.findByTestId('contest-leaderboard-pending-header')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByTestId('contest-leaderboard-pending-header-tabs')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('contest-page-header')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('contest-page-header-tabs')).not.toBeInTheDocument();
   });
 
   it('says so in the row alone when its picks cannot be read, and reads them again from Try again', async () => {
@@ -649,7 +651,7 @@ describe('ContestLeaderboardPage', () => {
   it('says the contest could not load when the contest read fails even though the leaderboard loaded', async () => {
     primeMocks();
     getContestMock.mockReset();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest not found' } }, response: { status: 404 } });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, response: { status: 500 } });
 
     renderLeaderboard();
 

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsGroup, SystemEmailDto, UserDto } from '@/lib/api';
@@ -145,17 +146,27 @@ function renderPage() {
   );
 }
 
-async function openEmail(templateKey: string) {
-  const row = await screen.findByTestId(`root-admin-system-email-${templateKey}`);
+async function openRow(templateKey: string) {
+  const row = await screen.findByTestId(`root-admin-system-emails-row-${templateKey}`);
   fireEvent.click(within(row).getByTestId('data-grid-row-opens-dialog'));
+}
+
+/** Opens the form that turns an email on or off. */
+async function openEmail(templateKey: string) {
+  await openRow(templateKey);
   return screen.findByTestId('root-admin-system-email-dialog');
 }
 
-/** Opens ⚙ Email settings once the settings have loaded, which is when its button enables. */
+/** Opens a row's "⋯" and presses one of its actions. */
+async function pressRowAction(templateKey: string, action: 'preview' | 'send-to-me') {
+  const row = await screen.findByTestId(`root-admin-system-emails-row-${templateKey}`);
+  await userEvent.click(within(row).getByTestId(`root-admin-system-emails-actions-${templateKey}`));
+  await userEvent.click(await screen.findByTestId(`root-admin-system-emails-${action}-${templateKey}`));
+}
+
+/** Opens Email settings once the settings have loaded, which is when the header offers it. */
 async function openEmailSettings() {
-  const open = await screen.findByTestId('root-admin-email-settings-open');
-  await waitFor(() => expect(open).toBeEnabled());
-  fireEvent.click(open);
+  fireEvent.click(await screen.findByTestId('root-admin-email-settings-open'));
   return screen.findByTestId('root-admin-email-settings-dialog');
 }
 
@@ -182,47 +193,103 @@ afterEach(() => {
   dismissAllToasts();
 });
 
-describe('Notifications page: the Emails grid', () => {
+describe('Notifications page: the list of emails', () => {
   it('lists each system email with its name, audience, when it goes, plan, status and sends of the last 30 days', async () => {
     renderPage();
 
-    const results = within(await screen.findByTestId('root-admin-system-email-CONTEST_RESULTS'));
+    const results = within(await screen.findByTestId('root-admin-system-emails-row-CONTEST_RESULTS'));
     expect(results.getByText('Final results')).toBeInTheDocument();
     expect(results.getByText('Members')).toBeInTheDocument();
     expect(results.getByText('A contest is settled')).toBeInTheDocument();
     expect(results.getByText('Free')).toBeInTheDocument();
     expect(results.getByText('On')).toBeInTheDocument();
     expect(results.getByText('42')).toBeInTheDocument();
-    const reset = within(screen.getByTestId('root-admin-system-email-PASSWORD_RESET'));
+    const reset = within(screen.getByTestId('root-admin-system-emails-row-PASSWORD_RESET'));
     expect(reset.getByText('Every plan')).toBeInTheDocument();
     expect(reset.getByText('Always on')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-system-email-CONTEST_STANDINGS')).getByText('Off')).toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-system-emails-row-CONTEST_STANDINGS')).getByText('Off')).toBeInTheDocument();
   });
 
   it('shows an error state, not sample rows, when the emails cannot load', async () => {
     listSystemEmailsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'down' } }, status: 500 });
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-system-emails-state-error')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-system-email-CONTEST_RESULTS')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-system-emails-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-system-emails-row-CONTEST_RESULTS')).not.toBeInTheDocument();
   });
 });
 
-describe('Notifications page: an email\'s dialog', () => {
-  it('opens in view with its audience, when, plan, status and sends, and Close · Preview · Send me this email · Turn on or off', async () => {
+describe('Notifications page: turning an email on or off', () => {
+  it('switches the email off in the email settings, sending the version it was read at', async () => {
+    getSettingsGroupMock.mockResolvedValue({ data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-18T12:00:00.000Z', updatedBy: ADMIN } });
+    updateSettingsGroupMock.mockImplementation(({ body }: { body: { value: typeof EMAIL_DEFAULTS } }) => Promise.resolve({
+      data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-19T13:00:00.000Z', updatedBy: ADMIN, value: body.value },
+    }));
+    renderPage();
+
+    const dialog = await openEmail('CONTEST_RESULTS');
+    const status = within(dialog).getByTestId('root-admin-system-email-on');
+    expect(status).toBeChecked();
+    fireEvent.click(status);
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-save'));
+
+    await waitFor(() => expect(screen.queryByTestId('root-admin-system-email-dialog')).not.toBeInTheDocument());
+    expect(updateSettingsGroupMock.mock.calls[0][0]).toEqual(expect.objectContaining({
+      path: { key: 'EMAIL_CONFIG' },
+      body: {
+        key: 'EMAIL_CONFIG',
+        expectedUpdatedAt: '2026-11-18T12:00:00.000Z',
+        value: { ...EMAIL_DEFAULTS, templates: { ...EMAIL_DEFAULTS.templates, CONTEST_RESULTS: false } },
+      },
+    }));
+  });
+
+  it('shows the email as Off in the list once its switch is saved', async () => {
+    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
+    renderPage();
+    const dialog = await openEmail('CONTEST_RESULTS');
+    listSystemEmailsMock.mockResolvedValue({ data: { emails: [{ ...RESULTS, status: 'OFF' }, STANDINGS_OFF, PASSWORD_RESET] } });
+
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-on'));
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-save'));
+
+    expect(await within(screen.getByTestId('root-admin-system-emails-row-CONTEST_RESULTS')).findByText('Off')).toBeInTheDocument();
+  });
+
+  it('says in the row\'s form that nothing is sent while all email is off', async () => {
+    getSettingsGroupMock.mockResolvedValue({ data: { ...DEFAULT_EMAIL, value: { ...EMAIL_DEFAULTS, enabled: false } } });
     renderPage();
 
     const dialog = await openEmail('CONTEST_RESULTS');
 
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-audience')).toHaveTextContent('Members');
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-when')).toHaveTextContent('A contest is settled');
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-plan')).toHaveTextContent('Free');
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-status')).toHaveTextContent('On');
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-sent')).toHaveTextContent('42');
-    expect(footerButtons(dialog)).toEqual(['Close', 'Preview', 'Send me this email', 'Turn on or off']);
+    expect(dialog).toHaveTextContent('"Send system email" is off in Email settings, so no email is sent whatever its status.');
   });
 
-  it('previews the latest send in its own dialog, its HTML in a sandboxed frame, and Close comes back to the email', async () => {
+  it('stays open and says why when someone else saved the settings first', async () => {
+    updateSettingsGroupMock.mockResolvedValue({ error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Saved since.' } }, status: 409 });
+    renderPage();
+
+    const dialog = await openEmail('CONTEST_RESULTS');
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-on'));
+    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-save'));
+
+    expect(await within(dialog).findByText('Someone else saved these settings first, so yours were not saved. Close this and open it again to see theirs.')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-system-email-dialog')).toBeInTheDocument();
+  });
+
+  it('opens an Always on email that has no send kept as a note, with nothing to change', async () => {
+    renderPage();
+
+    await openRow('PASSWORD_RESET');
+
+    expect(await screen.findByTestId('root-admin-system-email-preview')).toHaveTextContent('None kept from the last 30 days.');
+    expect(screen.queryByTestId('root-admin-system-email-dialog')).not.toBeInTheDocument();
+    expect(getSystemEmailLatestSendMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Notifications page: an email\'s latest send', () => {
+  it('previews it from the row\'s menu, its HTML in a sandboxed frame', async () => {
     getSystemEmailLatestSendMock.mockResolvedValue({
       data: {
         templateKey: 'CONTEST_RESULTS',
@@ -234,10 +301,10 @@ describe('Notifications page: an email\'s dialog', () => {
     });
     renderPage();
 
-    fireEvent.click(within(await openEmail('CONTEST_RESULTS')).getByTestId('root-admin-system-email-dialog-preview'));
+    await pressRowAction('CONTEST_RESULTS', 'preview');
 
     const preview = await screen.findByTestId('root-admin-system-email-preview');
-    expect(preview).toHaveTextContent('Final results · Preview · sent');
+    expect(preview).toHaveTextContent('Final results preview');
     expect(await within(preview).findByTestId('root-admin-system-email-preview-subject')).toHaveTextContent('Final results: Masters Pool');
     expect(within(preview).getByTestId('root-admin-system-email-preview-recipient')).toHaveTextContent('j•••@example.com');
     const frame = within(preview).getByTestId('root-admin-system-email-preview-frame');
@@ -245,20 +312,16 @@ describe('Notifications page: an email\'s dialog', () => {
     expect(frame).toHaveAttribute('srcdoc', '<html><body><p>You finished 2nd</p></body></html>');
     expect(footerButtons(preview)).toEqual(['Close']);
     expect(getSystemEmailLatestSendMock.mock.calls[0][0]).toEqual(expect.objectContaining({ path: { templateKey: 'CONTEST_RESULTS' } }));
-
-    fireEvent.click(within(preview).getByRole('button', { name: 'Close' }));
-
-    expect(await screen.findByTestId('root-admin-system-email-dialog')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-system-email-preview')).not.toBeInTheDocument();
   });
 
   it('sends the admin a copy of the latest send and says it is waiting to be sent', async () => {
     sendSystemEmailLatestSendToMeMock.mockResolvedValue({ data: { status: 'QUEUED', skipReason: null } });
     renderPage();
 
-    fireEvent.click(within(await openEmail('CONTEST_RESULTS')).getByTestId('root-admin-system-email-dialog-send-to-me'));
+    await pressRowAction('CONTEST_RESULTS', 'send-to-me');
 
     expect(await screen.findByText('Waiting to be sent. Check your inbox in a few minutes.')).toBeInTheDocument();
+    await waitFor(() => expect(listSystemEmailsMock).toHaveBeenCalledTimes(2));
     expect(sendSystemEmailLatestSendToMeMock.mock.calls[0][0]).toEqual(expect.objectContaining({ path: { templateKey: 'CONTEST_RESULTS' } }));
   });
 
@@ -266,71 +329,22 @@ describe('Notifications page: an email\'s dialog', () => {
     sendSystemEmailLatestSendToMeMock.mockResolvedValue({ data: { status: 'SKIPPED', skipReason: 'NOT_ALLOWED_IN_ENVIRONMENT' } });
     renderPage();
 
-    fireEvent.click(within(await openEmail('CONTEST_RESULTS')).getByTestId('root-admin-system-email-dialog-send-to-me'));
+    await pressRowAction('CONTEST_RESULTS', 'send-to-me');
 
     expect(await screen.findByText('Not sent: the address is not in "Only send to", or is a reserved test domain.')).toBeInTheDocument();
   });
 
-  it('disables Preview and Send me this email with a Not sent yet note for an email never sent', async () => {
+  it('offers neither Preview nor Send me this email for an email never sent', async () => {
     renderPage();
 
-    const dialog = await openEmail('CONTEST_STANDINGS');
+    const row = await screen.findByTestId('root-admin-system-emails-row-CONTEST_STANDINGS');
 
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-preview')).toBeDisabled();
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-send-to-me')).toBeDisabled();
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-not-sent')).toHaveTextContent('Not sent yet');
-  });
-
-  it('gives an Always on email no Edit, and says its sends keep no content to preview', async () => {
-    renderPage();
-
-    const dialog = await openEmail('PASSWORD_RESET');
-
-    expect(footerButtons(dialog)).toEqual(['Close', 'Preview', 'Send me this email']);
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-not-sent')).toHaveTextContent('None kept from the last 30 days');
-  });
-
-  it('Edit switches the email off through its switch in the email settings, sending the version it was read at, then shows the view', async () => {
-    updateSettingsGroupMock.mockImplementation(({ body }: { body: { value: typeof EMAIL_DEFAULTS } }) => Promise.resolve({
-      data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-19T13:00:00.000Z', updatedBy: ADMIN, value: body.value },
-    }));
-    renderPage();
-
-    const dialog = await openEmail('CONTEST_RESULTS');
-    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-dialog-edit'));
-    expect(within(dialog).getByText('Final results · Edit')).toBeInTheDocument();
-    const status = within(dialog).getByTestId('root-admin-system-email-dialog-status-on');
-    expect(status).toBeChecked();
-    fireEvent.click(status);
-    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-dialog-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    expect(updateSettingsGroupMock.mock.calls[0][0]).toEqual(expect.objectContaining({
-      path: { key: 'EMAIL_CONFIG' },
-      body: {
-        key: 'EMAIL_CONFIG',
-        expectedUpdatedAt: null,
-        value: { ...EMAIL_DEFAULTS, templates: { ...EMAIL_DEFAULTS.templates, CONTEST_RESULTS: false } },
-      },
-    }));
-    expect(await within(dialog).findByTestId('root-admin-system-email-dialog-audience')).toBeInTheDocument();
-  });
-
-  it('Cancel leaves the edit unsaved and goes back to the view', async () => {
-    renderPage();
-
-    const dialog = await openEmail('CONTEST_RESULTS');
-    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-dialog-edit'));
-    fireEvent.click(within(dialog).getByTestId('root-admin-system-email-dialog-status-on'));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-    expect(within(dialog).getByTestId('root-admin-system-email-dialog-status')).toHaveTextContent('On');
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
+    expect(within(row).queryByTestId('root-admin-system-emails-actions-CONTEST_STANDINGS')).not.toBeInTheDocument();
   });
 });
 
 describe('Notifications page: Email settings', () => {
-  it('opens in view with the settings every email obeys and who last changed them, and Close · Check delivery · Change sending settings', async () => {
+  it('opens in view with the settings every email obeys and who last changed them, and Close · Change sending settings', async () => {
     getSettingsGroupMock.mockResolvedValue({
       data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-18T12:00:00.000Z', updatedBy: ADMIN, value: { ...EMAIL_DEFAULTS, allowedRecipients: ['@example.com'] } },
     });
@@ -347,14 +361,14 @@ describe('Notifications page: Email settings', () => {
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-rescheduleNoticeGapHours')).toHaveTextContent('At most one every 24 hours');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-weeklyDigestHour')).toHaveTextContent('Mondays at 3:00 AM Eastern');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-last-changed')).toHaveTextContent('Ada Admin on');
-    expect(footerButtons(dialog)).toEqual(['Close', 'Check delivery', 'Change sending settings']);
+    expect(footerButtons(dialog)).toEqual(['Close', 'Change sending settings']);
   });
 
   it('Check delivery sends the test email to the admin\'s own address and says how it went', async () => {
     sendTestEmailMock.mockResolvedValue({ data: { status: 'SENT', skipReason: null, error: null } });
     renderPage();
 
-    fireEvent.click(within(await openEmailSettings()).getByTestId('root-admin-email-settings-dialog-check-delivery'));
+    fireEvent.click(await screen.findByTestId('root-admin-check-delivery'));
 
     expect(await screen.findByText('Sent. Check your inbox in a minute.')).toBeInTheDocument();
     expect(sendTestEmailMock.mock.calls[0][0]).toEqual(expect.objectContaining({ body: { to: 'ada@example.com' } }));
@@ -364,7 +378,7 @@ describe('Notifications page: Email settings', () => {
     sendTestEmailMock.mockResolvedValue({ data: { status: 'SKIPPED', skipReason: 'EMAIL_DISABLED', error: null } });
     renderPage();
 
-    fireEvent.click(within(await openEmailSettings()).getByTestId('root-admin-email-settings-dialog-check-delivery'));
+    fireEvent.click(await screen.findByTestId('root-admin-check-delivery'));
 
     expect(await screen.findByText('Not sent: "Send system email" is off. Turn it on in Email settings first.')).toBeInTheDocument();
   });
@@ -373,7 +387,7 @@ describe('Notifications page: Email settings', () => {
     sendTestEmailMock.mockResolvedValue({ data: { status: 'FAILED', skipReason: null, error: 'Email address is not verified.' } });
     renderPage();
 
-    fireEvent.click(within(await openEmailSettings()).getByTestId('root-admin-email-settings-dialog-check-delivery'));
+    fireEvent.click(await screen.findByTestId('root-admin-check-delivery'));
 
     expect(await screen.findByText('Not sent. The email provider said: Email address is not verified.')).toBeInTheDocument();
   });

@@ -57,6 +57,16 @@ describe('SportLeagueChooser', () => {
     expect(screen.queryByTestId('leagues-column-all')).not.toBeInTheDocument();
   });
 
+  it('marks what the API says is used: a tick that says why in the list, and a word in the picker', () => {
+    const sports = [{ ...SPORTS[0], isUsed: true, leagues: [{ ...league('nhl'), isUsed: true }] }, SPORTS[1]];
+    render(<MemoryRouter><SportLeagueChooser choice={{ sport: sports[0], league: sports[0].leagues[0] }} sports={sports} testId="leagues">Events</SportLeagueChooser></MemoryRouter>);
+
+    expect(screen.getByTestId('leagues-column-hockey-nhl-mark')).toHaveAttribute('title', 'Has a contest counted by your plan');
+    expect(screen.getByTestId('leagues-column-hockey-mark')).toBeInTheDocument();
+    expect(screen.queryByTestId('leagues-column-golf-mark')).not.toBeInTheDocument();
+    expect(screen.getByTestId('leagues-picker')).toHaveDisplayValue('NHL, in use');
+  });
+
   it('offers a phone the same leagues as one picker, showing the one chosen', () => {
     renderPage('/?sport=hockey&league=nhl');
 

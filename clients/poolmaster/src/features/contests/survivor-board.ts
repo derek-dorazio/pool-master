@@ -1,5 +1,5 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { HomeAway, type LeaderboardKind, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
+import { HomeAway, type LeaderboardKind, MatchSideOutcome, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
 import type { ContestEntryStandingDetailDto, ContestEntryStandingSummaryDto, SurvivorLeaderboardResponse } from '@/lib/api';
 
 /**
@@ -71,6 +71,18 @@ function afterLoss(outcome: SurvivorOutcome): string {
 }
 
 /**
+ * The words for a week that cost the entry, by how the API says its game ended: a settled week
+ * sends no scores to tell a tie by. One whose game was corrected since still reads lost, as the
+ * week's saved outcome says.
+ */
+const LOST_WEEK_WORDS = {
+  [MatchSideOutcome.LOST]: 'page.contests.survLost',
+  [MatchSideOutcome.PENDING]: 'page.contests.survLost',
+  [MatchSideOutcome.TIED]: 'page.contests.survTied',
+  [MatchSideOutcome.WON]: 'page.contests.survLost',
+} as const;
+
+/**
  * The muted line under a week's game: "✓ Won 27–20", "✗ Lost 20–24 · Out", the kickoff
  * of a game still to come, or "Playing now".
  */
@@ -95,6 +107,5 @@ export function survivorResultLine(pick: SurvivorWeekPick, formatKickoff: (start
   if (pick.outcome === SurvivorWeekOutcome.SURVIVED) {
     return displayString('page.contests.survWon', { score });
   }
-  const tied = game.teamScore !== null && game.teamScore === game.opponentScore;
-  return tied ? displayString('page.contests.survTied', { score, after: afterLoss(pick.outcome) }) : displayString('page.contests.survLost', { score, after: afterLoss(pick.outcome) });
+  return displayString(LOST_WEEK_WORDS[game.outcome], { score, after: afterLoss(pick.outcome) });
 }

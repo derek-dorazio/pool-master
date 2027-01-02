@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContestBoard } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { ContestLeaderboardPage } from './contest-leaderboard-page';
+import { ContestPage } from './contest-page';
 import { bracketContestFixture, bracketLeaderboardFixture, bracketLeagueContextFixture } from './test/bracket-fixtures';
 import { pickEmPicks, standingWith } from './test/entry-standing-fixtures';
 import { rosterContestFixture, rosterLeaderboardFixture } from './test/leaderboard-fixtures';
@@ -60,7 +60,7 @@ function openPage(board: ContestBoard, contest: ContestDetailDto, answer: unknow
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}>
       <MemoryRouter initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1', search }]}>
         <Routes>
-          <Route element={<ContestLeaderboardPage />} path="/league/:leagueCode/contests/:contestId" />
+          <Route element={<ContestPage />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

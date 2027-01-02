@@ -1,32 +1,27 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate, useParams } from 'react-router';
-import { buildLeagueTeamPath } from '@/features/leagues/league-routing';
-import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { LoadingState } from '@/features/shared/ui';
-import { EditTeamForm } from './edit-team-form';
-import { useLeagueSquadQuery } from './use-league-squad-query';
+import { EditTeamPage } from './edit-team-page';
 
-/** My team › Edit team: the viewer's own team's name and icon, on one page with one Save. */
+/** My team › Edit team: the viewer's own team. */
 export function MyTeamEditPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  const { query: leagueQuery, league, viewer } = useLeagueContext(leagueCode);
-  const teamQuery = useLeagueSquadQuery(league?.id ?? '', viewer.mySquadId);
-  const teamPath = buildLeagueTeamPath(leagueCode);
+  const { league, viewer } = useLeagueContext(leagueCode);
+  const teamPath = pathTo('leagueMyTeam', { leagueCode });
 
-  const leagueContext = useLeagueContextGuard(leagueQuery);
-  if (leagueContext.state === 'blocked' || !league) {
-    return leagueContext.element;
-  }
-  if (teamQuery.isLoading) {
-    return <LoadingState />;
-  }
-
-  const team = teamQuery.data;
-  // No team or an unloadable team: My team says why. Whether the league takes the change is the
-  // API's: an inactive league refuses the save, and the form shows its answer (#2692).
-  if (!team) {
+  // No team to edit: My team is where one is created.
+  if (league && viewer.mySquadId === null) {
     return <Navigate replace to={teamPath} />;
   }
 
-  return <EditTeamForm isViewerOwn key={team.id} leagueId={league.id} returnTo={teamPath} team={team} />;
+  return (
+    <EditTeamPage
+      isViewerOwn
+      leagueCode={leagueCode}
+      returnTo={teamPath}
+      squadId={viewer.mySquadId}
+      wayBack={{ back: { label: displayString('page.pageNames.leagueMyTeam'), to: teamPath } }}
+    />
+  );
 }

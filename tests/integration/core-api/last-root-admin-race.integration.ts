@@ -4,7 +4,7 @@
  * transaction, behind a lock on the active root admins' rows, so the second writer counts after
  * the first commits and is refused with 409 `ACCOUNT_LAST_ROOT_ADMIN` (not a deadlock or a 500).
  *
- * Integration suites share one database and run one file at a time (`maxWorkers: 1`), and other
+ * The files one Jest worker runs share its database and run one at a time, and other
  * suites leave root admins behind. To make two root admins the last ones, each test suspends every
  * other active root admin first, and the file makes them all active again when it ends.
  */

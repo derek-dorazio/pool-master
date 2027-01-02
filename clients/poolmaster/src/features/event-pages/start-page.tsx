@@ -1,205 +1,102 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { assertNever, LeagueOfferRefusal, PlanCap } from '@poolmaster/contract';
-import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
-import { isRefusal } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
+import { listLeaguesOptions, type EventPageDto } from '@/lib/api';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useAuth } from '@/features/auth/auth-context';
-import { useContestOfferingAtSlotQuery } from '@/features/contests/use-contest-offering-at-slot-query';
 import { CreateLeagueModal } from '@/features/leagues/create-league-modal';
-import { buildLeagueAdminContestPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
-import {
-  Button,
-  CopyButton,
-  EmptyState,
-  ErrorState,
-  Eyebrow,
-  Heading,
-  LeagueIcon,
-  LinkButton,
-  LoadingState,
-  PanelCard,
-  refetchFailed,
-  Stack,
-} from '@/features/shared/ui';
+import { actionOf, copyToClipboard, Page, PageByRead, SectionCard, SectionRow, SectionRows, showToast, StatusPage } from '@/features/shared/ui';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy } from './event-page-copy';
+import { StartLeagueRow } from './start-league-row';
 import { buildStartDestination, parseStartRequest, type StartRequest } from './start-path';
-import { useEventPageAtAnyAddressQuery } from './use-event-pages-query';
+import { eventPageAtAnyAddressRead } from './use-event-pages-query';
 
-/**
- * What a league can do with the offer: start it, open the contest it already has, or not this
- * year. No action shows until both checks have answered, so Set up never shows on a guess.
- */
-function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer: EventPageOfferDto | null; page: EventPageDto; request: StartRequest }) {
-  const copy = eventPageCopy(page);
-  const logger = useMemo(() => getLogger().child({ feature: 'start-page' }), []);
-  // The API says whether the league already has the offer's contest, by the slots it covers (#2693).
-  const atSlotQuery = useContestOfferingAtSlotQuery(offer ? { leagueId: league.id, templateId: offer.template.id, seasonSlotId: offer.nextSlot.seasonSlotId } : null);
-  const cap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
-  const isChecking = offer !== null && atSlotQuery.isPending;
-  const checkError = offer !== null ? atSlotQuery.error : null;
-  const testId = `start-league-${league.leagueCode}`;
+/** Where a start that cannot go on leads: every way to play. */
+const everyWayToPlay = () => ({ label: EVENT_PAGE_ACTIONS.seeEveryWayToPlay, to: pathTo('howToPlay') });
 
-  useEffect(() => {
-    if (checkError) {
-      logger.warn({ action: 'start.picker.check.failed', data: { leagueId: league.id }, err: checkError }, 'Start could not check a league against the offer');
-    }
-  }, [checkError, league.id, logger]);
+/** What a start link that names no event says, whether it is incomplete or its event is not there. */
+const noEventWords = () => ({ body: displayString('page.eventPages.startThisStartLink'), title: displayString('page.eventPages.startWeCouldnT2') });
 
-  const [description, action] = checkError
-    ? [displayString('page.eventPages.startCheckFailed'), null]
-    : isChecking
-      ? [displayString('page.eventPages.startChecking'), null]
-      : startRowContent();
-
-  /** The row's line and action, by the one reason the API gives that the league cannot set the offer up. */
-  function startRowContent(): [string | null, ReactNode] {
-    const setUp = <LinkButton data-testid={`${testId}-set-up`} key="set-up" size="sm" to={buildStartDestination(league.leagueCode, request, offer)}>{displayString('page.eventPages.startSetUp')}</LinkButton>;
-    const atSlot = atSlotQuery.data;
-    if (offer === null || atSlot === undefined || atSlot.setUpRefusal === null) return [null, setUp];
-    switch (atSlot.setUpRefusal) {
-      case LeagueOfferRefusal.ALREADY_RUNNING:
-        return [
-          displayString('page.eventPages.startAlreadyHas', { contestType: eventPageOfferCopy(copy, offer).contestTypeName, name: copy.name }),
-          atSlot.existingContestId === null ? null : <LinkButton data-testid={`${testId}-view`} key="view" size="sm" to={buildLeagueAdminContestPath(league.leagueCode, atSlot.existingContestId)} variant="secondary">{displayString('page.eventPages.startView')}</LinkButton>,
-        ];
-      case LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED:
-        return [
-          displayString('page.eventPages.startPlanCapUsed', { cap: String(cap), year: String(offer.nextSlot.championshipYear) }),
-          <LinkButton data-testid={`${testId}-plans`} key="plans" size="sm" to={buildLeagueAdminPlanPath(league.leagueCode)} variant="secondary">{displayString('page.eventPages.startSeePlans')}</LinkButton>,
-        ];
-      default:
-        return assertNever(atSlot.setUpRefusal);
-    }
+/** Copies the event page's link, for a member to send whoever runs their league, or shows it to copy by hand when the browser refuses. */
+async function copyPageLink({ path }: EventPageDto) {
+  const link = `${window.location.origin}${path}`;
+  if (await copyToClipboard(link)) {
+    showToast({ title: displayString('page.eventPages.startLinkCopied'), tone: 'success' });
+    return;
   }
-
-  return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-4" data-testid={testId}>
-      <LeagueIcon iconKey={league.iconKey} />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-foreground">{league.name}</p>
-        {description ? <p className="text-sm text-muted-foreground" data-testid={`${testId}-status`}>{description}</p> : null}
-      </div>
-      {action}
-    </li>
-  );
+  showToast({ description: link, title: displayString('page.eventPages.startCouldnTCopy'), tone: 'danger' });
 }
 
-/** Copies the event page's link, for a member to send whoever runs their league. */
-function ShareWithCommissionerButton({ page }: { page: EventPageDto }) {
-  return (
-    <CopyButton
-      copiedLabel={displayString('page.eventPages.startLinkCopied')}
-      failedMessage={displayString('page.eventPages.startCouldnTCopy')}
-      label={displayString('page.eventPages.startShareWithYour')}
-      testId="start-share-with-commissioner"
-      text={`${window.location.origin}${page.path}`}
-    />
-  );
-}
-
-function StartForUser({ request }: { request: StartRequest }) {
+/** Where a signed-in person starts the event: their one league, a choice of the leagues they run, or a new league. */
+function StartInLeague({ page, request }: { page: EventPageDto; request: StartRequest }) {
   const navigate = useNavigate();
-  const logger = useMemo(() => getLogger().child({ feature: 'start-page' }), []);
-  const pageQuery = useEventPageAtAnyAddressQuery(request);
-  const { query: leaguesQuery, leagues, runningLeagues, runsOnlyInactiveLeagues: runsOnlyInactive } = useLeaguesQuery();
-  const [isCreating, setIsCreating] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (pageQuery.isError || leaguesQuery.isError) {
-      logger.warn({ action: 'start.load.failed', err: pageQuery.error ?? leaguesQuery.error }, 'Start could not load the page or the leagues');
-    }
-  }, [leaguesQuery.error, leaguesQuery.isError, logger, pageQuery.error, pageQuery.isError]);
-
-  if (isRefusal(pageQuery.error)) {
-    return <IncompleteLink />;
-  }
-  if (pageQuery.isError || leaguesQuery.isError) {
-    return <ErrorState body={displayString('page.eventPages.startWeCouldnT')} onRetry={refetchFailed(pageQuery, leaguesQuery)} testId="start-error" />;
-  }
-  if (!pageQuery.data || !leagues) {
-    return <LoadingState body={displayString('page.eventPages.startGettingYourLeague')} testId="start-loading" />;
-  }
-
-  const page = pageQuery.data.eventPage;
+  // The same read the page waited on, with the API's lists of leagues drawn out of it.
+  const { leagues = [], runningLeagues = [], runsOnlyInactiveLeagues } = useLeaguesQuery();
+  const hasLeagues = leagues.length > 0;
+  // A new visitor goes straight to naming their league; one with leagues chooses first.
+  const [isCreating, setIsCreating] = useState(!hasLeagues);
   const copy = eventPageCopy(page);
-  const offer = request.templateId
-    ? page.offers.find((candidate) => candidate.template.id === request.templateId) ?? null
-    : null;
-  if (request.templateId && !offer) {
+  const offer = page.offers.find((candidate) => candidate.template.id === request.templateId) ?? null;
+
+  if (request.templateId !== null && offer === null) {
     return (
-      <EmptyState
-        action={<LinkButton to={page.path}>{displayString('page.eventPages.startSeeWaysToPlay', { name: copy.name })}</LinkButton>}
+      <StatusPage
+        action={actionOf.goes({ label: displayString('page.eventPages.startSeeWaysToPlay', { name: copy.name }), to: page.path })}
         body={displayString('page.eventPages.startThatWayTo')}
+        kind="expired"
         testId="start-offer-gone"
         title={displayString('page.eventPages.startThisOneHas')}
       />
     );
   }
-
-  // The active leagues the viewer runs, and whether they run only inactive ones, as the API answers (#3169).
-  const runs = runningLeagues ?? [];
-  if (runs.length === 1) {
-    return <Navigate replace to={buildStartDestination(runs[0].leagueCode, request, offer)} />;
+  if (runningLeagues.length === 1) {
+    return <Navigate replace to={buildStartDestination(runningLeagues[0].leagueCode, request, offer)} />;
   }
 
-  const offerLabel = offer ? `${eventPageOfferCopy(copy, offer).contestTypeName}: ${offer.template.name}` : copy.name;
-  // A new visitor goes straight to naming their league; one with leagues chooses first.
-  const showCreate = isCreating ?? leagues.length === 0;
+  const contestTypeName = offer === null ? null : eventPageOfferCopy(copy, offer).contestTypeName;
+  const isChoosing = runningLeagues.length > 0;
+  const newLeague = { opens: () => setIsCreating(true), testId: 'start-new-league' };
+  const whyNoLeague = runsOnlyInactiveLeagues
+    ? displayString('page.eventPages.startTheLeaguesYou')
+    : hasLeagues ? displayString('page.eventPages.startContestsAreStarted') : displayString('page.eventPages.startNameYourLeague');
 
   return (
-    <section className="mx-auto max-w-2xl space-y-6" data-testid="start-page">
-      <PanelCard padding="lg">
-        <Stack>
-          <Eyebrow>{displayString('page.eventPages.startYoureStarting', { name: copy.name })}</Eyebrow>
-          <Heading level={1} variant="display">
-            {runs.length ? displayString('page.eventPages.startWhichLeagueIs') : displayString('page.eventPages.startStartYourOwn')}
-          </Heading>
-          <p className="text-sm text-muted-foreground" data-testid="start-offer">{offerLabel}</p>
-          {runs.length ? (
-            <ul className="space-y-3" data-testid="start-league-picker">
-              {runs.map((league) => <PickerRow key={league.id} league={league} offer={offer} page={page} request={request} />)}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {runsOnlyInactive
-                ? displayString('page.eventPages.startTheLeaguesYou')
-                : leagues.length
-                  ? displayString('page.eventPages.startContestsAreStarted')
-                  : displayString('page.eventPages.startNameYourLeague')}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3">
-            <Button data-testid="start-new-league" onClick={() => setIsCreating(true)} type="button" variant={runs.length ? 'secondary' : 'primary'}>
-              {runs.length ? displayString('page.eventPages.startStartANew') : displayString('page.eventPages.startStartYourOwn')}
-            </Button>
-            {leagues.length > 0 ? <ShareWithCommissionerButton page={page} /> : null}
-          </div>
-          {runs.length ? (
-            <p className="text-xs text-muted-foreground">{displayString('page.eventPages.startOnlyLeaguesWhere')}</p>
-          ) : null}
-        </Stack>
-      </PanelCard>
+    <Page
+      header={{
+        actions: [
+          isChoosing
+            ? actionOf.opens({ ...newLeague, label: displayString('page.eventPages.startStartANew') })
+            : actionOf.create({ ...newLeague, label: displayString('page.eventPages.startStartYourOwn') }),
+          ...(hasLeagues ? [actionOf.opens({ label: displayString('page.eventPages.startShareWithYour'), opens: () => void copyPageLink(page), testId: 'start-share-with-commissioner' })] : []),
+        ],
+        description: isChoosing ? undefined : whyNoLeague,
+        facts: [
+          { kind: 'text', text: displayString('page.eventPages.startYoureStarting', { name: copy.name }) },
+          ...(offer === null ? [] : [{ kind: 'text' as const, text: offer.template.name }]),
+        ],
+        title: isChoosing ? displayString('page.eventPages.startWhichLeagueIs') : displayString('page.eventPages.startStartYourOwn'),
+      }}
+      testId="start-page"
+    >
+      {isChoosing ? (
+        <SectionCard help={displayString('page.eventPages.startOnlyLeaguesWhere')} testId="start-leagues" title={displayString('page.eventPages.startLeaguesYouRun')}>
+          <SectionRows>
+            {runningLeagues.map((league) => (offer === null
+              ? <SectionRow key={league.id} name={league.name} testId={`start-league-${league.leagueCode}`} to={buildStartDestination(league.leagueCode, request, null)} />
+              : <StartLeagueRow copy={copy} key={league.id} league={league} offer={offer} request={request} />))}
+          </SectionRows>
+        </SectionCard>
+      ) : null}
       <CreateLeagueModal
-        isOpen={showCreate}
-        nextStep={offer ? displayString('page.eventPages.startNextStepOffer', { contestType: eventPageOfferCopy(copy, offer).contestTypeName, name: copy.name }) : displayString('page.eventPages.startNextStepContests', { name: copy.name })}
+        isOpen={isCreating}
+        nextStep={contestTypeName === null
+          ? displayString('page.eventPages.startNextStepContests', { name: copy.name })
+          : displayString('page.eventPages.startNextStepOffer', { contestType: contestTypeName, name: copy.name })}
         onClose={() => setIsCreating(false)}
         onCreated={(leagueCode) => void navigate(buildStartDestination(leagueCode, request, offer), { replace: true })}
       />
-    </section>
-  );
-}
-
-function IncompleteLink() {
-  return (
-    <EmptyState
-      action={<LinkButton to="/how-to-play">{EVENT_PAGE_ACTIONS.seeEveryWayToPlay}</LinkButton>}
-      body={displayString('page.eventPages.startThisStartLink')}
-      testId="start-incomplete"
-      title={displayString('page.eventPages.startWeCouldnT2')}
-    />
+    </Page>
   );
 }
 
@@ -209,21 +106,28 @@ function IncompleteLink() {
  * of the leagues they run, or a new league. Nothing is created until they press Create.
  */
 export function StartPage() {
-  const auth = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
   const request = useMemo(() => parseStartRequest(location.search), [location.search]);
 
   if (!request) {
-    return <IncompleteLink />;
+    return <StatusPage {...noEventWords()} action={actionOf.goes(everyWayToPlay())} kind="notFound" testId="start-not-found" />;
   }
-  if (auth.isLoading) {
-    return <LoadingState body={displayString('page.eventPages.startGettingYourLeague')} testId="start-loading" />;
-  }
-  if (!auth.isAuthenticated) {
+  if (!isLoading && !isAuthenticated) {
     // The choice rides in the return path, held in this tab's history: sign-up and a refresh keep
     // it, a second tab does not.
-    return <Navigate replace state={{ authMode: 'register', from: `${location.pathname}${location.search}` }} to="/" />;
+    return <Navigate replace state={{ authMode: 'register', from: `${location.pathname}${location.search}` }} to={pathTo('landing')} />;
   }
-  return <StartForUser request={request} />;
+  return (
+    <PageByRead
+      failed={displayString('page.eventPages.startWeCouldnT')}
+      loading={displayString('page.eventPages.startGettingYourLeague')}
+      // The leagues wait for the sign-in to be known, and the page waits for both.
+      reads={{ leagues: { ...listLeaguesOptions(), enabled: isAuthenticated }, event: eventPageAtAnyAddressRead(request) }}
+      testId="start"
+      wayBack={{ leagues: { back: everyWayToPlay() }, event: { back: everyWayToPlay(), notFound: noEventWords() } }}
+    >
+      {({ event }) => <StartInLeague page={event.eventPage} request={request} />}
+    </PageByRead>
+  );
 }
-

@@ -1,16 +1,14 @@
-import { useEffect, useMemo } from 'react';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { CLUTCH_CARD_PAGE_TYPE } from '@/features/contests/contest-type-table';
-import { getLogger } from '@/lib/logger';
 import { FormatIllustration } from '@/features/contest-types/components';
 import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';
 import { LandingSection } from '@/features/event-pages/components';
-import { buildStartPath } from '@/features/event-pages/start-path';
+import { buildStartPath, startRequestOf } from '@/features/event-pages/start-path';
 import { useEventPageScoringProfilesQuery, useUpcomingEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
-import { actionOf, FaqList, LandingPage, LinkButton, NumberedSteps } from '@/features/shared/ui';
+import { actionOf, FaqList, LandingPage, LinkButton, NumberedSteps, QueryState } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import { ClutchCardCalendarSection } from './clutch-card-calendar-section';
-import { ClutchCardClosingSection } from './clutch-card-closing-section';
-import { calendarEntries, clutchCardTypes, startRequest } from './clutch-card-types';
+import { calendarEntries, clutchCardTypes } from './clutch-card-types';
 import { ClutchCardTypesSection } from './clutch-card-types-section';
 import { ClutchCardWhySection } from './clutch-card-why-section';
 
@@ -21,7 +19,6 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
  * concept's. With no card on the calendar it still tells the story and points to How to Play.
  */
 export function ClutchCardPage() {
-  const logger = useMemo(() => getLogger().child({ feature: 'clutch-card-page' }), []);
   const pagesQuery = useUpcomingEventPagesQuery(CLUTCH_CARD_PAGE_TYPE);
   const scoringQuery = useEventPageScoringProfilesQuery(CLUTCH_CARD_PAGE_TYPE);
   const entries = calendarEntries(pagesQuery.data?.eventPages ?? []);
@@ -30,20 +27,8 @@ export function ClutchCardPage() {
   const next = entries.at(0);
   const guide = FORMAT_GUIDES[CLUTCH_CARD_PAGE_TYPE];
 
-  useEffect(() => {
-    if (pagesQuery.isError) {
-      logger.warn({ action: 'clutchCardPage.list.failed', err: pagesQuery.error }, 'Clutch Card calendar failed to load');
-    }
-  }, [logger, pagesQuery.error, pagesQuery.isError]);
-
-  useEffect(() => {
-    if (scoringQuery.isError) {
-      logger.warn({ action: 'clutchCardPage.cardTypes.failed', err: scoringQuery.error }, 'Clutch Card types failed to load');
-    }
-  }, [logger, scoringQuery.error, scoringQuery.isError]);
-
-  // Start the next card to start; with none on the calendar, How to Play lists what's coming.
-  const start = next === undefined ? { label: COPY.seeHowToPlay, to: '/how-to-play' } : { label: COPY.start, to: buildStartPath(startRequest(next)) };
+  // Start the next card to start; while none is known, How to Play lists what's coming.
+  const start = next === undefined ? { label: COPY.seeHowToPlay, to: pathTo('howToPlay') } : { label: COPY.start, to: buildStartPath(startRequestOf(next.page, next.offer)) };
 
   return (
     <LandingPage
@@ -59,9 +44,13 @@ export function ClutchCardPage() {
       smallPrint={COPY.disclaimer}
       testId="clutch-card-page"
     >
-      <ClutchCardTypesSection cardTypes={cardTypes} />
+      <QueryState query={scoringQuery} size="tile" testId="clutch-card-types-read">
+        {() => <ClutchCardTypesSection cardTypes={cardTypes} />}
+      </QueryState>
 
-      <ClutchCardCalendarSection entries={entries} />
+      <QueryState query={pagesQuery} size="tile" testId="clutch-card-calendar-read">
+        {() => <ClutchCardCalendarSection entries={entries} />}
+      </QueryState>
 
       <ClutchCardWhySection />
 
@@ -73,7 +62,9 @@ export function ClutchCardPage() {
         <FaqList items={COPY.faq.items} testId="clutch-card-faq-item" />
       </LandingSection>
 
-      <ClutchCardClosingSection action={<LinkButton data-testid="clutch-card-closing-start" to={start.to}>{start.label}</LinkButton>} />
+      <LandingSection intro={COPY.closing.question} testId="clutch-card-closing" title={COPY.closing.title}>
+        <LinkButton data-testid="clutch-card-closing-start" to={start.to}>{start.label}</LinkButton>
+      </LandingSection>
     </LandingPage>
   );
 }

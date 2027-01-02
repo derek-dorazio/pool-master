@@ -75,22 +75,15 @@ describe('PlanCards', () => {
     expect(linesOn(LeaguePlan.PRO)).toEqual(['3 more emails']);
   });
 
-  it('draws each kind of action: a mark with no button, a link to its page, and a button that opens what the page holds', () => {
-    const opens = vi.fn();
+  it('draws each kind of action: a mark with no button, and a link to its page', () => {
     inApp(<PlanCards cards={[
       on(LeaguePlan.FREE, { kind: 'mark', words: 'Your plan', isCurrent: true, testId: 'mark' }),
       on(LeaguePlan.PRO, { kind: 'goes', label: 'Start free', to: '/start', testId: 'goes' }),
-      on(LeaguePlan.PREMIUM, { kind: 'opens', label: 'Move up to Premium', isMain: true, isHeld: false, opens, testId: 'opens' }),
-      on(LeaguePlan.PLATINUM, { kind: 'opens', label: 'Move to Platinum', isMain: false, isHeld: true, opens, testId: 'held' }),
     ]} featureGroups={groups} />);
 
     expect(within(screen.getByTestId('plan-card-FREE')).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByTestId('mark')).toHaveTextContent('Your plan');
     expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/start');
-    fireEvent.click(screen.getByTestId('held'));
-    expect(opens).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('opens'));
-    expect(opens).toHaveBeenCalledTimes(1);
   });
 });
 

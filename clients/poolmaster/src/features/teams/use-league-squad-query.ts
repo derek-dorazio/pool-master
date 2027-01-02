@@ -15,11 +15,6 @@ export function leagueSquadQueryOptions(leagueId: string, squadId: string | null
   });
 }
 
-/** `leagueSquadQueryOptions` for a page that does more than wait on it; a `Page` or a section takes the options. */
-export function useLeagueSquadQuery(leagueId: string, squadId: string | null) {
-  return useQuery(leagueSquadQueryOptions(leagueId, squadId));
-}
-
 /**
  * How long a peeked team stays fresh: a leaderboard is scanned for minutes, and a team's name
  * and owners rarely change in that time, so hovering a team's entries again reads nothing.
