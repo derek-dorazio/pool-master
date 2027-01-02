@@ -3492,6 +3492,12 @@ export const enUS = {
       profileFirstName: 'First name',
       profileLastName: 'Last name',
       profileEmail: 'Email',
+      profileEmailLocked: 'Use Change email to change it.',
+      profileChangeEmail: 'Change email',
+      profileChangeEmailDescription: 'You stay signed in here. Your other devices are signed out.',
+      profileNewEmail: 'New email',
+      profileEmailChanged: 'Email changed',
+      profileEmailNotChanged: 'We could not change your email.',
       profileUsername: 'Username',
     },
     leagues: {

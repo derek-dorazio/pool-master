@@ -31,7 +31,7 @@ const REMINDERS = [{ value: "OPENS", label: "When picks open" }, { value: "CLOSE
 const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE", label: "Confidence points" }] as const;
 const log = { feature: "form-group-kinds-test", action: "contest.setUp" };
 
-function SetUp({ scoringLocked, send }: { scoringLocked?: string; send: (request: Request) => Promise<Answer> }) {
+function SetUp({ scoring = "CONFIDENCE", scoringLocked, send }: { scoring?: "STANDARD" | "CONFIDENCE"; scoringLocked?: string; send: (request: Request) => Promise<Answer> }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log }));
   return (
     <FormDialog
@@ -50,7 +50,7 @@ function SetUp({ scoringLocked, send }: { scoringLocked?: string; send: (request
       schema={zSetUpRequest}
       testId="setup"
       title="Create contest"
-      values={{ covers: "WEEK", pickStyle: "STRAIGHT", reminders: ["RESULTS"], invites: [], timeZone: "America/New_York", scoring: "CONFIDENCE" }}
+      values={{ covers: "WEEK", pickStyle: "STRAIGHT", reminders: ["RESULTS"], invites: [], timeZone: "America/New_York", scoring }}
       write={write}
     />
   );
@@ -93,6 +93,16 @@ describe("the form's group kinds", () => {
     expect(screen.getByTestId("setup-reminders-RESULTS")).toBeChecked();
     expect(screen.getByTestId("setup-reminders-RESULTS")).toBeDisabled();
     expect(screen.getByTestId("setup-reminders-RESULTS")).toHaveAccessibleDescription("Results emails always go out.");
+  });
+
+  it("shows a locked value as the API answers it now, when that changed while another field holds something typed", () => {
+    const { rerender } = show({ scoringLocked: "Picks are in.", send: sends() });
+    fireEvent.click(screen.getByTestId("setup-reminders-OPENS"));
+    expect(screen.getByTestId("setup-scoring")).toHaveTextContent("Confidence points");
+    const client = new QueryClient();
+    rerender(<QueryClientProvider client={client}><SetUp scoring="STANDARD" scoringLocked="Picks are in." send={sends()} /><Toaster /></QueryClientProvider>);
+    expect(screen.getByTestId("setup-scoring")).toHaveTextContent("Standard");
+    expect(screen.getByTestId("setup-reminders-OPENS")).toBeChecked();
   });
 
   it("says a list's limit from the API's schema, and clears it once the list fits", async () => {

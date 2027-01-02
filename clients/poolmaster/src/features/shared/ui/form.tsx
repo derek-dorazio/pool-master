@@ -803,7 +803,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
             form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
           };
           if (field.locked !== undefined && field.kind !== "yesNo") {
-            return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held)} /></FormField>;
+            // The value as the API answers it now: the form may still hold the one it opened with, beside something typed.
+            const answered: unknown = (values as Record<string, unknown>)[field.key];
+            return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, answered)} /></FormField>;
           }
           if (field.kind === "choice") {
             return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={set} options={field.options} testId={id} value={textOf(held)} /></FormField>;

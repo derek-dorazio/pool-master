@@ -8,6 +8,13 @@ import { buildCurrentUser, buildEmailPreferences, primeMyAccount, primeMyAccount
 
 const box = (field: string) => screen.getByTestId(`my-account-profile-${field}`);
 const type = (field: string, value: string) => fireEvent.change(box(field), { target: { value } });
+/** Opens the Change email dialog, types both and presses its button. */
+async function changeEmail(email: string, currentPassword: string) {
+  fireEvent.click(screen.getByTestId('my-account-change-email-open'));
+  fireEvent.change(await screen.findByTestId('my-account-change-email-email'), { target: { value: email } });
+  fireEvent.change(screen.getByTestId('my-account-change-email-currentPassword'), { target: { value: currentPassword } });
+  fireEvent.click(screen.getByTestId('my-account-change-email-save'));
+}
 const save = () => screen.getByTestId('my-account-profile-save');
 
 async function openProfile() {
@@ -17,13 +24,14 @@ async function openProfile() {
 }
 
 describe('My account › Profile', () => {
-  it('starts on the member\'s name, email and username with Save off, and turns Save on at the first change', async () => {
+  it('starts on the member\'s name and username with Save off, shows the email as it stands with where to change it, and turns Save on at the first change', async () => {
     primeMyAccount();
     await openProfile();
 
     expect(box('firstName')).toHaveValue('Derek');
     expect(box('lastName')).toHaveValue('Dorazio');
-    expect(box('email')).toHaveValue('derek@example.com');
+    expect(box('email')).toHaveTextContent('derek@example.com');
+    expect(screen.getByText('Use Change email to change it.')).toBeVisible();
     expect(box('username')).toHaveValue('ddorazio');
     expect(save()).toBeDisabled();
 
@@ -33,25 +41,23 @@ describe('My account › Profile', () => {
   });
 
   it('leaves the username out of the save when it did not change, and fills the session and the form from the answer without reading the member again', async () => {
-    const updated = buildCurrentUser({ email: 'updated@example.com', firstName: 'Updated' });
+    const updated = buildCurrentUser({ firstName: 'Updated' });
     primeMyAccountThenRefetches(updated);
     mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
     const { queryClient } = await openProfile();
 
     const readsBefore = mockApi.getUser.mock.calls.length;
     type('firstName', 'Updated');
-    type('email', 'Updated@Example.com');
     fireEvent.click(save());
 
     expect(await screen.findByText('Profile saved')).toBeVisible();
     expect(mockApi.updateUserProfile).toHaveBeenCalledTimes(1);
     expect(mockApi.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
       path: { userId: 'me' },
-      body: { email: 'Updated@Example.com', firstName: 'Updated', lastName: 'Dorazio' },
+      body: { email: 'derek@example.com', firstName: 'Updated', lastName: 'Dorazio' },
     }));
-    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ email: 'updated@example.com', firstName: 'Updated' });
-    await waitFor(() => expect(box('email')).toHaveValue('updated@example.com'));
-    expect(save()).toBeDisabled();
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ firstName: 'Updated' });
+    await waitFor(() => expect(save()).toBeDisabled());
     expect(mockApi.getUser).toHaveBeenCalledTimes(readsBefore);
   });
 
@@ -70,20 +76,17 @@ describe('My account › Profile', () => {
     });
   });
 
-  it.each([
-    ['username', 'ACCOUNT_USERNAME_TAKEN', 'taken', 'Username is already in use.'],
-    ['email', 'ACCOUNT_EMAIL_TAKEN', 'taken@example.com', 'Email is already in use.'],
-  ])('shows a refused %s on its own field and keeps what was typed', async (field, code, typed, words) => {
+  it('shows a refused username on its own field and keeps what was typed', async () => {
     primeMyAccount();
-    mockApi.updateUserProfile.mockResolvedValue({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.', details: { field } } } });
+    mockApi.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ACCOUNT_USERNAME_TAKEN', kind: 'CONFLICT', message: 'Refused.', details: { field: 'username' } } } });
     await openProfile();
 
-    type(field, typed);
+    type('username', 'taken');
     fireEvent.click(save());
 
-    await waitFor(() => expect(box(field)).toBeInvalid());
-    expect(box(field)).toHaveAccessibleDescription(words);
-    expect(box(field)).toHaveValue(typed);
+    await waitFor(() => expect(box('username')).toBeInvalid());
+    expect(box('username')).toHaveAccessibleDescription('Username is already in use.');
+    expect(box('username')).toHaveValue('taken');
     expect(screen.queryByText('Profile saved')).not.toBeInTheDocument();
   });
 
@@ -119,10 +122,62 @@ describe('My account › Profile', () => {
     await openProfile();
     expect(await screen.findByTestId('email-suppression-notice')).toBeVisible();
 
-    type('email', 'works@example.com');
-    fireEvent.click(save());
+    await changeEmail('works@example.com', 'CurrentPass123!');
 
     await waitFor(() => expect(screen.queryByTestId('email-suppression-notice')).not.toBeInTheDocument());
+  });
+});
+
+describe('My account › Profile › Change email', () => {
+  it('sends the new email with the current password and the saved name, closes, and shows the new address on the page with an unsaved name still typed', async () => {
+    const updated = buildCurrentUser({ email: 'updated@example.com' });
+    primeMyAccountThenRefetches(updated);
+    mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
+    await openProfile();
+    type('firstName', 'Del');
+
+    await changeEmail('Updated@Example.com', ' CurrentPass123! ');
+
+    expect(await screen.findByText('Email changed')).toBeVisible();
+    expect(mockApi.updateUserProfile).toHaveBeenCalledTimes(1);
+    expect(mockApi.updateUserProfile.mock.calls[0]?.[0]).toMatchObject({ path: { userId: 'me' } });
+    expect(mockApi.updateUserProfile.mock.calls[0]?.[0]?.['body']).toEqual({ email: 'Updated@Example.com', currentPassword: ' CurrentPass123! ', firstName: 'Derek', lastName: 'Dorazio' });
+    await waitFor(() => expect(screen.queryByTestId('my-account-change-email-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(box('email')).toHaveTextContent('updated@example.com'));
+    expect(box('firstName')).toHaveValue('Del');
+
+    // The name typed before is then saved with the new address, not the one the page opened with.
+    fireEvent.click(save());
+    await waitFor(() => expect(mockApi.updateUserProfile).toHaveBeenCalledTimes(2));
+    expect(mockApi.updateUserProfile.mock.calls[1]?.[0]?.['body']).toEqual({ email: 'updated@example.com', firstName: 'Del', lastName: 'Dorazio' });
+  });
+
+  it.each([
+    ['a wrong password', 'currentPassword', 'INVALID_CURRENT_PASSWORD', 'VALIDATION' as const, 'Current password is incorrect.'],
+    ['an address another account holds', 'email', 'ACCOUNT_EMAIL_TAKEN', 'CONFLICT' as const, 'Email is already in use.'],
+  ])('stays open and says %s is refused on its own field, keeping what was typed', async (_refused, field, code, kind, words) => {
+    primeMyAccount();
+    mockApi.updateUserProfile.mockResolvedValue({ error: { error: { code, kind, message: 'Refused.', details: { field } } } });
+    await openProfile();
+
+    await changeEmail('new@example.com', 'Typed-Pass1');
+
+    const refused = screen.getByTestId(`my-account-change-email-${field}`);
+    await waitFor(() => expect(refused).toBeInvalid());
+    expect(refused).toHaveAccessibleDescription(words);
+    expect(screen.getByTestId('my-account-change-email-email')).toHaveValue('new@example.com');
+    expect(screen.getByTestId('my-account-change-email-currentPassword')).toHaveValue('Typed-Pass1');
+    expect(screen.queryByText('Email changed')).not.toBeInTheDocument();
+  });
+
+  it('says the password is required when it is left empty, and sends nothing', async () => {
+    primeMyAccount();
+    await openProfile();
+
+    await changeEmail('new@example.com', '');
+
+    expect(await screen.findByText('Current password is required.')).toBeVisible();
+    expect(mockApi.updateUserProfile).not.toHaveBeenCalled();
   });
 });
 
