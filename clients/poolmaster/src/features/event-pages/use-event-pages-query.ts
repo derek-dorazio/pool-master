@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/contract';
-import { getEventPageAtSportAddressOptions, getEventPageOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
+import { getEventPageAtSportAddressOptions, getEventPageOptions, getEventPageScoringProfilesOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { timedRead } from '@/lib/timed-read';
 
@@ -55,4 +55,12 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
  */
 export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: ContestType | null = null) {
   return useQuery(timedRead(listEventPagesOptions({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } })));
+}
+
+/**
+ * How a contest type's coming offers score players: each scoring profile with the sport leagues
+ * that use it, for that type's own page. Read again when the API says to.
+ */
+export function useEventPageScoringProfilesQuery(contestType: ContestType) {
+  return useQuery(timedRead(getEventPageScoringProfilesOptions({ query: { contestType } })));
 }

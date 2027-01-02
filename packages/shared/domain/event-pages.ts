@@ -4,7 +4,7 @@
  * series, shown with that series' next edition.
  */
 import type { ContestConfigTemplate } from './contest-management-types';
-import type { EventPageAddress, EventWeekName } from '@poolmaster/contract';
+import { ContestOpening, EventPageOfferRefusal, EventPageOfferState, type EventPageAddress, type EventWeekName } from '@poolmaster/contract';
 
 /**
  * The segments a page is looked up by. `sportLeagueUrlSegment` is null for an address from
@@ -62,4 +62,29 @@ export interface EventPageNextSlot {
   endDate: Date | null;
   /** Whether the slot has started, by the one rule (`hasSeasonSlotStarted`). */
   hasStarted: boolean;
+}
+
+/**
+ * The one of a page's shown offers that heads it, or null when it is not among them: its slots are
+ * all over, or the read leaves it out. The one rule for a page's main offer: its dates are the
+ * page's, and an event page's main action starts it.
+ */
+export function primaryOfferOf<O extends { offer: Pick<EventPageOffer, 'isPrimary'> }>(shown: readonly O[]): O | null {
+  return shown.find(({ offer }) => offer.isPrimary) ?? null;
+}
+
+/**
+ * Why an offer cannot be set up now on the slot it is shown with, or null when it can: where a
+ * contest of its setup stands on the slot's event (`contestOpening`) and the slot's lock. A slot
+ * with no lock yet takes no entries (#3078), so its offer waits whatever its event says.
+ * Don't use for: why one league cannot set it up. Use `leagueOfferRefusal`.
+ */
+export function eventPageOfferRefusal({ opening, closesAt }: { opening: Exclude<ContestOpening, typeof ContestOpening.CLOSED>; closesAt: Date | null }): EventPageOfferRefusal | null {
+  if (closesAt === null) return EventPageOfferRefusal.GAME_TIME_NOT_SET;
+  return opening === ContestOpening.OPEN ? null : EventPageOfferRefusal.NOT_OPEN_YET;
+}
+
+/** An offer's state, as its badge says it: open exactly when nothing refuses setting it up. */
+export function eventPageOfferStateOf(setUpRefusal: EventPageOfferRefusal | null): EventPageOfferState {
+  return setUpRefusal === null ? EventPageOfferState.OPEN : EventPageOfferState.NOT_YET;
 }

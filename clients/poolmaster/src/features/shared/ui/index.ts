@@ -16,6 +16,7 @@ export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction, type PickNu
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
 export { ListPage } from "./list-page";
 export { ListSection } from "./list-section";
+export { LandingPage, type LandingHero } from "./landing-page";
 export { Page, PageByRead, type PageFacts, type PageReads, type WayBack, type WayBackOf } from "./page";
 export type { Read, Reads, ReadsData } from "./use-reads";
 export { PendingPage } from "./pending-page";
@@ -25,7 +26,7 @@ export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type Filte
 export { useListView, type ListView, type ListViews } from "./list-views";
 export { useAddressChoice } from "./use-address-choice";
 export { YearPicker } from "./year-picker";
-export { yearPickerProps } from "./year-picker-props";
+export { yearPickerProps, type YearPickerYear } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
