@@ -21,10 +21,10 @@ describe('mock contest feed tour seeds through the adapter', () => {
   it('lists the 2027 Masters from the PGA TOUR 2027 slate under its linking id', async () => {
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
 
-    const events = await adapter.getUpcomingEvents(Sport.GOLF, {
+    const events = (await adapter.getUpcomingEvents(Sport.GOLF, {
       from: new Date('2027-04-05T00:00:00.000Z'),
       to: new Date('2027-04-11T23:59:59.000Z'),
-    });
+    })).rows;
 
     expect(events).toEqual(expect.arrayContaining([
       expect.objectContaining({

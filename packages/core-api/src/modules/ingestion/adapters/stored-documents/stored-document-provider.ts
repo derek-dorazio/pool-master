@@ -43,6 +43,7 @@ import { eventReadSelectionOf, type EventReadSelection } from '../../core/event-
 import { readStoredProviderDocument } from '../../core/stored-provider-document';
 import {
   enabledLeagueOf,
+  type ProviderSeasonEvents,
   type DateRange,
   type ProviderBoxScoreOptions,
   type ProviderEventListOptions,
@@ -103,11 +104,12 @@ export class StoredDocumentProvider implements SportDataProvider {
   }
 
   /** Every event of the Season the EVENTS document states; a read with no Season named reads nothing loaded. */
-  async getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<ProviderEvent[]> {
+  async getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<ProviderSeasonEvents> {
     const league = enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
     const events = document.events.map((event): ProviderEvent => ({ ...event, providerCode: this.providerCode, sport: league.sport, providerLeagueCode: league.code }));
-    return dateRange === undefined ? events : events.filter((event) => event.startDate >= dateRange.from && event.startDate <= dateRange.to);
+    // A document is checked whole as it is loaded, so none of its rows is one that could not be read.
+    return { rows: dateRange === undefined ? events : events.filter((event) => event.startDate >= dateRange.from && event.startDate <= dateRange.to), failedRows: [], unreadGames: [] };
   }
 
   /**
@@ -115,10 +117,10 @@ export class StoredDocumentProvider implements SportDataProvider {
    * them.
    * Don't use for: the teams' players. Use `getRoster`.
    */
-  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
+  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderParticipant>> {
     const league = enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
-    return (document.leagueParticipants ?? []).map((participant) => ({ ...participant, providerCode: this.providerCode, sport: league.sport }));
+    return { rows: (document.leagueParticipants ?? []).map((participant) => ({ ...participant, providerCode: this.providerCode, sport: league.sport })), failedRows: [] };
   }
 
   /** Whether the Season's EVENTS document says its events are the whole schedule (#2644); null when it was loaded without saying. */
@@ -145,10 +147,10 @@ export class StoredDocumentProvider implements SportDataProvider {
   }
 
   /** The Season's regular-season games starting in the span, as its EVENTS document states them; none when it was loaded without them. */
-  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]> {
+  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderRegularSeasonGame>> {
     enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
-    return (document.regularSeasonGames ?? []).filter((game) => startsIn(game.startsAt, span));
+    return { rows: (document.regularSeasonGames ?? []).filter((game) => startsIn(game.startsAt, span)), failedRows: [] };
   }
 
   /**

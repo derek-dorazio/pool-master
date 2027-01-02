@@ -55,10 +55,10 @@ import {
   type ProviderRegularSeasonGame,
   type ProviderPlayoffSeed,
   type ProviderRosterPlayer,
+  type ProviderSeasonEvents,
   type ProviderPayloadCaptureSession,
   type ProviderPayloadDiagnostics,
   type SportDataProvider,
-  type SportEvent,
   type SportEventDetail,
 } from '../../core/provider-interface';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
@@ -126,14 +126,14 @@ interface LeagueReader {
    * (#2003), of the season types its slot mappings name (#2442), and its games no place names in
    * the Season's date windows (`dateWindow`, #2155).
    */
-  events(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
-  participants(): Promise<ProviderParticipant[]>;
+  events(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<ProviderSeasonEvents>;
+  participants(): Promise<FeedRows<ProviderParticipant>>;
   /** The league's roster for a season (#2025); absent for a league whose roster is not read. */
   roster?(season: number | undefined): Promise<FeedRows<ProviderRosterPlayer>>;
   /** The league's playoff seeds for a season (#2182); absent for a league whose feed sends none. */
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's regular-season games starting in a span of a season (#2142); absent for a league whose regular season is not read. */
-  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
+  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<FeedRows<ProviderRegularSeasonGame>>;
   /** The first timed start of each of its events the codes name (#2781); absent for a league whose feed times none. */
   timedStarts?(codes: readonly string[]): Promise<ProviderTimedStart[]>;
   /** The season's poll for each week the places name (#2165); absent for a league whose feed sends none. */
@@ -193,14 +193,14 @@ function slotGameReads<Row>(
 
 /** The reads of a league whose every event is one whole Season's slate, read by its Season (10h.3b). */
 interface SeasonSlateSource {
-  seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
+  seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<ProviderSeasonEvents>;
   eventDetails(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<SportEventDetail | null>;
   liveScores(season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<ProviderLiveScores>;
-  teams(): Promise<ProviderParticipant[]>;
+  teams(): Promise<FeedRows<ProviderParticipant>>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's roster (#2777); absent for a league whose roster is not read. */
   roster?: ((season: number | undefined) => Promise<FeedRows<ProviderRosterPlayer>>) | undefined;
-  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
+  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<FeedRows<ProviderRegularSeasonGame>>;
   /** A rating window's week event and its scores (26.4d); absent, with `regularSeasonGames`, for a league whose regular season is not read. */
   weekDetails?(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null>;
   weekScores?(season: number, weeks: readonly ProviderDateSpan[]): Promise<ProviderLiveScores>;
@@ -439,13 +439,13 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * and reads nothing (#2005); a refusal of the league by the plan throws
    * `ProviderLeagueRefusedError` (#1797).
    */
-  async getUpcomingEvents(sport: Sport, _dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]> {
+  async getUpcomingEvents(sport: Sport, _dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<ProviderSeasonEvents> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
     // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
     if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
       const events = await reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow ?? null);
-      return events.map((event) => ({ ...event, providerLeagueCode: league.code }));
+      return { ...events, rows: events.rows.map((event) => ({ ...event, providerLeagueCode: league.code })) };
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -472,7 +472,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * by the plan throws `ProviderLeagueRefusedError`. The vendor lists a league's teams once, not
    * by Season, so the Season asked for is not read.
    */
-  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
+  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderParticipant>> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
     try {
       return await reader.participants();
@@ -537,9 +537,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * league the code names, of the sport; none for a league whose regular season the adapter does
    * not read. Errors as `getPlayoffSeeds`.
    */
-  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]> {
+  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<FeedRows<ProviderRegularSeasonGame>> {
     const { league, reader } = this.leagueRead(sport, options.providerLeague);
-    if (reader.regularSeasonGames === undefined) return [];
+    if (reader.regularSeasonGames === undefined) return { rows: [], failedRows: [] };
     try {
       return await reader.regularSeasonGames(seasonOfId(options.providerSeasonId), span);
     } catch (error) {

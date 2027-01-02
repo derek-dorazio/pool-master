@@ -72,7 +72,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeague: balldontlieLeague('mlb'), seasonTypes: mappedSeasonTypes('mlb'), providerSeasonId: '2025' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeague: balldontlieLeague('mlb'), seasonTypes: mappedSeasonTypes('mlb'), providerSeasonId: '2025' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', undefined]]);
       expect(requestLine(harness.api)).toEqual(['/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100']);
@@ -136,7 +136,7 @@ describe('BalldontlieAdapter (MLB)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getLeagueParticipants(Sport.BASEBALL, { providerLeague: balldontlieLeague('mlb'), providerSeasonId: '2025' });
+    const teams = (await harness.adapter.getLeagueParticipants(Sport.BASEBALL, { providerLeague: balldontlieLeague('mlb'), providerSeasonId: '2025' })).rows;
 
     expect(teams).toHaveLength(12);
     expect(teams[0]).toMatchObject({ externalId: '14', name: 'Toronto Blue Jays', sport: Sport.BASEBALL, conference: { providerCode: 'American' } });

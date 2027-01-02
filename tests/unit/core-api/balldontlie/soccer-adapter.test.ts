@@ -110,7 +110,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('epl'), seasonTypes: mappedSeasonTypes('epl'), providerSeasonId: '2026' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('epl'), seasonTypes: mappedSeasonTypes('epl'), providerSeasonId: '2026' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([['2026', undefined]]);
       expect(eplRequests(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100']);
@@ -169,8 +169,8 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
 
     const season = { providerSeasonId: '2025' };
     const teams = [
-      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeague: balldontlieLeague('epl'), ...season }),
-      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup'), ...season }),
+      ...(await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeague: balldontlieLeague('epl'), ...season })).rows,
+      ...(await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup'), ...season })).rows,
     ];
 
     expect(teams).toHaveLength(14);
@@ -298,7 +298,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const named = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('worldcup'), seasonTypes: mappedSeasonTypes('worldcup'), providerSeasonId: '2022' });
+    const named = (await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('worldcup'), seasonTypes: mappedSeasonTypes('worldcup'), providerSeasonId: '2022' })).rows;
     expect(named.map((event) => event.externalId)).toEqual(['2022']);
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2022&per_page=100']);
   });

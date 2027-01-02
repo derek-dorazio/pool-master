@@ -1,3 +1,4 @@
+import { allReadSlate } from './feed-rows';
 import { SportEventParticipantStatus, ProviderCode, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
@@ -5,6 +6,7 @@ import type {
   ProviderParticipant,
   ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -114,13 +116,13 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     return this.payloads.beginProviderPayloadCapture();
   }
 
-  async getUpcomingEvents(sport: Sport, dateRange?: DateRange): Promise<SportEvent[]> {
+  async getUpcomingEvents(sport: Sport, dateRange?: DateRange): Promise<ProviderSeasonEvents> {
     const events = await this.mapScenarioEventDetails(sport, dateRange, (scenarioId, detail) => {
       const event = toSportEvent(this.providerCode, detail);
       this.scenarioIdByExternalId.set(event.externalId, scenarioId);
       return event;
     });
-    return events.filter((event) => isEventWithinDateRange(event.startDate.toISOString(), dateRange));
+    return allReadSlate(events.filter((event) => isEventWithinDateRange(event.startDate.toISOString(), dateRange)));
   }
 
   async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
