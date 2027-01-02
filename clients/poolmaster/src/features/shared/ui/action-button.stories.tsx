@@ -7,6 +7,7 @@ import { FormPage } from "./form-page";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Switch } from "./switch";
 import { refusalOf } from "./refusal";
+import { Tile } from "./tile";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
 
@@ -161,6 +162,16 @@ export const AsksForATypedName: Story = {
 /** The API rules the action out now: it is held, with the API's reason in a line the person reads. */
 export const RuledOut: Story = {
   render: () => <Button refusal={refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED")}>Start entry</Button>,
+};
+
+/** A button meant to fill its card says so, and fills it live and held alike. */
+export const FullWidthLiveAndHeld: Story = {
+  render: () => (
+    <div className="grid w-80 gap-4">
+      <Tile><div className="flex flex-col"><Button placement={{ width: "full" }}>Start entry</Button></div></Tile>
+      <Tile><div className="flex flex-col"><Button placement={{ width: "full" }} refusal={refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED")}>Start entry</Button></div></Tile>
+    </div>
+  ),
 };
 
 /**
