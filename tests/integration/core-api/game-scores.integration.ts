@@ -220,7 +220,7 @@ async function gamesOf(sportEventId: string) {
  * An OPEN squares contest played on one of the event's games, in a league of its own. A squares
  * Game locks at its kickoff and goes live only once that lock passes, never on the feed's status
  * (#3078): the game these tests score kicked off an hour ago, and takes its lock, and the contest
- * its go-live job, from the lock-time job.
+ * its go-live job, from the lock-time writer.
  */
 async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: string): Promise<string> {
   const prisma = getPrisma();
@@ -241,10 +241,10 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   await prisma.contestConfiguration.create({
     data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 })},
   });
-  // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
+  // The feed moves the kickoff an hour back, and the lock-time step of its write moves the
   // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
   await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await integrationLockTimes().refreshEventLocks([sportEventId]);
+  await integrationLockTimes().refreshHeldEventLocks([sportEventId], []);
   return contest.id;
 }
 
