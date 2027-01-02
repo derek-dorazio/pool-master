@@ -64,6 +64,8 @@ describe('LineupTable', () => {
     answer(eventRoundsResponse('event-1', TOURNAMENT_ROUND_SLOTS));
 
     expect(await screen.findByTestId('contest-leaderboard-column-headers')).toBeInTheDocument();
+    // Its gold names read on the navy row only while it says it is one.
+    expect(screen.getByTestId('contest-leaderboard-column-headers')).toHaveAttribute('data-surface', 'inverse');
   });
 
   it('names the round a team went out in beside its standing, and opens its wins to the games they were won in', async () => {

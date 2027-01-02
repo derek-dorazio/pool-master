@@ -452,8 +452,8 @@ const FORMAT_SIZES = {
   thumbnail: 'h-8 w-12',
   /** Across the top of a tile, as wide as the tile. */
   tile: 'aspect-[16/10] w-full rounded-xl',
-  /** The same on an opened tile, which is wider, so it stops growing. */
-  openTile: 'aspect-[16/10] w-full rounded-xl max-h-48',
+  /** On an opened tile, as wide as the whole grid: it stops growing at 12rem tall, centred and whole. */
+  openTile: 'mx-auto aspect-[16/10] w-full max-w-[19.2rem] rounded-xl',
   /** Beside a page's opening words on a computer; a phone leaves it out. */
   besideIntro: 'hidden w-56 md:block',
 } as const;

@@ -34,7 +34,7 @@ export function TeamAllTimeTrophyCaseSection({ leagueCode, trophyCase }: { leagu
             <SectionRow
               facts={enumLabel('CupTrophy', trophy.trophy)}
               key={`${trophy.kind}-${trophy.cupId ?? 'championship'}-${trophy.year}`}
-              icon={{ icon: Trophy, tone: isChampionshipTrophy(trophy) ? 'primary' : 'muted' }}
+              icon={{ icon: Trophy, tone: isChampionshipTrophy(trophy) ? 'accent' : 'muted' }}
               name={trophy.name}
               testId={`team-history-trophy-${trophy.year}-${trophy.cupId ?? 'championship'}`}
               to={trophy.cupId === null

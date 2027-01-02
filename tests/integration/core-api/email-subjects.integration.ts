@@ -214,7 +214,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: rows.contestSeasonSlotId, hoursBefore: 24 }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId, hoursBefore: 24 }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT, contestId, contestSeasonSlotId: rows.contestSeasonSlotId }, { leagueId, contestId }],
-      ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: rows.reminderSendId }, { leagueId, contestId }],
+      ['CONTEST_ENTRY_REMINDER_SEND', { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: rows.reminderSendId }, { leagueId, contestId }],
       ['EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([rows.seasonSlotId]) }, { leagueId }],
       ['EVENT_WEEKLY_DIGEST', { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay('2026-06-01') }, { leagueId }],
       ['LEAGUE_MEMBER_JOINED', { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: rows.membershipId, joinedAt: rows.startDate }, { leagueId }],
@@ -263,6 +263,31 @@ describe('email subjects: a move is told once per telling job (#3039)', () => {
     expect(retry.message.id).toBe(first.message.id);
     await expect(getPrisma().emailSubjectContestEventRescheduled.findMany({ where: { contestId }, select: { backgroundJobId: true, startsAt: true }, orderBy: { createdAt: 'asc' } }))
       .resolves.toEqual([{ backgroundJobId: job, startsAt }, { backgroundJobId: laterJob, startsAt }]);
+  });
+});
+
+describe('email subjects: a reminder sent by hand is an email of its own (#4545)', () => {
+  it('records a hand-send and a countdown to the same person about the same contest as two emails, and refuses the same hand-send again as a repeat', async () => {
+    const { leagueId, contestId, sportEventId, reminderSendId } = await subjectRows();
+    const to = `reminded-twice-${RUN}@integration.test`;
+    const byHand = email('CONTEST_ENTRY_REMINDER_SEND', { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: reminderSendId }, to, { leagueId, contestId });
+    const countdown = email('CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId, hoursBefore: 24 }, to, { leagueId, contestId });
+
+    const first = await repository().record(byHand);
+    const automatic = await repository().record(countdown);
+    const again = await repository().record(byHand);
+
+    expect([first.created, automatic.created, again.created]).toEqual([true, true, false]);
+    expect(again.message.id).toBe(first.message.id);
+    await expect(getPrisma().emailMessage.findMany({ where: { recipientEmail: to }, select: { templateKey: true }, orderBy: { templateKey: 'asc' } }))
+      .resolves.toEqual([{ templateKey: 'CONTEST_ENTRY_REMINDER' }, { templateKey: 'CONTEST_ENTRY_REMINDER_SEND' }]);
+  });
+
+  it('refuses a hand-send recorded under the automatic reminder, so the outbox always says which kind was sent', async () => {
+    const { leagueId, contestId, reminderSendId } = await subjectRows();
+
+    await expect(repository().record(email('CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: reminderSendId }, `wrong-kind-${RUN}@integration.test`, { leagueId, contestId })))
+      .rejects.toThrow(/email_messages_subject_kind_check/);
   });
 });
 

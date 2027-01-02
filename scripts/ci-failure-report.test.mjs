@@ -185,6 +185,27 @@ describe('ci-failure-report body composition', () => {
     assert.match(body, /No log text could be read for this job — log storage answered 403/);
   });
 
+  it('lists the commits merged since the last green run, newest first, above the log excerpts', () => {
+    const body = composeReport({
+      sha: 'ffffffffffff',
+      runUrl: 'u',
+      jobs: [{ name: 'season-rows (1/12)', excerpt: 'boom' }],
+      since: { sha: 'aaaaaaaaaaaa', commits: [{ sha: 'cccccccccccc', title: 'Second merge (#2)' }, { sha: 'bbbbbbbbbbbb', title: 'First merge (#1)' }] },
+    });
+    assert.match(body, /Merged since the last green run \(`aaaaaaaa`\): 2\./);
+    assert.ok(body.indexOf('`cccccccc` Second merge (#2)') < body.indexOf('`bbbbbbbb` First merge (#1)'));
+    assert.ok(body.indexOf('First merge (#1)') < body.indexOf('<details>'));
+  });
+
+  it('says so when the failed commit is the one that last passed', () => {
+    const body = composeReport({ sha: 'a', runUrl: 'u', jobs: [], since: { sha: 'aaaaaaaaaaaa', commits: [] } });
+    assert.match(body, /none: the same commit passed before/);
+  });
+
+  it('leaves the section out when no green commit is named', () => {
+    assert.doesNotMatch(composeReport({ sha: 'a', runUrl: 'u', jobs: [] }), /Merged since/);
+  });
+
   it('drops whole excerpts rather than cutting a code fence open', () => {
     const excerpt = 'x'.repeat(40_000);
     const body = composeReport({

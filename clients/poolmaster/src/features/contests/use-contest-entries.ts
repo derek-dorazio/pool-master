@@ -32,12 +32,17 @@ function myEntryReads(leagueId: string) {
  * leaderboard shows. Read when the page loads and again after one of the viewer's own entry
  * writes (`entryWriteReads`); never on a timer.
  */
-export function useContestEntriesQuery(contestId: string) {
-  return useQuery({
+export function contestEntriesQueryOptions(contestId: string) {
+  return queryOptions({
     ...listContestEntriesOptions({ path: { contestId } }),
     enabled: Boolean(contestId),
     retry: false,
   });
+}
+
+/** Who has entered one contest, for a reader that is not a section's own `reads`. */
+export function useContestEntriesQuery(contestId: string) {
+  return useQuery(contestEntriesQueryOptions(contestId));
 }
 
 /**

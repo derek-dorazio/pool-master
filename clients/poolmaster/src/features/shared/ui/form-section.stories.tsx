@@ -19,7 +19,7 @@ const meta = {
         piece: { FormSection },
         kind: "primitive",
         job: "One part of a setup form inside its card, numbered when the form is a sequence.",
-        useWhen: "A HandWiredFormPage has parts. A FormPage takes its fields as data and has no sections.",
+        useWhen: "A form has parts. A FormPage draws them itself from `field.section({ title, help, step }, [fields])`; a HandWiredFormPage places them.",
         notWhen: [
           { when: "it is a part of a page that is not a form", use: { SectionCard } },
         ],

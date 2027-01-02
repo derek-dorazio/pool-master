@@ -49,6 +49,15 @@ describe("SimpleTable", () => {
     expect(screen.getByTestId("row-other")).not.toHaveAttribute("data-highlighted");
   });
 
+  it("says a scoreboard head is a navy surface, so its gold names stay the gold that reads on navy, and a plain head is not one", () => {
+    const { unmount } = renderTable({ tone: "scoreboard" });
+    expect(screen.getByTestId("head")).toHaveAttribute("data-surface", "inverse");
+    unmount();
+
+    renderTable({});
+    expect(screen.getByTestId("head")).not.toHaveAttribute("data-surface");
+  });
+
   it("heads a group with its label spanning the columns, as a row group heading with no toggle", () => {
     render(
       <SimpleTable>

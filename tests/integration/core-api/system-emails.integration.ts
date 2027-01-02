@@ -152,7 +152,7 @@ describe('GET the system emails', () => {
     const emails = await listEmails();
 
     expect(new Set(emails.map((email) => email.templateKey)).size).toBe(emails.length);
-    expect(emailOf(emails, 'CONTEST_STANDINGS')).toMatchObject({ planFeature: 'EMAIL_CONTEST_STANDINGS', planStartsAt: 'PRO', status: 'ON' });
+    expect(emailOf(emails, 'CONTEST_STANDINGS')).toMatchObject({ planFeature: 'EMAIL_CONTEST_STANDINGS', planStartsAt: 'PREMIUM', status: 'ON' });
     expect(emailOf(emails, 'PASSWORD_RESET')).toMatchObject({ planFeature: null, planStartsAt: null, status: 'ALWAYS_ON' });
   });
 

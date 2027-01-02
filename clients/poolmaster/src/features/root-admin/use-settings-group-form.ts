@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from 'react-hook-form';
 import { getSettingsGroupQueryKey, updateSettingsGroup, type GetSettingsGroupResponse, type SettingsGroup, type UpdateSettingsGroupData } from '@/lib/api';
-import { ApiUnexpectedAnswerError, errorIssuePaths, hasErrorCode } from '@/lib/errors';
+import { ApiUnexpectedAnswerError, errorIssuePaths, isConflict } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { settingsReads } from './use-settings-groups';
 
@@ -25,7 +25,7 @@ function saveBody<G extends SettingsGroup>(
  * `updatedAt` the draft was taken from; when someone else saved first the server answers 409,
  * `conflicted` is set, and `loadLatest` fetches the newer version and starts the draft from it.
  * `onTaken` hears each version the form takes up, after a save or a load, for state kept beside
- * the form. `placeRefusal` puts a SETTINGS_INVALID refusal's issues on the fields they are about,
+ * the form. `placeRefusal` puts a refusal's validation issues on the fields they are about,
  * for a rule only the server checks; a refusal placed on a field is not repeated above the form.
  */
 export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldValues>({
@@ -56,7 +56,7 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
   };
   const isThisGroup = (candidate: SettingsGroup): candidate is G => candidate.key === key;
 
-  const placedRefusals = (error: unknown) => (placeRefusal && hasErrorCode(error, 'SETTINGS_INVALID')
+  const placedRefusals = (error: unknown) => (placeRefusal
     ? errorIssuePaths(error).map(placeRefusal).filter((placed) => placed !== null)
     : []);
 
@@ -89,7 +89,7 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
   }
 
   return {
-    conflicted: hasErrorCode(saveMutation.error, 'SETTINGS_CONFLICT'),
+    conflicted: isConflict(saveMutation.error),
     /** The failed save's reason when it shows above the form; null when it shows on its fields. */
     formError: placedRefusals(saveMutation.error).length > 0 ? null : saveMutation.error,
     form,

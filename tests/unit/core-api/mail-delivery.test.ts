@@ -170,6 +170,7 @@ describe('EMAIL_CONFIG defaults', () => {
         CONTEST_ENTRY_COMPLETED: true,
         CONTEST_STARTED_SUMMARY: true,
         CONTEST_ENTRY_REMINDER: true,
+        CONTEST_ENTRY_REMINDER_SEND: true,
         CONTEST_OPENED: true,
         CONTEST_STANDINGS: true,
         CONTEST_RESULTS: true,

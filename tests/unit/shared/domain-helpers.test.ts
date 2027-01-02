@@ -3,6 +3,7 @@ import {
   ContestEntryStatus,
   contestEntrySlotStatus,
   extendRules,
+  isUrlSegment,
   URL_SEGMENT_PATTERN,
 } from '@poolmaster/shared/domain';
 import { UpdateContestEntryRequestSchema } from '../../../packages/shared/dto';
@@ -18,6 +19,12 @@ describe('URL_SEGMENT_PATTERN', () => {
     expect(URL_SEGMENT_PATTERN.test('weekend-')).toBe(false);
     expect(URL_SEGMENT_PATTERN.test('')).toBe(false);
     expect(URL_SEGMENT_PATTERN.test('formula-1')).toBe(true);
+  });
+});
+
+describe('isUrlSegment', () => {
+  it('says typed text has the shape of a stored segment, and that text with a capital, a space or a control character has not', () => {
+    expect(['formula-1', 'Formula-1', 'formula 1', 'formula\u00001'].map(isUrlSegment)).toEqual([true, false, false, false]);
   });
 });
 

@@ -87,6 +87,17 @@ describe('Request limit', () => {
     }));
   });
 
+  it('lets a commissioner resend past the mailTrigger limit, since a resend goes to an address already invited and the league\'s daily limit holds it (#4628)', async () => {
+    const commissioner = await createTestUser();
+    const created = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Resend ${randomUUID().slice(0, 8)}`) });
+    const leagueId = created.json<LeagueContextResponse>().league.id;
+
+    for (let sent = 0; sent <= LIMITS.mailTrigger; sent += 1) {
+      const response = await getApp().inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/invitations/${randomUUID()}/resend`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+      expect(response.statusCode).toBe(404);
+    }
+  });
+
   it('refuses an invite holder past the guarded limit on an invite code\'s route', async () => {
     await expectRefusedPast(LIMITS.guarded, () => getApp().inject({ method: 'GET', url: '/api/v1/invitations/no-such-code', remoteAddress: '10.9.5.1' }));
   });

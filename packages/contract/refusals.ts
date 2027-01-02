@@ -19,6 +19,7 @@ export type RefusalEnumName = OfSharedEnums<
   | 'TiebreakerGuessRefusal'
   | 'ParticipantPickRefusal'
   | 'ContestEntryRefusal'
+  | 'ContestOpeningReason'
   | 'PickPreviewRefusal'
   | 'EntryReminderBlock'
   | 'EventPageOfferRefusal'

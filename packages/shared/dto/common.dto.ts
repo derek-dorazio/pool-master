@@ -49,14 +49,14 @@ export const SignupTimeZoneInputSchema = z
   .min(1)
   .max(TIME_ZONE_MAX_LENGTH)
   .optional()
-  .describe('IANA time zone the member sees dates and times in, e.g. America/Chicago, filled from the browser. Omitted means US Eastern. A zone the server does not know is refused with 422 TIME_ZONE_UNKNOWN.');
+  .describe('IANA time zone the member sees dates and times in, e.g. America/Chicago, filled from the browser. Omitted means US Eastern. A zone the server does not know is refused with 422 TIME_ZONE_UNKNOWN, its `details` a `TimeZoneRefusalDetails` naming the field `timezone`.');
 export const SignupLocaleInputSchema = z
   .string()
   .trim()
   .min(1)
   .max(LOCALE_MAX_LENGTH)
   .optional()
-  .describe('BCP 47 locale for formatting the member\'s dates, e.g. en-US, filled from the browser. Omitted means en-US. A malformed one is refused with 422 LOCALE_UNKNOWN.');
+  .describe('BCP 47 locale for formatting the member\'s dates, e.g. en-US, filled from the browser. Omitted means en-US. A malformed one is refused with 422 LOCALE_UNKNOWN, its `details` a `LocaleRefusalDetails` naming the field `locale`.');
 
 // --- Success Envelope ---
 

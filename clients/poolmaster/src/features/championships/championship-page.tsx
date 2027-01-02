@@ -68,7 +68,7 @@ export function ChampionshipPage() {
         titleTestId="championship-name"
       >
         <div className="flex flex-col items-center gap-3 text-center">
-          {championship.isOver ? <Icon icon={Trophy} size={56} tone="primary" /> : null}
+          {championship.isOver ? <Icon icon={Trophy} size={56} tone="accent" /> : null}
           {championship.isOver && podium.length ? (
             <Eyebrow tone="muted">
               {(podium[0]?.squads.length ?? 0) > 1 ? displayString('page.championships.championshipChampions') : displayString('page.championships.championshipChampion')}

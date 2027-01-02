@@ -84,9 +84,9 @@ import {
   ContestType,
   TemplateCoverageMode,
   ContestEntryRefusal,
-  ContestEntryStatus,
   isEntrySubmittedOn,
   contestEntrySlotSubmittedAt,
+  entryStatusOnCoveredSlot,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
   entrySlotIdsOf,
@@ -110,7 +110,6 @@ import {
   doesBoardStandLevel,
   hasContestBegun,
   isContestVisibleToMembers,
-  entrySlotOfCoveredSlot,
   startingSlotOf,
   PickWindowScope,
   eventNameOf,
@@ -226,6 +225,7 @@ import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
 import { entryLineup, shownPriceRosterSize } from './entry-lineup';
 import { currentPickOf, currentPicksOf } from './entry-current-pick';
+import { currentSlotStatusOf } from './entry-current-slot-status';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
   emailRecipientOf,
@@ -856,8 +856,9 @@ export class ContestService {
    * Returns: each entry's list row, its id and name and its team's id and name; how many teams have
    * entered, counted from those rows; and how many active teams the league has (#4108). In a contest
    * whose entries have one pick a slot, the viewer's own entries' pick on the slot its pages open on
-   * (`currentPicksOf`, #4380). No slots, no other pick and no pick count (#4084).
-   * Don't use for: one entry's status or picks. Use `getEntryDetail`. Standings are the leaderboards.
+   * (`currentPicksOf`, #4380); and for the viewer's own entries, their status on that slot (#4593),
+   * from one read of the team's entries however many. No other slot, pick or pick count (#4084).
+   * Don't use for: one entry's slots or picks. Use `getEntryDetail`. Standings are the leaderboards.
    */
   async listEntries(
     contestId: string,
@@ -870,11 +871,16 @@ export class ContestService {
       this.deps.squads.countActiveByLeague(contest.leagueId),
     ]);
     const mine = rows.filter((row) => row.squadId === squadId);
-    const picks = await currentPicksOf(this.deps, contest, mine.map((row) => row.id), this.now());
+    const now = this.now();
+    const [picks, own] = await Promise.all([
+      currentPicksOf(this.deps, contest, mine.map((row) => row.id), now),
+      squadId === null || mine.length === 0 ? [] : this.deps.entries.findBySquadAndContests(squadId, [contest.id]),
+    ]);
+    const statuses = new Map(own.map((entry) => [entry.id, currentSlotStatusOf(contest, entry, now)]));
     return {
       entries: [
-        ...mine.map((row) => ({ ...row, currentPick: picks.get(row.id) ?? null })),
-        ...rows.filter((row) => row.squadId !== squadId).map((row) => ({ ...row, currentPick: null })),
+        ...mine.map((row) => ({ ...row, currentPick: picks.get(row.id) ?? null, currentSlotStatus: statuses.get(row.id) ?? null })),
+        ...rows.filter((row) => row.squadId !== squadId).map((row) => ({ ...row, currentPick: null, currentSlotStatus: null })),
       ],
       enteredTeamCount: new Set(rows.filter((row) => row.hasEntered).map((row) => row.squadId)).size,
       leagueTeamCount,
@@ -933,19 +939,14 @@ export class ContestService {
     );
     const entries = contests.flatMap((contest) => {
       const mine = rows.filter((row) => row.contestId === contest.id);
-      const statusOn = (row: ContestEntry, contestSeasonSlotId: string | undefined) => {
-        const entrySlotId = contestSeasonSlotId === undefined ? undefined : entrySlotOfCoveredSlot(contest, contestSeasonSlotId) ?? contestSeasonSlotId;
-        return row.slots.find((slot) => slot.contestSeasonSlotId === entrySlotId)?.status ?? ContestEntryStatus.DRAFT;
-      };
-      const current = currentCoveredSlot(contest.coveredSlots, now);
       return mine.map((row): MyLeagueEntry => {
         const open = openSlotOf.get(row.id);
         return {
           id: row.id,
           name: row.name,
           contestId: contest.id,
-          status: statusOn(row, current?.contestSeasonSlotId),
-          openPickSlot: open === undefined ? null : { contestSeasonSlotId: open.contestSeasonSlotId, weekNumber: open.weekNumber, status: statusOn(row, open.contestSeasonSlotId) },
+          status: currentSlotStatusOf(contest, row, now),
+          openPickSlot: open === undefined ? null : { contestSeasonSlotId: open.contestSeasonSlotId, weekNumber: open.weekNumber, status: entryStatusOnCoveredSlot(contest, row, open.contestSeasonSlotId) },
           addEntryRefusal: addEntryRefusalOf(contest.id),
         };
       });
@@ -1050,7 +1051,7 @@ export class ContestService {
     const isTiebreakerShown = revealedEventIds === null || (guessedEventId !== null && revealedEventIds.has(guessedEventId));
 
     const entry = toContestEntryDetail(
-      { ...ordered, currentPick: await currentPickOf(this.deps, context.contest, isOwner ? row.id : null, this.now()), tiebreakerValue: isTiebreakerShown ? ordered.tiebreakerValue : null, picksCount: picks.length },
+      { ...ordered, currentPick: await currentPickOf(this.deps, context.contest, isOwner ? row.id : null, this.now()), currentSlotStatus: isOwner ? currentSlotStatusOf(context.contest, row, this.now()) : null, tiebreakerValue: isTiebreakerShown ? ordered.tiebreakerValue : null, picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
       await this.entrySlotsShown(context.contest, events, row, isOwner),
     );
@@ -2330,7 +2331,7 @@ export class ContestService {
 
     const picks = await this.rosterPicksOf(row.id, contest);
     return toContestEntryDetail(
-      { ...withContestSlotOrder(row, contest), currentPick: await currentPickOf(this.deps, contest, row.id, this.now()), picksCount: picks.length },
+      { ...withContestSlotOrder(row, contest), currentPick: await currentPickOf(this.deps, contest, row.id, this.now()), currentSlotStatus: currentSlotStatusOf(contest, row, this.now()), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
       await this.entrySlotsShown(contest, await this.findEntryEvents(contest, true), row, true),
     );

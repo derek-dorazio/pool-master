@@ -3,11 +3,11 @@
 # by email, contests are made from its setups, picks are made, results come in through the
 # sync, contests settle, a correction is re-settled and the championship year closes.
 #
-# Nightly at 07:17 UTC (about 2:17 AM Eastern), by hand, and from CI (`workflow_call`): the
-# stability gate on the API (rules/architecture-principles.md §5, move A). The season suite gate
-# (season-gate.yml) runs it when a pull request opens, again when it is marked ready before merge,
-# and on main pushes, when the change touches the API, the shared package or the suite; its
-# `season-suite` check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
+# On main once for every three backend merges for now, started by a push, with a four-hourly
+# schedule as the backstop (nightly at 07:17 UTC before 2027-01-02), by hand, and from CI
+# (`workflow_call`): the stability gate on the API (rules/architecture-principles.md §5, move A).
+# For now no pull request plays it; the season suite gate (season-gate.yml) calls it only when run
+# by hand, and the gate's `season-suite` check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
 # about 12 minutes each, split by measured time, so a run takes about as long as its slowest shard.
 # See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
 name: Full-season suite
@@ -15,19 +15,38 @@ name: Full-season suite
 on:
   schedule:
     # Off the hour and half hour, when GitHub's scheduler is busiest and delays or drops runs.
-    - cron: '17 7 * * *'
+    # Every four hours FOR NOW (Derek 2027-01-02, #3260): the backstop for main's season run
+    # (season-gate.yml's opening note). Nightly is '17 7 * * *'.
+    - cron: '17 3-23/4 * * *'
+  # Also for now: a push to main starts it, and `main-moved` plays the rows once for every three
+  # backend merges. This is the only season run: no pull request plays the rows. GitHub starts this
+  # repository's scheduled runs 6 to 20 hours late, so the schedule only catches the merges left
+  # over when fewer than three landed.
+  push:
+    branches: [main]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      # The season gate sets it: a called run always plays its rows. Without it, a gate run that a
+      # push to main started would run `main-moved`, could skip its rows, and the gate's required
+      # check would read the call's success as "rows passed".
+      called-by-the-gate:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  # Finding the last run on main that played its rows (scripts/season-main-due.mjs).
+  actions: read
   # The coverage guard reads whether each pending entry's ticket is still open.
   issues: read
 
 # One run per ref and trigger: a pull request's new push replaces its older run; the nightly and
 # main's runs never cancel one another.
+# A pushed run and a scheduled run on main share a group, so two never play main at once and the
+# later one reads the earlier one's result before it decides.
 concurrency:
-  group: full-season-suite-${{ github.event_name }}-${{ github.ref }}
+  group: full-season-suite-${{ contains(fromJSON('["push","schedule"]'), github.event_name) && 'main' || github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -37,8 +56,34 @@ jobs:
   # shard only when the others are full. A job per file filled the account's limit of jobs running at
   # once on its own: on 2026-12-23 one PR run was 40 jobs, 19 of them season rows, and PRs queued
   # behind each other. A failure still names its row: Jest's FAIL line gives the file.
+  # A pushed or scheduled run plays main's head, and the run's own commit is the record of what it
+  # played. scripts/season-main-due.mjs has the rule: once for every three backend merges, after
+  # four hours when at least one waits, always after a red run; any doubt plays the rows.
+  main-moved:
+    name: main's season rows are due
+    if: ${{ contains(fromJSON('["push","schedule"]'), github.event_name) && !inputs.called-by-the-gate }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      moved: ${{ steps.moved.outputs.moved }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The backend merges since the rows last played are counted from history.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: moved
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/season-main-due.mjs
+
   rows:
     name: plan the season shards
+    needs: [main-moved]
+    # `main-moved` is skipped for a run from the gate or by hand, and its empty output runs the rows.
+    if: ${{ !cancelled() && needs.main-moved.outputs.moved != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -59,6 +104,8 @@ jobs:
   season:
     name: season-rows (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: rows
+    # A status function, so a skipped `main-moved` two jobs back does not skip the rows with it.
+    if: ${{ !cancelled() && needs.rows.result == 'success' }}
     runs-on: ubuntu-latest
     # A shard holds about 12 minutes of rows; the limit leaves room for a slow runner.
     timeout-minutes: 45
