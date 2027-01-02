@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-route
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
 import { errorCodeMessage } from '@/lib/errors';
+import { listContestEntriesQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestLeaderboardPage } from './contest-leaderboard-page';
@@ -80,7 +81,7 @@ function ContestPageStandIn() {
 
 function renderPage(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -91,6 +92,7 @@ function renderPage(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 function primeMocks({
@@ -286,6 +288,48 @@ describe('Squares board', () => {
     expect(getShownToasts().at(0)?.description).toMatch(/^Someone claimed that box first\./);
     expect(screen.getByTestId('squares-boxes-saved')).not.toHaveTextContent('Saved');
     await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('lets a member clear only their own box, and a commissioner another member\'s too', async () => {
+    primeMocks();
+    const { unmount } = renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    await screen.findByTestId('squares-grid');
+    expect(box(0, 0).tagName).toBe('BUTTON');
+    expect(box(1, 1).tagName).not.toBe('BUTTON');
+
+    unmount();
+    primeMocks({ role: 'COMMISSIONER' });
+    clearSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture() });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    await screen.findByTestId('squares-claim-for');
+    fireEvent.click(box(1, 1));
+    await waitFor(() => expect(clearSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', rowIndex: '1', columnIndex: '1' } })));
+  });
+
+  it('claims for a commissioner\'s own entry first, not the board\'s first, when no link names one', async () => {
+    primeMocks({ role: 'COMMISSIONER' });
+    claimSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture() });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    expect(await screen.findByTestId('squares-claim-for')).toHaveValue('entry-1');
+    fireEvent.click(box(6, 3));
+    await waitFor(() => expect(claimSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ body: { contestEntryId: 'entry-1' } })));
+  });
+
+  it('reads the contest\'s entries again after the numbers are drawn', async () => {
+    primeMocks({ role: 'COMMISSIONER' });
+    drawSquaresNumbersMock.mockResolvedValue({ data: squaresBoardFixture({ claimsOpen: false, drawOpen: false, digits: DRAWN_DIGITS }) });
+    const { queryClient } = renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+    const entriesKey = listContestEntriesQueryKey({ path: { contestId: 'contest-1' } });
+    queryClient.setQueryData(entriesKey, { entries: [] });
+
+    fireEvent.click(await screen.findByTestId('squares-draw'));
+    expect(queryClient.getQueryState(entriesKey)?.isInvalidated).toBe(false);
+    fireEvent.click(await screen.findByTestId('squares-draw-confirm'));
+
+    await waitFor(() => expect(queryClient.getQueryState(entriesKey)?.isInvalidated).toBe(true));
   });
 
   it('claims for the entry a commissioner\'s link names (?entry=), not their own, until they choose another', async () => {

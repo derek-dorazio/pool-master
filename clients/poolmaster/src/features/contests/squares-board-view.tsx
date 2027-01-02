@@ -104,7 +104,6 @@ function SquaresSections({ board, canManage, contest, linkedEntryId = null, myEn
                 value={claimingEntryId}
               />
             ) : null}
-            {board.claimsOpen ? <PicksSavedLine testId="squares-boxes-saved" write={claimBoxWrite} /> : null}
             {canDraw ? (
               <Button
                 action={{ write: drawSquaresNumbersWrite, request: { path: { contestId } } }}
@@ -115,6 +114,7 @@ function SquaresSections({ board, canManage, contest, linkedEntryId = null, myEn
                 {displayString('page.contests.squaresDrawNumbers')}
               </Button>
             ) : null}
+            {board.claimsOpen ? <PicksSavedLine testId="squares-boxes-saved" write={claimBoxWrite} /> : null}
           </>
         ) : undefined}
       >
