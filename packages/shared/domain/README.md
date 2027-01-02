@@ -120,8 +120,8 @@ are covered by the `sports/` row, not one row each.
 | What makes a team entered in a contest: submitting, holding a box, or joining | `contest-type-definition.ts` | `ContestTypeDefinition.enteredBy` |
 | Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |
 | Whether an entry has entered its contest, so shows to other teams | `member-picks.ts` | `hasEntered` |
-| Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
-| Which contest types pick by price, so need their set priced | `contest-rules.ts` | `picksByPrice` |
+| What a contest's entries pick by: tier, which reads `picksPerTier`, or price, which needs their set priced | `contest-type-definition.ts` | `ContestTypeDefinition.picksBy`; of a contest's rules, `isPicksByTierRules` (`contest-rules.ts`) |
+| The tier or price each pick shows on a lineup, which is not what it is picked by: a Clutch Card shows none | `contest-type-definition.ts` | `ContestTypeDefinition.lineupValueShown` |
 | Whether a contest setup's picks can be previewed on its event, and why not (#4378) | `pick-preview.ts` | `pickPreviewRefusal`, `previewsFromTeamSet` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
@@ -141,7 +141,10 @@ are covered by the `sports/` row, not one row each.
 | Where a contest starts: its first covered slot by `playOrder`, and through it the event it starts on | `contest-events.ts` | `startingSlotOf` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
-| Whether a contest is created on a game its commissioner chooses (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.needsGameChosen` |
+| Whether a contest is played on one game its commissioner chooses, so it closes, goes live and settles by that game (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.playedOnOneGame` |
+| Whether a contest ranks its entries, so it writes finishes, can count in a championship and can be a trophy's run | `contest-type-definition.ts` | `ContestTypeDefinition.ranksEntries`; as a list for a query, `rankingContestTypes` (`championship.ts`) over the reader's `allDefinitions()` |
+| Whether a pick on a postponed or moved game is voided | `contest-type-definition.ts` | `ContestTypeDefinition.voidsPicksOfUnplayedGames` |
+| Which tiebreaker a contest's ranking reads, and which its scoring family's events supply | `ContestTypeDefinition.tiebreakerKind`, `ScoringFamilyDefinition.tiebreakerKind` | `tiebreakerKindIsRead` (`contest-scoring.ts`), true when both are the kind asked |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | What a league already runs on a contest's slots: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460), split by preset; a second of the same preset is refused, of another preset confirmed first (#3468) | `contest-already-running.ts` | `contestsRunningOnSlots`, `unconfirmedOtherPresets` |

@@ -10,17 +10,16 @@ import {
   type SlotPicksRefusal,
   LineupValue,
   type LineupIssue,
-  type RosterContestType,
   currentCoveredSlot,
   eventOfCoveredSlot,
   isPicksByTierRules,
   type Contest,
   type ContestEntry,
   PickWindow,
+  type ContestTypeDefinition,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant, LockedEntryPick } from '@poolmaster/shared/db';
 import type { EntryChangeResult } from '../contest-entry-picks';
-import { lineupValueShown } from '../contests/entry-lineup';
 import { slotPicksRefusal, type EventTiming, type SlotPicksEntry } from '../contests/entry-window';
 import type { SportEventTierGroup } from '../events/sport-event-tier-service';
 import { selectionErrors } from './selection-errors';
@@ -212,11 +211,11 @@ export function buildPickHistory(input: {
 
 /**
  * Whether a lineup shows each golfer's salary (#3450): only where picks are bought, the one owner
- * of what a pick shows (`lineupValueShown`, #3140). The event's slot prices its field for budget
+ * of what a pick shows (`ContestTypeDefinition.lineupValueShown`, #3140). The event's slot prices its field for budget
  * contests, so a tiered or drawn room on the same event holds prices it must not pass on; the
  * engine's own budget checks still read them. A pick change reads a budget's cheapest open rows
  * only where this holds.
  */
-export function showsPrice(contestType: RosterContestType): boolean {
-  return lineupValueShown(contestType) === LineupValue.PRICE;
+export function showsPrice({ lineupValueShown }: Pick<ContestTypeDefinition, 'lineupValueShown'>): boolean {
+  return lineupValueShown === LineupValue.PRICE;
 }

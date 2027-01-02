@@ -78,7 +78,7 @@ function contestRecordOf(profiles: ChampionshipYearProfiles, cupContestIds: Read
   const trophyKey = template === null ? null : trophyKeyOf({
     templateId: template.id,
     coverageMode: template.coverageMode,
-    contestType: contest.contestType,
+    typeDefinition: contest.typeDefinition,
     slotDefinitions: contest.slotDefinitions,
   });
   const placed = new Set(contest.finishes.map((finish) => finish.squadId));
@@ -115,7 +115,7 @@ function contestRecordOf(profiles: ChampionshipYearProfiles, cupContestIds: Read
     // Every finish of a contest carries its ranked field; none means nobody placed.
     rankedEntryCount: contest.finishes.at(0)?.rankedEntryCount ?? 0,
     championshipCount: contestResultCountOf({
-      contestType: contest.contestType,
+      typeDefinition: contest.typeDefinition,
       finishCount: contest.finishes.length,
       counted: countsInChampionship(profiles.championship, contest.id, cupContestIds),
     }),

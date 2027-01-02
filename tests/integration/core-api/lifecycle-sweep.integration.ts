@@ -8,7 +8,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { JobSchedule, ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { recheckRemindersJobHandler, RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { recordStatements, statementCounts, statementTarget, StatementVerb, statementsOn } from '../statement-log';
@@ -476,7 +476,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await sweep();
     await expect(reminders()).resolves.toEqual([]);
 
-    await asJobUnit(() => recheckEventRemindersJobHandler(integrationAdapters().contests, () => now)({ sportEventId: weekTwo.event.id }));
+    await asJobUnit(() => recheckRemindersJobHandler(integrationAdapters().contests, () => now)({ of: RecheckRemindersOf.EVENT, sportEventId: weekTwo.event.id }));
     await sweep();
     await sweep();
 
@@ -614,7 +614,6 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const due = new CommissionerNoticesDue({ emailTemplateDefinitions,
       sportEvents: adapters.sportEvents,
       contests: adapters.contests,
-      configurations: adapters.contestConfigurations,
       eventGames: createEventGamesReader(adapters),
       leagues: adapters.leagues,
       favorites: adapters.leagueFavoriteSportLeagues,

@@ -534,7 +534,7 @@ describe('writeGameScores', () => {
     const live = await writeGameScores(still.deps, EVENT, [game('g1', 'KC', 'BUF', 7, 3, ProviderGameState.IN_PROGRESS)]);
 
     expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([
-      [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.RECHECK_REMINDERS, { of: 'EVENT', sportEventId: 'week-11' }],
       [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }],
       [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
       [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }],
@@ -900,7 +900,7 @@ describe('writeGameScores', () => {
       // The new Games join the slot's, so their contests' reminders are looked at again with the write,
       // and the batch reports the event's games changed and decided, so the publisher dates, locks,
       // chooses tiebreaker games for and moves its slots again (#3117).
-      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }], [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }]]);
+      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_REMINDERS, { of: 'EVENT', sportEventId: EVENT_ID }], [BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'FIRST' }]]);
       expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm1', decidedAt: NOW }, { type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.

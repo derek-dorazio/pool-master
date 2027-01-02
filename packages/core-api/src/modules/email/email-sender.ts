@@ -8,7 +8,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { EmailMessageRepository, EmailTemplateDefinitionReader } from '@poolmaster/shared/db';
+import type { EmailMessageDelivery, EmailMessageRepository, EmailTemplateDefinitionReader } from '@poolmaster/shared/db';
 import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey, DAY_MS, SECOND_MS } from '@poolmaster/shared/domain';
 import { emailSwitchedOffReason, mayReceive } from './email-settings';
 import { MailDeliveryError, MailDeliveryThrottledError, type MailDeliveryMessage, type MailDeliveryProvider, type MailDeliveryResult } from './mail-delivery';
@@ -44,10 +44,10 @@ export interface EmailSenderTuning {
 export interface EmailSenderOptions {
   /** What each system email is (#4441): how long it may still go out, and whether its content is kept. */
   emailTemplateDefinitions: EmailTemplateDefinitionReader;
-  messages: Pick<
-    EmailMessageRepository,
-    'claimDue' | 'markSent' | 'markRetry' | 'markThrottled' | 'markSkipped' | 'markFailed' | 'clearContentCreatedBetween'
-  >;
+  /** Claims due emails and records how each try ended. */
+  delivery: EmailMessageDelivery;
+  /** The record's clean-up of old content, which the sender's timer runs. */
+  messages: Pick<EmailMessageRepository, 'clearContentCreatedBetween'>;
   transport: MailDeliveryProvider;
   readConfig: () => EmailConfig;
   logger?: FastifyBaseLogger;
@@ -147,8 +147,8 @@ export class EmailSender {
       const config = this.options.readConfig();
       const rate = config.sendRatePerSecond;
       const startedAt = this.now().getTime();
-      // poolmaster-allow-query-in-loop: one claim per batch of up to the send rate, not per email
-      const batch = await this.options.messages.claimDue({
+      // One claim per batch of up to the send rate, not per email
+      const batch = await this.options.delivery.claimDue({
         now: new Date(startedAt),
         limit: rate,
         claimUntil: new Date(startedAt + this.options.tuning.claimMs),
@@ -171,7 +171,7 @@ export class EmailSender {
           ? undefined
           : EmailSkipReason.NOT_ALLOWED_IN_ENVIRONMENT);
       if (stopped) {
-        if (!await this.marked(message, EmailMessageStatus.SKIPPED, this.options.messages.markSkipped(message, stopped))) return;
+        if (!await this.marked(message, EmailMessageStatus.SKIPPED, this.options.delivery.markSkipped(message, stopped))) return;
         this.options.logger?.info({
           action: 'email.sender.skip',
           data: { ...refs, reason: stopped },
@@ -184,7 +184,7 @@ export class EmailSender {
       }
       if (message.attempts > this.options.tuning.retryDelaysMs.length + 1) {
         // Only a claim that lapsed again and again gets here: each task holding it stopped mid-send.
-        if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
+        if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.delivery.markFailed(message, {
           error: 'Gave up: every claim on this email lapsed',
           clearContent: this.carriesSecret(message),
         }))) return;
@@ -192,7 +192,7 @@ export class EmailSender {
         return;
       }
       if (message.subject === undefined || message.textBody === undefined || message.htmlBody === undefined) {
-        if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
+        if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.delivery.markFailed(message, {
           error: 'Content was cleared before it was sent',
           clearContent: false,
         }))) return;
@@ -214,7 +214,7 @@ export class EmailSender {
           invitationId: message.invitationId,
         },
       });
-      if (!await this.marked(message, EmailMessageStatus.SENT, this.options.messages.markSent(message, {
+      if (!await this.marked(message, EmailMessageStatus.SENT, this.options.delivery.markSent(message, {
         providerMessageId: result.messageId,
         sentAt: this.now(),
         clearContent: this.carriesSecret(message),
@@ -264,7 +264,7 @@ export class EmailSender {
 
   /** FAILED, neither sent nor retried, once its send-by window has passed. */
   private async giveUpLate(message: EmailMessage): Promise<void> {
-    if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
+    if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.delivery.markFailed(message, {
       error: 'Not sent within its send-by window',
       clearContent: this.carriesSecret(message),
     }))) return;
@@ -285,7 +285,7 @@ export class EmailSender {
           await this.giveUpLate(message);
           return;
         }
-        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.messages.markThrottled(message, new Date(now + throttledWaitMs)))) return;
+        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.delivery.markThrottled(message, new Date(now + throttledWaitMs)))) return;
         this.options.logger?.warn({ action: 'email.sender.throttled', data: refs }, 'Email transport throttled; trying again shortly');
         return;
       }
@@ -296,14 +296,14 @@ export class EmailSender {
           await this.giveUpLate(message);
           return;
         }
-        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.messages.markRetry(message, { nextAttemptAt: new Date(now + retryDelay), error }))) return;
+        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.delivery.markRetry(message, { nextAttemptAt: new Date(now + retryDelay), error }))) return;
         this.options.logger?.warn({
           action: 'email.sender.retry',
           data: { ...refs, attempts: message.attempts, retryInMs: retryDelay, error },
         }, 'Email send failed; it will be tried again');
         return;
       }
-      if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, { error, clearContent: this.carriesSecret(message) }))) return;
+      if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.delivery.markFailed(message, { error, clearContent: this.carriesSecret(message) }))) return;
       this.options.logger?.error({
         action: 'email.sender.failed',
         data: { ...refs, attempts: message.attempts, error },

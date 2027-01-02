@@ -1,10 +1,12 @@
 /**
- * Prisma adapter for EmailMessageRepository — the email outbox (#844).
+ * Prisma adapter for both ports of the email outbox (#844): the record (EmailMessageRepository) and
+ * the sender's side (EmailMessageDelivery).
  */
 
 import type { EmailMessage as EmailMessageRow, Prisma } from '@prisma/client';
 import type {
   EmailMessageClaim,
+  EmailMessageDelivery,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
@@ -70,7 +72,7 @@ const FAIL: EmailMessageStatusMove<typeof EmailMessageStatus.FAILED> = { from: [
 /** A sent row whose content is still kept: subject and both bodies. */
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
 
-export class PrismaEmailMessageRepository implements EmailMessageRepository {
+export class PrismaEmailMessageRepository implements EmailMessageRepository, EmailMessageDelivery {
   constructor(private readonly prisma: ClientFor<'email'>, private readonly claims: DueRowClaims) {}
 
   async findById(id: string): Promise<EmailMessage | undefined> {

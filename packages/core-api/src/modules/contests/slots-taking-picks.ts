@@ -107,7 +107,7 @@ async function slotsWithSlateLocked(
     const covered = contest.coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId);
     const scope = covered === undefined ? null : entrySlotScope(contest, covered.contestSeasonSlotId);
     if (scope === null) return [seasonSlotId];
-    const slotGames = contestPickedGames(ContestType.PICK_EM, schedules.filter((match) => match.slot.seasonSlotId === seasonSlotId), scope.coverage);
+    const slotGames = contestPickedGames(contest.typeDefinition, schedules.filter((match) => match.slot.seasonSlotId === seasonSlotId), scope.coverage);
     const tiebreakerGame = tiebreakers.has(contest.id) ? engine.tiebreakerGame({ games: slotGames }) : null;
     return hasGameToLock(gamesTakingChanges(slotGames, rankedSlate(slotGames, polls, rankedTopN), tiebreakerGame), now) ? [] : [seasonSlotId];
   }))]));

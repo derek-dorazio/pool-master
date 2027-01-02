@@ -1,28 +1,13 @@
 import { expect, type Page, type Request, type Response } from '@playwright/test';
 import type { ContestDetailDto, ContestManagementResponse, ContestSummaryDto, MyContestEntrySummaryDto, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ApiAction } from '../../src/lib/api-action';
 
 /**
  * #2819 — the actions a contest's screens offer, and the API answer that allows each. Every
- * control that acts on a contest carries `data-action` with its name; a screen offers exactly the
+ * control that acts on a contest carries `data-action` with its name (`ApiAction`); a screen offers exactly the
  * names its surface can show that the API allows the viewer now (`rules/testing-rules.md` §6
  * *Browser E2E Tests*, screen-matches-API checks). Each rule reads only what the API answered.
  */
-
-export type ContestAction =
-  | 'make-picks'
-  | 'join-draw'
-  | 'add-entry'
-  | 'edit-picks'
-  | 'week-picks'
-  | 'withdraw'
-  | 'send-reminder'
-  | 'manage'
-  | 'open'
-  | 'edit-rules'
-  | 'change-event'
-  | 'change-box-limit'
-  | 'run-draw'
-  | 'draw-numbers';
 
 /** What the API answered the viewer about one contest. */
 export type ViewerReads = {
@@ -54,7 +39,7 @@ const hasTeam = (reads: ViewerReads) => reads.contest?.entryRefusal !== 'NO_TEAM
 const listTakesEntry = (reads: ViewerReads) => reads.listed?.entriesOpen === true && hasTeam(reads);
 
 /** Each action's rule: when the API's answers allow it for this viewer now, on the surface asking. */
-const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads, surface: Surface) => boolean> = {
+const ALLOWED_WHEN: Record<ApiAction, (reads: ViewerReads, surface: Surface) => boolean> = {
   'make-picks': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.listed?.membersPick === true && reads.myEntries.length === 0 : reads.contest?.entryRefusal === null && reads.contest.membersPick && mine(reads) === 0),
   'join-draw': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.listed?.membersPick === false && reads.myEntries.length === 0 : reads.contest?.entryRefusal === null && !reads.contest.membersPick && mine(reads) === 0),
   // On a list, whether the team may add an entry is on its own entry rows (`addEntryRefusal`).
@@ -82,7 +67,7 @@ export const SURFACES = {
   leagueHome: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'week-picks'],
   contestPage: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'withdraw', 'send-reminder', 'manage', 'draw-numbers'],
   manageContest: ['open', 'edit-rules', 'change-event', 'change-box-limit', 'run-draw'],
-} as const satisfies Record<string, readonly ContestAction[]>;
+} as const satisfies Record<string, readonly ApiAction[]>;
 
 export type Surface = keyof typeof SURFACES;
 
@@ -90,7 +75,7 @@ export type Surface = keyof typeof SURFACES;
  * Actions a surface shows in another form: a squares contest's page is its board, where an entry's
  * picks are its boxes, claimed on the board itself, so it has no separate way to edit them.
  */
-function shownInAnotherForm(surface: Surface, action: ContestAction, reads: ViewerReads): boolean {
+function shownInAnotherForm(surface: Surface, action: ApiAction, reads: ViewerReads): boolean {
   return surface === 'contestPage' && action === 'edit-picks' && reads.contest?.contestFormat === 'SQUARES';
 }
 
