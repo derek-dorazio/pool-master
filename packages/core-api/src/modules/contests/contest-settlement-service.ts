@@ -468,7 +468,8 @@ export class ContestSettlementService {
     };
     const settled = await settleRun(run);
     // Still waiting on its Games' final box scores: nothing was taken in, so every slot stays due.
-    if ((settled.waiting ?? null) !== null) return { ...none, ...settled, waiting: settled.waiting ?? null };
+    const waiting = settled.waiting ?? null;
+    if (waiting !== null) return { ...none, ...settled, waiting };
     await this.deps.slotStandings.saveSettledRevisions(contestId, takenIn);
     // The standings writes have committed: wake the runner for the jobs they carried.
     if (settled.slotsSettled > 0) frozenFollowUps.queued();
