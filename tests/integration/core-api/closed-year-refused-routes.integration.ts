@@ -146,6 +146,10 @@ const OFFERS: ReadonlyArray<{ change: string; url: (world: World) => string; off
     open: [null, null, null], closed: ['CHAMPIONSHIP_YEAR_CLOSED', 'CHAMPIONSHIP_YEAR_CLOSED', 'CHAMPIONSHIP_YEAR_CLOSED'],
   },
   {
+    change: 'every root admin change to the event, its round dates and automatic lifecycle among them', url: ({ golf }) => `/api/v1/events/${golf.id}`,
+    offered: ({ event }: { event: { changeRefusal: string | null } }) => event.changeRefusal, open: null, closed: 'CHAMPIONSHIP_YEAR_CLOSED',
+  },
+  {
     change: 'a sync of the event', url: ({ linked }) => `/api/v1/events/${linked.id}`,
     offered: ({ event }: { event: { syncKinds: string[] } }) => event.syncKinds.length > 0, open: true, closed: false,
   },

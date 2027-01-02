@@ -211,6 +211,9 @@ export const enUS = {
     LeagueDeleteRefusal: {
       LEAGUE_ACTIVE: 'Inactivate the league first.',
     },
+    EventChangeRefusal: {
+      CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so it takes no changes.',
+    },
     SlotWindowRefusal: {
       CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so its window is locked.',
       SEASON_SLOT_TAKES_NO_WINDOW: 'It is not placed by a date window.',

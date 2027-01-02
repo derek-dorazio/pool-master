@@ -639,6 +639,18 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/**
+ * The reasons that stop every root admin change to an event (#4053), as a root admin's read of the
+ * event answers them. Each value is the API error code those writes send. A reason that stops one
+ * write only is that write's own fact and never joins this list.
+ */
+export const EventChangeRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+} as const;
+export type EventChangeRefusal = (typeof EventChangeRefusal)[keyof typeof EventChangeRefusal];
+export const EventChangeRefusalOrder = alphabeticalOrder('EventChangeRefusal');
+
 /** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
 export const SlotWindowRefusal = {
   /** Its championship year is closing or settled. */
