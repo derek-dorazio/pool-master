@@ -138,13 +138,13 @@ const ProfileFirstSourcesRefusalDetailsSchema = z.object({
 
 type RangesProfileWrite = Extract<PlatformTierProfileWriteRequest, { type: 'RANGES' }>;
 
-/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the ranges or sources of a ranges layout. */
+/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: its sources, or a ranges layout's ranges. */
 const TierProfileLayoutRefusalDetailsSchema = z.object({
   ...refusedFieldShape(
     'ranges' satisfies keyof RangesProfileWrite,
-    'sources' satisfies keyof RangesProfileWrite,
+    'sources' satisfies keyof PlatformTierProfileWriteRequest,
   ),
-}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `ranges` or `sources`, on a RANGES layout.');
+}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `sources`, on either layout, or `ranges`, on a RANGES layout.');
 
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({
