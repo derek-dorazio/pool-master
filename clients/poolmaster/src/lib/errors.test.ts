@@ -115,7 +115,7 @@ describe('words filled from the facts a refusal states', () => {
     [{ names: ['A', 'B', 'C'], more: 5 }, 'A, B, C, and 5 more'],
   ])('joins the names a refusal states into its sentence, with how many more only where there are more: %j', (strandedClutchCards, list) => {
     const running = new ApiError({ error: { code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', kind: 'CONFLICT', message: 'Refused.', details: { strandedClutchCards } } });
-    expect(extractErrorMessage(running)).toBe(`Clutch Cards still running in this league: ${list}. Its scoring, rating and player tier profiles stay until they finish.`);
+    expect(extractErrorMessage(running)).toBe(`Clutch Cards still running in this league: ${list}. The league's scoring, rating and player tier profiles can't change until every one has finished.`);
   });
 
   it.each([

@@ -438,7 +438,7 @@ describe('RootAdminSportsPage', () => {
 
   it.each([
     ['a league that would be on with no feed', 'SPORT_LEAGUE_NOT_SYNCED', undefined, displayString('error.SPORT_LEAGUE_NOT_SYNCED')],
-    ['a change running Clutch Cards stand in the way of', 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } }, 'Clutch Cards still running in this league: Masters Clutch Card. Its'],
+    ['a change running Clutch Cards stand in the way of', 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } }, 'Clutch Cards still running in this league: Masters Clutch Card. The league'],
   ] as const)('stays open and says why when the API refuses %s', async (_what, code, details, words) => {
     await openSettings({ ...MLB, isActive: false });
     updateSportLeagueMock.mockResolvedValue({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.', ...(details !== undefined && { details }) } } });
