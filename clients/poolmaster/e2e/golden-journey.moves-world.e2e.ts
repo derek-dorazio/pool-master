@@ -441,6 +441,8 @@ test.describe('the member journey, acts 1-3', () => {
         `/api/v1/leagues/${state.leagueId}/championship-settings`,
       );
       // The league no longer names its profile (#4267): the settings, read again, say which points it is on.
+      // Save goes back to League settings, so the tab is pressed from there.
+      await expect(page.getByTestId('league-settings-page')).toBeVisible();
       await page.getByTestId('commissioner-tools-settings-championships').click();
       await expect(page.getByRole('radio', { name: /^Top ten/ })).toBeChecked();
     });
