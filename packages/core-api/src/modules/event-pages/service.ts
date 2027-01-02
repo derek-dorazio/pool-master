@@ -26,6 +26,7 @@ import {
   type EventPageLookup,
   type EventPageNextSlot,
   type EventPageOffer,
+  isUrlSegment,
   type Sport,
 } from '@poolmaster/shared/domain';
 import type { EventPageReader } from './event-page-reader';
@@ -130,12 +131,13 @@ export class EventPageService {
 
   /**
    * One event page by its web address, with its offers and the page that comes next, for that
-   * landing page. A retired page answers with no offers. 404 EVENT_PAGE_NOT_FOUND.
+   * landing page. A retired page answers with no offers. 404 EVENT_PAGE_NOT_FOUND when no page has
+   * it, for any text the route takes.
    * Don't use for: the rows of coming pages. Use `listUpcomingPages`.
    */
   async getPage(lookup: EventPageLookup): Promise<EventPageReadView> {
     this.logger?.debug({ action: 'eventPages.get.enter', ...lookup }, 'Getting event page');
-    const page = await this.pages.findByUrlSegments(lookup);
+    const page = couldBeAnAddress(lookup) ? await this.pages.findByUrlSegments(lookup) : null;
     if (page === null) {
       this.logger?.info({ action: 'eventPages.get.notFound', ...lookup }, 'Event page not found');
       throw new CodedError('EVENT_PAGE_NOT_FOUND', 'There is no event page at that address.');
@@ -297,6 +299,11 @@ async function placeOffer(
     }
   }
   return null;
+}
+
+/** Whether every segment typed has the shape of a stored one. Any other names no page. */
+function couldBeAnAddress({ sportUrlSegment, sportLeagueUrlSegment, urlSegment }: EventPageLookup): boolean {
+  return [sportUrlSegment, ...(sportLeagueUrlSegment === null ? [] : [sportLeagueUrlSegment]), urlSegment].every(isUrlSegment);
 }
 
 /** A page with its shown offers and the one of them that heads it. */
