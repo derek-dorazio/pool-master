@@ -111,6 +111,7 @@ export type SharedEnums = {
   ProviderSyncFindingKind: Enums.ProviderSyncFindingKind;
   AdminOverrideFact: Enums.AdminOverrideFact;
   AdminOverrideSubject: Enums.AdminOverrideSubject;
+  FactValueSource: Enums.FactValueSource;
   AdminOverrideKind: Enums.AdminOverrideKind;
   AdminOverrideStatus: Enums.AdminOverrideStatus;
   AdminOverrideCloseReason: Enums.AdminOverrideCloseReason;

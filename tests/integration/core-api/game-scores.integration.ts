@@ -2874,6 +2874,22 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect((await read(`${event.id}/matches/${matchId}/results`, (await createTestUser()).headers)).statusCode).toBe(403);
   });
 
+  it('GET the match\'s results: sends the same statements for a match of 2 games as for one of 20 (#3284)', async () => {
+    const { headers } = await createTestUser({ isRootAdmin: true });
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/matches/{matchId}/results',
+      seed: async (games) => {
+        const { event } = await linkedBracket(Sport.BASKETBALL, `Results League ${randomUUID().slice(0, 8)}`);
+        const prisma = getPrisma();
+        const place = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1 }, select: { sportEventId: true, sportEventRoundMatchId: true, sportEventSlotId: true } });
+        await prisma.sportEventRoundMatchGame.createMany({ data: Array.from({ length: games - 1 }, (_, index) => ({ ...place, gameNumber: index + 2 })) });
+        return { path: `${event.id}/matches/${place.sportEventRoundMatchId}/results` };
+      },
+      call: async ({ path }) => zEventResultsResponse.parse((await getApp().inject({ method: 'GET', url: `/api/v1/events/${path}`, headers })).json()),
+      rowsShown: ({ games }) => games.length,
+    });
+  });
+
   it('answers the id of one side\'s result in the Game (findSideResultId), and null for a side number it has no result for and for no such Game', async () => {
     const { first, second } = await gamesWithSides();
     const games = integrationOwners().events.sportEventRoundMatchGames;
