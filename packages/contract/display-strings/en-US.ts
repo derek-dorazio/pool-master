@@ -2064,6 +2064,12 @@ export const enUS = {
    * context to extractErrorMessage. Placeholders take the sport's words from the screen.
    */
   errorContext: {
+    SETTINGS_CONFLICT: {
+      settings: 'Someone else saved these settings first, so yours were not saved. Close this and open it again to see theirs.',
+    },
+    SETTINGS_INVALID: {
+      planCaps: 'No limit can be lower than the plan before it: a limit never falls as the plan rises.',
+    },
     CONTEST_ALREADY_RUNNING: {
       contestEvents: 'This league already runs this contest on that event. Pick another event, or set the second one up in another league.',
     },
@@ -3107,6 +3113,34 @@ export const enUS = {
       groupHighlightHistoryMore: '{{count}} more history features',
       previewOfferFreeFor_one: '{{plan}} free for {{n}} month',
       previewOfferFreeFor_other: '{{plan}} free for {{n}} months',
+    },
+    rootAdmin: {
+      settingsNotSaved: 'We could not save that.',
+      settingsNeverChanged: 'Never changed: on the starting values',
+      settingsLastChangedBy: 'Last changed by {{name}} on',
+      settingsUnknownAdmin: 'an unknown admin',
+      plansTitle: 'Plans',
+      plansHelpLabel: 'About plans',
+      plansHelp: 'What each league plan allows, from Free up to Platinum. A higher plan always allows at least as much as the one below it, and Platinum has every feature. Commissioners can’t pick Platinum yet: they see it as coming soon. A saved change reaches every server shortly after.',
+      plansFailed: 'We could not load the plans right now.',
+      plansCaps: 'Caps',
+      plansCapsHelp: 'The most each plan allows. Entries per contest counts drafts; the sport leagues cap counts the different sport leagues of the league’s contests this calendar year.',
+      plansNoCaps: 'No caps.',
+      plansCap: 'Cap',
+      plansCapInfo: 'What the plan limits.',
+      plansCapLimitInfo: 'The most a league on {{plan}} may have. Unlimited: no cap.',
+      plansCapBlank: 'The most each plan allows. Leave a box blank for unlimited.',
+      plansFeatures: 'Features',
+      plansFeaturesHelp: 'The first plan that has each feature; every plan above it has it too. Account, security and membership emails, and contest results and history, come with every plan, so they are not listed.',
+      plansFeaturesLoading: 'Loading features...',
+      plansFeaturesFailed: 'We could not load the plan features right now.',
+      plansNoFeatures: 'No features.',
+      plansFeature: 'Feature',
+      plansFeatureInfo: 'What the plan unlocks.',
+      plansFeatureGroup: 'Group',
+      plansFeatureGroupInfo: 'Emails, Championships or History.',
+      plansStartsAt: 'Starts at',
+      plansStartsAtInfo: 'The first plan with it; every plan above has it too.',
     },
     billing: {
       contestExpansionLoadingEntries: 'Loading entries...',

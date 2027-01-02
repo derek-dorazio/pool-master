@@ -1825,7 +1825,7 @@
   "FormPageRefusal": 7,
   "PendingPage": 32,
   "FormModal": 35,
-  "DetailEditModal": 97,
+  "DetailEditModal": 94,
   "PanelTabbedCard": 9,
   "TabbedCard": 13,
   "useInvalidatingMutation": 107,
