@@ -57,14 +57,14 @@ const registration = { username: 'ada', email: 'Ada@Example.test', password: 'pw
 const sessionCookies = expect.arrayContaining([expect.stringContaining('poolmaster_refresh=r')]) as unknown;
 
 describe('register and login handlers', () => {
-  it('registers an account with 201, its session cookies and the user without the session id', async () => {
+  it('registers an account with 201, its session cookies and the user, the refresh token and the session id left out of the body', async () => {
     const fake = auth();
 
     const reply = await callHandler(handlersOver(fake).register, stubRequest({ body: registration }));
 
     expect(fake.register).toHaveBeenCalledWith('ada', 'Ada@Example.test', 'pw', 'Ada', 'L', { timezone: 'UTC', locale: undefined });
-    expect(reply).toMatchObject({ statusCode: 201, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' }, tokens: { refreshToken: 'r' } } });
-    expect(reply.body).not.toHaveProperty('tokens.sessionId');
+    expect(reply).toMatchObject({ statusCode: 201, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' } } });
+    expect(reply.body).toHaveProperty('tokens', { accessToken: 'a', csrfToken: 'c' });
   });
 
   it('signs in with an email or a username, answering with the session cookies', async () => {
@@ -75,6 +75,7 @@ describe('register and login handlers', () => {
     await callHandler(handlers.login, stubRequest({ body: { identifier: 'ada', password: '' } }));
 
     expect(byEmail).toMatchObject({ statusCode: 200, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' } } });
+    expect(byEmail.body).toHaveProperty('tokens', { accessToken: 'a', csrfToken: 'c' });
     expect(fake.login).toHaveBeenCalledTimes(2);
     expect(fake.login).toHaveBeenNthCalledWith(1, 'ada@example.test', 'pw');
     expect(fake.login).toHaveBeenNthCalledWith(2, 'ada', '');
@@ -93,7 +94,7 @@ describe('register and login handlers', () => {
 });
 
 describe('refresh and logout handlers', () => {
-  it('refreshes with the body\'s token over the cookie\'s, and with the cookie\'s when the body has none', async () => {
+  it('refreshes with the body\'s token over the cookie\'s, and with the cookie\'s when the body has none, answering the new refresh token only as a cookie', async () => {
     const fake = auth();
     const handlers = handlersOver(fake);
 
@@ -103,7 +104,8 @@ describe('refresh and logout handlers', () => {
     expect(fake.refresh).toHaveBeenCalledTimes(2);
     expect(fake.refresh).toHaveBeenNthCalledWith(1, 'body-token');
     expect(fake.refresh).toHaveBeenNthCalledWith(2, 'cookie-token');
-    expect(fromBody).toMatchObject({ headers: { 'set-cookie': sessionCookies }, body: { accessToken: 'a', refreshToken: 'r' } });
+    expect(fromBody).toMatchObject({ headers: { 'set-cookie': sessionCookies } });
+    expect(fromBody.body).toEqual({ accessToken: 'a', csrfToken: 'c' });
   });
 
   it('refuses a refresh with no token anywhere with 401 INVALID_REFRESH_TOKEN', async () => {

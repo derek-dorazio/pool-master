@@ -341,12 +341,12 @@ describe('auth mappers', () => {
 
     const dto = toAuthResponse(user, tokens);
 
-    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+    expect(dto.tokens).toEqual({ accessToken: 'a', csrfToken: 'c' });
     expect(dto.user.id).toBe('u1');
   });
 
   it('answers a refresh with the new tokens, never the session id', () => {
-    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', csrfToken: 'c' });
   });
 });
 

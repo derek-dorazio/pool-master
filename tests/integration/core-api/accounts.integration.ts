@@ -24,6 +24,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
+import { expectDefined } from '../../support/expect-defined';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 
 beforeAll(() => setupIntegrationTests());
@@ -90,7 +91,7 @@ async function signedIn() {
     identity,
     userId: body.user.id,
     accessToken: body.tokens.accessToken,
-    refreshToken: body.tokens.refreshToken,
+    refreshToken: expectDefined(cookies.poolmaster_refresh),
     cookies,
     bearer: { authorization: `Bearer ${body.tokens.accessToken}` },
     /** A cookie session's headers for a state-changing request, CSRF header included. */

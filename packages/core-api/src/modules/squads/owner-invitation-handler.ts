@@ -138,7 +138,7 @@ export function createRegisterAndAcceptOwnerInvitationHandler(
     } catch (error) {
       logger.error({
         action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed',
-        data: { userId: registered.user.id, inviteCode },
+        data: { userId: registered.user.id, invitationId: pending.invitation.id },
         err: error,
       }, 'Registered the invitee but could not join them to the league and squad');
       throw error;
