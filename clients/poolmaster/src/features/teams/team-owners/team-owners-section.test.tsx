@@ -65,15 +65,16 @@ const pendingInvite = {
   updatedAt: '2026-10-01T00:00:00.000Z',
 };
 
-function renderOwners({ team = twoOwners, managesLeague = false, leagueRefusal = null, invitations = [] }: {
+function renderOwners({ team = twoOwners, managesLeague = false, leagueRefusal = null, invitations = [], sendRefusal = null }: {
   team?: SquadDto;
   managesLeague?: boolean;
   leagueRefusal?: StatedRefusal | null;
   invitations?: object[];
+  sendRefusal?: string | null;
 } = {}) {
   getUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
-  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations }));
+  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations, sendRefusal }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
@@ -288,6 +289,16 @@ describe('Team owners', () => {
     }
   });
 
+  it('holds Invite an owner and Replace owner with the reason once the league has sent the day\'s invitation emails, and still lets an owner be removed', async () => {
+    renderOwners({ sendRefusal: 'DAILY_LIMIT_REACHED' });
+
+    const invite = await screen.findByRole('button', { name: 'Invite an owner', description: 'This league has sent all the invitation emails it can today. Try again tomorrow.' });
+    expect(invite).toHaveAttribute('aria-disabled', 'true');
+    await openMenuItems('Jordan Rivers');
+    expect(screen.getByRole('menuitem', { name: /Replace owner/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('menuitem', { name: /Remove owner/ })).not.toHaveAttribute('aria-disabled');
+  });
+
   it('warns that invitations could not be loaded, keeping the owners, rather than showing none', async () => {
     getUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
     renderOwners();
@@ -326,7 +337,7 @@ describe('Team owners', () => {
     await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining(OWNER_VIEW_READS)));
   });
 
-  it('reads the owner views and the league\'s invitations again after inviting an owner', async () => {
+  it('reads both invitation lists again after inviting an owner, and nothing of who is in the league, since nobody joins until they accept', async () => {
     createSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: pendingInvite }));
     const { invalidatedKeys } = renderOwners();
 
@@ -335,7 +346,7 @@ describe('Team owners', () => {
     fireEvent.change(dialog.getByRole('textbox', { name: /^Co-owner email/ }), { target: { value: 'friend@example.com' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Invite' }));
 
-    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining([...OWNER_VIEW_READS, ...leagueInvitationReads('league-1')])));
+    await waitFor(() => expect(invalidatedKeys()).toEqual([...teamOwnerInvitationReads('league-1'), ...leagueInvitationReads('league-1')]));
   });
 
   it('reads the owner views and the league\'s invitations again after replacing an owner', async () => {

@@ -261,7 +261,8 @@ export interface SlotResultsBatchRepository {
   /**
    * The named matches with their Games' results, by id order; an id with no match leaves nothing.
    * One statement however many matches. Called by the game results reader's
-   * `batchedForLeaderboards`, with the matches several brackets' boards asked for together.
+   * `batchedForLeaderboards`, with the matches several brackets' boards asked for together, and by
+   * its `resultsOfMatches`, with the decided series the Findings page's overrides name (#4622).
    *
    * Don't use for: one board or one settlement (use `findMatchResults`), or ids gathered by walking
    * an event.

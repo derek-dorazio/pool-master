@@ -13,7 +13,7 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
-import { easternDayOf } from './overnight-day';
+import { easternDayOf } from '../../core/eastern-day';
 import { reminderOf, remindersLookTo } from './plan-preview-notices';
 import { planPreviewEndingJob } from './plan-preview-ending-job';
 import { moveEndedPlansToFreeJob } from '../plans/move-ended-plans-job';

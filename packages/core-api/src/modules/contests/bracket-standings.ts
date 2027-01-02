@@ -3,8 +3,9 @@
  * bracket's results and ranked, with the final's total points as the tiebreaker. One read for the
  * live bracket leaderboard and for settlement, so the two cannot drift apart, as
  * contest-leaderboard-reads.ts is for roster contests. The rules are in bracket-picks.ts.
- * Who won decides every pick, so the bracket is read as shapes; the final's score is read, on its
- * own slot, only once the final is played (#4052). A settled contest's board reads what its settle
+ * Who won decides every pick, so the bracket is read as shapes; the final's scores are read, on its
+ * own slot, only once the final is played (#4052), and a final played as a series is measured by its
+ * last game's (`tiebreakerTotalOf`, #4622). A settled contest's board reads what its settle
  * saved (`loadSettledBracket`).
  */
 import type {
@@ -17,7 +18,7 @@ import type {
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
-import { MatchStatus, PickOutcome, atMostOne, bracketFinal, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure, type ContestScoringResolutionFailure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, bracketFinal, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, tiebreakerTotalOf, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure, type ContestScoringResolutionFailure } from '@poolmaster/shared/domain';
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import {
   contestCoveredGames,
@@ -30,7 +31,6 @@ import {
   type BracketScore,
   type FedSeat,
 } from '../scoring-families/head-to-head/bracket-picks';
-import { gameTotalPoints } from '../scoring-families/head-to-head/game-picks';
 import { holderOf } from '../scoring-families/head-to-head/pick-holder';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import type { EventGamesReads } from '../events/event-games-reader';
@@ -119,11 +119,12 @@ export class BracketScoringUnavailableError extends Error {
   }
 }
 
-/** The combined score of the bracket's tiebreaker match: read from its own results once it is played, and null, with nothing read, before then. */
+/** What the bracket's tiebreakers are measured against (`tiebreakerTotalOf`): read from its own results once it is played, and null, with nothing read, before then. */
 async function finalTotalOf(deps: Pick<BracketStandingsReadDeps, 'gameResults'>, games: readonly SportEventRoundMatchStructure[]): Promise<number | null> {
   const tiebreakerGame = bracketTiebreakerGame(games);
   if (tiebreakerGame?.status !== MatchStatus.COMPLETED) return null;
-  return gameTotalPoints(await deps.gameResults.matchResults(tiebreakerGame.id));
+  const played = await deps.gameResults.matchResults(tiebreakerGame.id);
+  return played === null ? null : tiebreakerTotalOf(played);
 }
 
 /** What a settled bracket's board shows (#4052): all of it saved by its settle. */

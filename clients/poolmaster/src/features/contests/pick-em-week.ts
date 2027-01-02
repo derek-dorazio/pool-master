@@ -1,7 +1,8 @@
 import { formatSpread } from '@poolmaster/contract';
-import type { GamePickPreviewResponse, GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
+import type { ContestDetailDto, GamePickPreviewResponse, GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { gameNameLine, teamLabel } from '@/lib/game-names';
+import { weekTiebreakerLabel } from './tiebreaker-words';
 
 /**
  * A pick'em week as its screen reads it (#718): which games the entry can still pick, what is
@@ -24,7 +25,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'confidenceCount' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'slate' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
+  'againstTheSpread' | 'confidenceCount' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'slate' | 'tiebreakerMatchId' | 'tiebreakerSeriesFormat' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -64,13 +65,14 @@ export function teamPollRank(game: Pick<PickEmGame, 'sides'>, team: PickEmTeam):
  * The tiebreaker field's label, naming its game (#1769): "Tiebreaker · total points, Seahawks at
  * 49ers", or null while the week has no tiebreaker game.
  */
-export function tiebreakerLabel(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId' | 'tiebreaker'>, scoreUnit: string): string | null {
+export function tiebreakerLabel(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId' | 'tiebreakerSeriesFormat' | 'tiebreaker'>, sport: ContestDetailDto['sport']): string | null {
   // A contest with no tiebreaker asks for no guess (#2018).
   const game = gamePicks.tiebreaker === null ? null : tiebreakerGame(gamePicks);
-  return game ? displayString('page.contests.weekTiebreakerLabel', { unit: scoreUnit, matchup: pickGameName(game) }) : null;
+  const format = gamePicks.tiebreakerSeriesFormat;
+  return game === null || format === null ? null : weekTiebreakerLabel(format, pickGameName(game), sport);
 }
 
-/** The game whose total points the week's tiebreaker guesses, or null while the week has none. */
+/** The game whose combined score the week's tiebreaker guesses, or null while the week has none. */
 export function tiebreakerGame(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId'>): PickEmGame | null {
   return gamePicks.games.find((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId) ?? null;
 }

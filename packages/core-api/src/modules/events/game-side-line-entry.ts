@@ -12,7 +12,7 @@
 import { handFactSourceOf } from './admin-entry-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository } from '@poolmaster/shared/db';
-import { CodedError, adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatchSchedule, AdminEntryRefusal } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact, isDecidedTiebreakerSeries, seriesGameStateOf, type SportEventRoundMatchSchedule, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
@@ -28,7 +28,7 @@ export interface GameSideLineEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<MatchResultService, 'saveSideLine'>;
   /** The Game before the entry, which says what the side's values were. */
-  gameResults: Pick<GameResultsReads, 'gameResult'>;
+  gameResults: Pick<GameResultsReads, 'gameResult' | 'matchResults'>;
   /** The match the entry changed, which it answers. */
   eventGames: Pick<EventGamesReads, 'matchSchedule'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findSideResultId'>;
@@ -77,9 +77,11 @@ export class GameSideLineEntry {
     }
 
     // What the line's change leaves settled behind, by the writer's own rule for each value it sends.
+    // A Game of a decided series may be part of the total its slot's tiebreakers were measured against (#4622), which its series' other Games decide.
+    const series = line.final !== undefined && isDecidedTiebreakerSeries(match) ? await this.deps.gameResults.matchResults(match.id) : null;
     const changes = [
       ...(line.periodScores === undefined ? [] : [sidePeriodScoresChangeOf(match, game)]),
-      ...(line.final === undefined ? [] : [sideFinalChangeOf(match, game)]),
+      ...(line.final === undefined ? [] : [sideFinalChangeOf(match, game, series?.games.map(seriesGameStateOf) ?? [])]),
     ].filter((change) => change !== null);
     const prepared = await this.deps.consequences.beforeWrite(changes);
 

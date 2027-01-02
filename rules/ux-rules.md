@@ -332,7 +332,9 @@ Form rules (#1598), for every member and signed-out form:
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
 - A `FormPage` the API refuses for now says why at the top and again beside its button, in the
-  footer and in the phone's bottom bar. The frame does it; a page never repeats the reason.
+  footer and in the phone's bottom bar. A short form (one section of a
+  page, `inSection`, with no sections of its own) does not repeat it in its footer, since its top is
+  already beside the button; a form with sections does. The frame does it; a page never repeats the reason.
 - A placeholder is an example value only ("you@example.com"), never an
   instruction ("Enter your password").
 - A page that is only a status (not found, a crash, a dead or expired link,
@@ -1055,9 +1057,9 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
    while its owner can still change it and its results after.
 4. **Shared pieces, not one-offs.** A default contest setup offered to a commissioner is a tile
    (its way to play's How to Play picture, the format, the setup and its description, the whole
-   tile one link, one tile per row). On the email the commissioner acts on (Ready for contests)
+   tile one link, one tile per row). On the email the commissioner acts on (the event notice when its event is ready for contests)
    a tile prefills Create contest with the setup and event and never creates anything; before
-   the event is released (Coming up soon) it links to the event's page, else the league's
+   the event is released (the same email while the event is only coming up) it links to the event's page, else the league's
    contest types page. One contest is a contest card (its format's picture, name, rules,
    entry limit). In any leaderboard the reader's rows are tinted gold and marked "YOU", and the
    reader's best place sits in a callout above the table ("3rd", "T2" on a tie). A new email

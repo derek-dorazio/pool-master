@@ -10,6 +10,7 @@ import {
 import { apiWrite } from '@/lib/api-writes';
 import type { ToastMessage } from '@/lib/toast-store';
 import { leagueInvitationReads } from '../use-league-invitations-query';
+import { teamOwnerInvitationReads } from '../use-team-owner-invitations-query';
 
 /** What the words about one invite need: the address it was sent to, and what its row is called. */
 type InviteShown = { email: string | null; label: string };
@@ -29,7 +30,8 @@ function sentToast({ sent }: SendLeagueInvitationsResponse): ToastMessage {
 
 /** Invites one address or many, each with a link of its own by email. */
 export const sendInvitesWrite = apiWrite(sendLeagueInvitationsMutation, {
-  invalidates: (_answer, { path }) => [...leagueInvitationReads(path.id), ...setupGuideReads(path.id)],
+  // Every invitation email counts towards the one limit both lists state.
+  invalidates: (_answer, { path }) => [...leagueInvitationReads(path.id), ...teamOwnerInvitationReads(path.id), ...setupGuideReads(path.id)],
   saved: sentToast,
   refused: { fallback: displayString('page.teams.invitePeopleWeCouldNot') },
   log: { feature: 'league-invitations', action: 'leagueInvitations.send' },
@@ -45,7 +47,8 @@ export const newJoinLinkWrite = apiWrite(generateInviteLinkMutation, {
 
 /** Sends an email invite again with a new link; the old link stops working. */
 export const resendInviteWrite = apiWrite(resendLeagueInvitationMutation, {
-  invalidates: (_answer, { path }) => leagueInvitationReads(path.id),
+  // A resend counts towards the one limit both lists state.
+  invalidates: (_answer, { path }) => [...leagueInvitationReads(path.id), ...teamOwnerInvitationReads(path.id)],
   // A refused resend usually means the invite was answered or cancelled elsewhere, so its row should go.
   rereadsWhenRefused: ({ path }) => leagueInvitationReads(path.id),
   saved: (_answer, _request, { label }: InviteShown) => ({
