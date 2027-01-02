@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { formatContestTypeName } from '@poolmaster/contract';
 import { contestTypeRow } from '@/features/contests/contest-type-table';
-import { actionOf, Eyebrow, SectionRow, SectionRows, Stack, Text, Tile } from '@/features/shared/ui';
+import { actionOf, SectionRow, SectionRows, Stack, Text, Tile } from '@/features/shared/ui';
 import type { ContestCatalogSetup, ContestTypeTile } from './contest-catalog';
 
 interface ContestTypeTileCardProps {
@@ -34,7 +34,7 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
         <Text as="p" variant="meta">{featured.description}</Text>
         {variations.length ? (
           <Stack gap="tight" testId={`${testId}-${featured.templateKey}-variations`}>
-            <Eyebrow tone="muted">{displayString('page.contestTypes.tileAlsoTry')}</Eyebrow>
+            <Text as="p" variant="label">{displayString('page.contestTypes.tileAlsoTry')}</Text>
             <SectionRows>
               {variations.map((variation) => (
                 <SectionRow

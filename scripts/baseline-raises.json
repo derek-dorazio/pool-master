@@ -6323,6 +6323,18 @@
       "key": "ALL_SPORTS_LIMIT",
       "now": 0,
       "reason": "retired by #4674"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "HOW_TO_PLAY_PATH",
+      "now": 0,
+      "reason": "retired by #4273"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "buildHowToPlaySportPath",
+      "now": 0,
+      "reason": "retired by #4273"
     }
   ]
 }
