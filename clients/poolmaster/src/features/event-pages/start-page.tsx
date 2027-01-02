@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { assertNever, LeagueOfferRefusal, PlanCap } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
-import { isAddressLeadingNowhere } from './event-page-address';
+import { isRefusal } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useAuth } from '@/features/auth/auth-context';
 import { useContestOfferingAtSlotQuery } from '@/features/contests/use-contest-offering-at-slot-query';
@@ -113,7 +113,7 @@ function StartForUser({ request }: { request: StartRequest }) {
     }
   }, [leaguesQuery.error, leaguesQuery.isError, logger, pageQuery.error, pageQuery.isError]);
 
-  if (isAddressLeadingNowhere(pageQuery.error)) {
+  if (isRefusal(pageQuery.error)) {
     return <IncompleteLink />;
   }
   if (pageQuery.isError || leaguesQuery.isError) {

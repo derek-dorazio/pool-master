@@ -57,10 +57,13 @@ function OtherButton({ action }: { action: DrawnAction }) {
 }
 
 /** An action that goes or opens somewhere, or cannot be pressed now. */
-function StillButton({ action: { label, menu, refusal }, placement, testId, variant = "primary" }: Copy & { action: DrawnAction; variant?: "primary" | "secondary" }) {
-  if (refusal) return <Button data-testid={testId} placement={placement} refusal={refusal} variant={variant}>{label}</Button>;
-  if ("to" in menu) return <LinkButton data-testid={testId} placement={placement} state={menu.state} to={menu.to} variant={variant}>{label}</LinkButton>;
-  return <Button data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement} variant={variant}>{label}</Button>;
+function StillButton({ action: { isOpen, label, menu, refusal, words }, placement, testId, variant = "primary" }: Copy & { action: DrawnAction; variant?: "primary" | "secondary" }) {
+  // The full name is for a screen reader alone, where the button's own words are fewer.
+  const spoken = words === undefined ? undefined : label;
+  const shown = words ?? label;
+  if (refusal) return <Button aria-label={spoken} data-testid={testId} placement={placement} refusal={refusal} variant={variant}>{shown}</Button>;
+  if ("to" in menu) return <LinkButton aria-label={spoken} data-testid={testId} placement={placement} state={menu.state} to={menu.to} variant={variant}>{shown}</LinkButton>;
+  return <Button aria-expanded={isOpen} aria-label={spoken} data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement} variant={variant}>{shown}</Button>;
 }
 
 /** A main action that runs a write: one run behind both of its buttons, so it cannot be sent once from each. */

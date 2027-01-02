@@ -284,6 +284,18 @@ describe('RootAdminPlansPage', () => {
     expect(await screen.findByTestId(`${FEATURE_DIALOG}-starts-at`)).toHaveTextContent('Platinum');
   });
 
+  it('says a save that failed for another reason failed, and does not offer the newer plans as if someone else saved first', async () => {
+    updateSettingsGroupMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } } });
+    renderPage();
+
+    await openCapForEdit('ENTRIES_PER_CONTEST');
+    await typeLimit('PRO', '60');
+    await userEvent.click(screen.getByTestId(`${CAP_DIALOG}-save`));
+
+    expect(await screen.findByTestId(`${CAP_DIALOG}-error`)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load the latest plans' })).not.toBeInTheDocument();
+  });
+
   it('offers to load the newer plans when someone else saved first, then saves against that version', async () => {
     const theirs = savedGroup({
       ...planGroupFixture().value,

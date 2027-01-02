@@ -137,7 +137,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     const { locks, runner } = app();
 
     await moveWeek(week.event.id, DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     await runner.drain();
 
     const members = await getPrisma().leagueMembership.count({ where: { leagueId: seeded.league.id, status: 'ACTIVE' } });

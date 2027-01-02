@@ -6269,6 +6269,42 @@
       "key": "refreshEventLocks",
       "now": 0,
       "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasErrorCode",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEADERBOARD_REFUSAL_CODES",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaderboardRefusalOf",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEAGUE_ACCESS_ERROR_CODES",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "retryCannotHelpLeagueLoad",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isAddressLeadingNowhere",
+      "now": 0,
+      "reason": "retired by #4436"
     }
   ]
 }
