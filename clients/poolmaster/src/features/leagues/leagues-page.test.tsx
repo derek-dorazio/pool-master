@@ -194,7 +194,7 @@ describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
 
   it('shows a member with no leagues the Coming up row, each card linking to its event page', async () => {
     mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
-    mockApi.listEventPages.mockResolvedValue(apiSuccess({ answeredAt: '2027-01-01T12:00:00.000Z', checkAgainAt: null, eventPages: [championshipWeekendFixture()] }));
+    mockApi.listNextEventPages.mockResolvedValue(apiSuccess({ answeredAt: '2027-01-01T12:00:00.000Z', checkAgainAt: null, eventPages: [championshipWeekendFixture()] }));
 
     renderWelcomePage();
 

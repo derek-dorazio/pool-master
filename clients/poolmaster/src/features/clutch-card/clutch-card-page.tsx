@@ -22,7 +22,7 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
  */
 export function ClutchCardPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'clutch-card-page' }), []);
-  const pagesQuery = useUpcomingEventPagesQuery(null, CLUTCH_CARD_PAGE_TYPE);
+  const pagesQuery = useUpcomingEventPagesQuery(CLUTCH_CARD_PAGE_TYPE);
   const scoringQuery = useEventPageScoringProfilesQuery(CLUTCH_CARD_PAGE_TYPE);
   const entries = calendarEntries(pagesQuery.data?.eventPages ?? []);
   const cardTypes = clutchCardTypes(scoringQuery.data?.scoringProfiles ?? []);

@@ -1022,7 +1022,8 @@
     "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
-    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "ALL_SPORTS_LIMIT": "epic #4236: #4674: NEXT_EVENT_PAGES beside the event page rules, applied by listNextEventPages"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2045,5 +2046,6 @@
   "recheckEventRemindersJobHandler": 0,
   "recheckAllRemindersJobHandler": 0,
   "RecheckEventRemindersJobPayloadSchema": 0,
-  "RecheckAllRemindersJobPayloadSchema": 0
+  "RecheckAllRemindersJobPayloadSchema": 0,
+  "ALL_SPORTS_LIMIT": 0
 }

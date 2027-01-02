@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/contract';
-import { getEventPageAtSportAddressOptions, getEventPageOptions, getEventPageScoringProfilesOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
+import { getEventPageAtSportAddressOptions, getEventPageOptions, getEventPageScoringProfilesOptions, listEventPagesOptions, listNextEventPagesOptions, type EventPageDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { timedRead } from '@/lib/timed-read';
 
@@ -48,13 +48,22 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
 }
 
 /**
- * The active event pages with a slot coming, soonest first (#1202), of one sport or every sport:
- * the Coming up rows. With `contestType`, only that type's offers and
- * the pages with one (#2507): the Clutch Card page. Read again when the API says to, as an offer
- * closes or a slot starts or ends.
+ * The pages of a Coming up row: every one coming in the chosen sport, or, with none chosen, the
+ * next ones of every sport, as many as the API answers (#4674). Read again when the API says to.
  */
-export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: ContestType | null = null) {
-  return useQuery(timedRead(listEventPagesOptions({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } })));
+export function useComingUpPagesQuery(sport: Sport | null) {
+  // `useQueries` because the two are two reads, and `useQuery` takes the options of one.
+  const [query] = useQueries({ queries: [sport === null ? timedRead(listNextEventPagesOptions()) : timedRead(listEventPagesOptions({ query: { sport } }))] });
+  return query;
+}
+
+/**
+ * The event pages coming with an offer of one contest type, soonest first, with that type's offers
+ * only (#2507): the type's own page. Read again when the API says to, as an offer closes or a slot
+ * starts or ends.
+ */
+export function useUpcomingEventPagesQuery(contestType: ContestType) {
+  return useQuery(timedRead(listEventPagesOptions({ query: { contestType } })));
 }
 
 /**

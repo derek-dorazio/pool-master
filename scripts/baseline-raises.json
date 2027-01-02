@@ -6251,6 +6251,12 @@
       "key": "isAddressLeadingNowhere",
       "now": 0,
       "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ALL_SPORTS_LIMIT",
+      "now": 0,
+      "reason": "retired by #4674"
     }
   ]
 }
