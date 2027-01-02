@@ -155,6 +155,7 @@ export class PlayoffsReader {
    */
   async weekDetails(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null> {
     const { rows: games, unread } = await this.weekRows(season, weeks);
+    if (games.length === 0) everyRow({ rows: games, unread }, GAMES_LIST);
     return weekEventDetail({ providerSeasonId, sport: this.sport, participants: toPlayoffsFieldParticipants(this.sport, games), games: toSingleGames(games), unreadGames: unread.map((row) => unreadGame(row)) });
   }
 

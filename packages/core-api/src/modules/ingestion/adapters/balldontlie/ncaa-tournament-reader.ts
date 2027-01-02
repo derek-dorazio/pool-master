@@ -7,7 +7,9 @@
 
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import { StartPrecision, DAY_MS } from '@poolmaster/shared/domain';
+import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import { seriesWaitsOnUnread, type UnreadGame } from '../../core/short-game-list';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient, VendorRows } from './balldontlie-client';
 import { everyRow, fieldsOf, unreadGame, usableRows } from './vendor-row';
@@ -125,16 +127,27 @@ export class NcaaTournamentReader {
     const dates = [now - DAY_MS, now, now + DAY_MS].map((moment) => calendarDate(new Date(moment)));
     const listed = this.client.getAllRows(this.league.paths.games, { 'dates[]': dates }, this.league.gameSchema);
     if (dateWindow !== null) return this.listedScores(await listed);
-    const [bracket, { rows, unread: unreadRows }] = await Promise.all([this.bracketOf(season), listed]);
+    const [bracket, listedRows] = await Promise.all([this.bracketOf(season), listed]);
+    const { rows, unread: unreadRows } = usableRows(listedRows, (game) => listedGameId(this.league, game));
     const { rows: games, unread } = usableRows(bracket, (game) => toNcaaGameScoreUpdates(this.league, [game], rows));
-    // A bracket game takes its score from its games list row: one that did not read leaves the game unread, never on the bracket's word.
-    const unreadListed = unreadRows.map((row) => unreadGame(row));
+    // A bracket game takes its score from its games list row. One that did not read leaves its game out of
+    // the scores, never on the bracket's word: the game of its id, else the one of its two teams, and where
+    // neither read every bracket game the list did not answer for, since it may be any of them.
     const bracketIds = new Set(games.map((game) => String(game.game_id)));
-    const unreadOfBracket = unreadListed.filter(({ failedRow: { externalId } }) => externalId !== undefined && bracketIds.has(externalId));
-    const unreadIds = new Set(unreadOfBracket.map(({ failedRow: { externalId } }) => externalId));
+    const listedIds = new Set(rows.map((row) => listedGameId(this.league, row)));
+    const scores = toNcaaGameScoreUpdates(this.league, games, rows);
+    const mayBe = (listedUnread: readonly UnreadGame[], game: GameScoreUpdate) => !listedIds.has(game.providerGameId) && seriesWaitsOnUnread(
+      listedUnread,
+      { teams: { homeExternalId: game.homeTeamExternalId, awayExternalId: game.awayTeamExternalId }, storedGameIds: new Set([game.providerGameId]) },
+      (id) => bracketIds.has(id),
+    );
+    // A row that names a game or teams of none of the bracket's is another game of those days.
+    const unreadOfBracket = unreadRows.map((row) => unreadGame(row)).filter((row) => (row.failedRow.externalId === undefined
+      ? row.teams === null || scores.some((game) => mayBe([row], game))
+      : bracketIds.has(row.failedRow.externalId)));
     return {
       category: 'GAME',
-      games: toNcaaGameScoreUpdates(this.league, games, rows).filter((game) => !unreadIds.has(game.providerGameId)),
+      games: scores.filter((game) => !mayBe(unreadOfBracket, game)),
       unreadGames: [...unread.map((row) => unreadGame(row, 'game_id')), ...unreadOfBracket],
     };
   }
@@ -169,6 +182,7 @@ export class NcaaTournamentReader {
    */
   async weekDetails(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null> {
     const { rows: games, unread } = usableRows(await this.weekGames(season, weeks), (game) => [toNcaaListedParticipants(this.league, this.sport, [game]), toNcaaListedScheduledGames(this.league, [game])]);
+    if (games.length === 0) everyRow({ rows: games, unread }, this.league.paths.games);
     return weekEventDetail({
       providerSeasonId,
       sport: this.sport,

@@ -534,7 +534,8 @@ export class ProviderGameSlateService {
           const target = match?.games.find((game) => providerIdOf.get(game.id) === providerGameId);
           // The list's own Game 1 states its start as its match's.
           if (match !== undefined && target !== undefined) reschedule(match, target, gameNumber === 1 ? entry.scheduledAt : startsAt);
-          else seriesWaiting.push(seriesNotWholeRow(providerGameId, providerCode));
+          // A game another Game holds is that one's, as in a list read whole.
+          else if (!heldIds.has(providerGameId)) seriesWaiting.push(seriesNotWholeRow(providerGameId, providerCode));
         }
         continue;
       }

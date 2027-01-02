@@ -56,6 +56,20 @@ describe('dateSpanQuery', () => {
   });
 });
 
+describe('BalldontlieAdapter.getEventDetails for a week event', () => {
+  const days = [{ seasonSlotId: 'week-1', week: { weekNumber: 1, ...WEEK } }];
+  it.each([
+    ['nba', '/nba/v1/games', { ...nbaGames[0], postseason: false, datetime: '2025-10-21T23:30:00Z', date: '2025-10-21' }],
+    ['ncaab', '/ncaab/v1/games', { ...readBalldontliePage('ncaab', 'games-conference-tournament-2026.json').data[0], date: '2025-10-24T00:00:00.000Z' }],
+  ])('fails the %s read with each row\'s reason when no game of its weeks could be read, rather than answering a week with no event (#4602)', async (league, path, game) => {
+    const harness = setup(league, { [path]: () => ({ body: { data: [{ ...game, id: undefined, season: 2025 }], meta: { per_page: 100 } } }) });
+
+    const read = harness.adapter.getEventDetails('2025', feedScope(league, '2025', [], EventGrouping.EVENT_PER_SLOT, null, days));
+
+    await expect(read.finally(harness.restore)).rejects.toThrow(/did not match the documented contract/);
+  });
+});
+
 describe('BalldontlieAdapter.getRegularSeasonGames', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());

@@ -267,6 +267,21 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     expect(detail?.unreadGames.map((game) => game.failedRow.externalId)).toEqual([String(first['game_id'])]);
   });
 
+  it.each([
+    ['its two teams\' bracket game alone, when its teams read', { home_team: { id: 194 }, visitor_team: { id: 2628 } }, ['401900101', '401900103']],
+    ['its two teams\' bracket game alone, when only its id is missing', { date: '2027-03-18T18:45:00.000Z' }, ['401900101', '401900103']],
+    ['every bracket game the games list did not answer for, when neither id nor teams read', { home_team: undefined, visitor_team: undefined }, ['401900101']],
+    ['no bracket game, when its teams are in none', { home_team: { id: 2306 }, visitor_team: { id: 99 } }, ['401900101', '401900102', '401900103']],
+  ])('holds a games list row with no readable id against %s, never taking such a game\'s score from the bracket (#4602)', async (_case, sent, scored) => {
+    const rows = tournamentDay.map(({ id, ...row }) => (id === 401900102 ? { ...row, date: row.date.replace('T', ' '), ...sent } : { ...row, id }));
+    const harness = setup({ ...defaultRoutes, '/ncaab/v1/games': gamesRoute(rows) }, Date.UTC(2027, 2, 18, 20));
+    restore = harness.restore;
+
+    const scores = await harness.adapter.getLiveScores('2026', feedScope('ncaab', '2026'));
+
+    expect(scores.category === 'GAME' ? [scores.games.map((game) => game.providerGameId), scores.unreadGames.map((game) => game.failedRow.externalId)] : null).toEqual([scored, scored.length === 3 ? [] : [undefined]]);
+  });
+
   it('reads every page of a tournament\'s bracket', async () => {
     const [template] = bracketIn('bracket-2026-partial.json');
     const many = Array.from({ length: 101 }, (_, index) => ({ ...template, game_id: 600000 + index }));

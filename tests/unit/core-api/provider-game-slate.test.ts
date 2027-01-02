@@ -358,6 +358,19 @@ describe('ProviderGameSlateService', () => {
       expect(failedIds(result.failedRows)).toEqual([['s3', SyncRowFailureReason.SERIES_NOT_WHOLE]]);
     });
 
+    it('says nothing of a waiting series\' game that another event\'s Game already holds, as a list read whole does', async () => {
+      const { service, event, store } = setup({ seriesGames: 5 });
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [], games: [seriesOf(['s1', KICKOFF])] });
+      const other = store.addEvent({ sportLeagueId: event.sportLeagueId, sport: Sport.FOOTBALL });
+      const [match] = store.matchRows;
+      store.matchRows.push({ ...match, id: 'match-elsewhere', sportEventId: other.id, games: [{ ...match.games[0], id: 'held-elsewhere', sportEventId: other.id, sportEventRoundMatchId: 'match-elsewhere' }] });
+      store.gameMappings.push({ ...store.gameMappings[0], sportEventRoundMatchGameId: 'held-elsewhere', externalId: 's2' });
+
+      const result = await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf('x9')], games: [seriesOf(['s1', KICKOFF], ['s2', DAY_TWO], ['s3', DAY_FOUR])] });
+
+      expect(failedIds(result.failedRows)).toEqual([['s3', SyncRowFailureReason.SERIES_NOT_WHOLE]]);
+    });
+
     it('numbers and places the whole series on the next list in which every game reads', async () => {
       const context = setup({ seriesGames: 5 });
       const { service, event, matchesNow } = context;
