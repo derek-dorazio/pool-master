@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDetailDto } from '@/lib/api';
-import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import type { ContestDetailDto, GamePicksResponse } from '@/lib/api';
+import { QueryState, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
 import { useGamePicksQuery } from './use-game-picks';
@@ -22,14 +22,17 @@ export function PickEmEntryPicks({
   entryId: string;
   slot: { entrySlotId: string; sportEventId: string };
 }) {
-  const { sportEventId } = slot;
+  return (
+    <QueryState error={displayString('page.contests.listLoadOwnEntryFailed')} loading={displayString('page.contests.listLoadingOwnEntry')} query={useGamePicksQuery(contest, entryId, slot.entrySlotId)} testId={`contest-entry-picks-${entryId}`}>
+      {({ games }) => <WeekPicks entryId={entryId} sportEventId={slot.sportEventId} weekGames={games} />}
+    </QueryState>
+  );
+}
+
+/** The week's games, one row each, with the team picked in each. */
+function WeekPicks({ entryId, sportEventId, weekGames }: { entryId: string; sportEventId: string; weekGames: GamePicksResponse['games'] }) {
   const displayPreferences = useDisplayPreferences();
-  const picksQuery = useGamePicksQuery(contest, entryId, slot.entrySlotId);
-  if (!picksQuery.data) {
-    return null;
-  }
   // The week's games are its picks read's, each with its teams and result, in its order (#3140).
-  const weekGames = picksQuery.data.games;
   const teamName = teamNameIn(teamNamesByFieldRow(teamsOnGames(weekGames), teamLabel), reportMissingTeam(sportEventId));
   // A pick'em pick always names a team: only a bracket's names a play-in-fed seat.
   const picks = new Map(weekGames.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
