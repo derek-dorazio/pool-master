@@ -333,14 +333,14 @@ describe('Squares board', () => {
 
     fireEvent.click(await screen.findByTestId('squares-draw'));
     fireEvent.click(await screen.findByTestId('squares-draw-confirm'));
-    expect(await screen.findByTestId('squares-draw-error')).toHaveTextContent(errorCodeMessage('SQUARES_DRAW_CLOSED'));
+    const dialog = screen.getByTestId('squares-draw-dialog');
+    expect(await within(dialog).findByText(errorCodeMessage('SQUARES_DRAW_CLOSED'))).toBeInTheDocument();
     expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('?');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('squares-draw'));
-    await screen.findByTestId('squares-draw-dialog');
-    expect(screen.queryByTestId('squares-draw-error')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('squares-draw-dialog')).not.toHaveTextContent(errorCodeMessage('SQUARES_DRAW_CLOSED'));
   });
 
   it('says the board could not be loaded once asking again has failed too, and shows it when the viewer tries again', async () => {
@@ -488,6 +488,7 @@ describe('Squares contest leaderboard', () => {
         claimsOpen: false,
         drawOpen: false,
         digits: DRAWN_DIGITS,
+        game: squaresBoardGameFixture({ status: 'COMPLETED' }),
         winners: [{ periodNumber: 1, isFinal: false, columnScore: null, rowScore: null, rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys' }],
       }),
     });
@@ -540,7 +541,6 @@ describe('Squares contest leaderboard', () => {
     expect(screen.getByTestId('squares-column-digit-1')).toHaveClass('bg-done/20');
     expect(screen.getByTestId('squares-row-digit-6')).not.toHaveClass('bg-done/20');
 
-    fireEvent.mouseDown(screen.getByTestId('squares-tab-winners'));
     fireEvent.click(screen.getByTestId('squares-tab-winners'));
     expect(await screen.findByTestId('squares-winners')).toHaveTextContent('Q1Chiefs 7, Eagles 3');
   });

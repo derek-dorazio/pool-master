@@ -4614,7 +4614,6 @@ export const enUS = {
       squaresEnterToClaim: 'Enter the contest to claim boxes.',
       squaresClaimFor: 'Claim for',
       squaresDrawDescription: "The draw shuffles 0 to 9 along each side of the grid. It's final: it can't be undone or run again, and no box can be claimed or cleared afterwards. Empty boxes stay empty.",
-      squaresDrawing: 'Drawing...',
       squaresDrawTitle: 'Draw the numbers?',
       squaresDrawFailed: 'We could not draw the numbers. Please try again.',
       // Commissioner tools: Edit contest.
