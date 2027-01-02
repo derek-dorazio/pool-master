@@ -346,7 +346,7 @@ export class SportLeagueService {
     }
     const { slot } = created;
     this.deps.logger?.info({ sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId, seasonSlotId: slot.id, label: input.label }, 'Created test slot');
-    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { yearClosed: false }) };
+    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { playedByEvent: false, yearClosed: false }) };
   }
 
   /**
