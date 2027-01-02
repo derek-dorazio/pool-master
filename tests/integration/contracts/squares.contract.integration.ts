@@ -70,7 +70,7 @@ async function postgresWorld(): Promise<SquaresWorld> {
     },
     moveMatch: async (board, kickoff) => {
       await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-      // The feed's move queues the lock-time job, which moves a lock that has not passed.
+      // The feed's write works out its locks, which moves a lock that has not passed.
       await refreshEventLocks([board.sportEventId]);
       return expectDefined(await gameLocksAt(board.gameId), 'moved lock');
     },
@@ -114,7 +114,7 @@ function inMemoryWorld(): SquaresWorld {
       putMatch(board, (match) => ({ ...match, status, games: match.games.map((game) => ({ ...game, status })) }));
     },
     moveMatch: async (board, kickoff) => {
-      // The lock follows a kickoff that moves before it passes, as the lock-time job moves it.
+      // The lock follows a kickoff that moves before it passes, as the lock-time writer moves it.
       putMatch(board, (match) => ({ ...match, scheduledDate: kickoff, games: match.games.map((game) => ({ ...game, locksAt: kickoff })) }));
       return kickoff;
     },

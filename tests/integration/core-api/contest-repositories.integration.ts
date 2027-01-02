@@ -563,7 +563,7 @@ describe('ContestRepository', () => {
     await syncSlotOf(started.id, new Date('2026-06-02T20:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
     await syncSlotOf(cancelled.id, new Date('2026-06-04T12:00:00.000Z'), SeasonSlotStatus.CANCELLED);
     await syncSlotOf(later.id, new Date('2026-06-06T12:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
-    // Each slot's lock follows its start, as the lock-time job the sync's write queues moves it.
+    // Each slot's lock follows its start, as the lock-time step of the sync's write moves it.
     await refreshEventLocks(eventIds);
     await prisma.contest.updateMany({ where: { id: { in: [due, earlyFeed, started, cancelled, later].map((contest) => contest.id) } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
 
@@ -682,7 +682,7 @@ describe('ContestRepository', () => {
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const draft = await createContest(league.id, event.id, 'Draft On A Later Slot', ContestStatus.DRAFT);
     // A covered slot the sync dates after now, still to start on an event under way; its lock
-    // follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    // follows its start, as the lock-time step of the sync's write moves it (#3078).
     const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: new Date('2026-06-06T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') });
 

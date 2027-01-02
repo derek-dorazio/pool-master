@@ -674,26 +674,26 @@ export function integrationAdminSlotStatuses(
 }
 
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
-export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
-  // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationAdapters(prisma).slotTiebreakers, eventRows: integrationAdapters(prisma).sportEvents, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), now: () => Date = () => new Date()): SlotTiebreakerService {
+  // Its rule is the event derivation's step, which holds the unit of work; its choice a root admin's route (#3414).
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now, slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationAdapters(prisma).slotTiebreakers, eventRows: integrationAdapters(prisma).sportEvents, findings: integrationSyncFindings(prisma), domainEvents }), { refreshHeld: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
  * An event's derived facts (#3111) as index.ts builds them: slot dates, lock times, tiebreaker
  * games, and slot, event, competition and phase status, written in the unit of work of the write
- * they follow.
+ * they follow. `now` is the clock of its lock and tiebreaker steps.
  */
 export function integrationEventDerivations(
   prisma: AppDatabase = getAppPrisma(),
-  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+  { now = () => new Date(), ...wiring }: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents; now?: () => Date } = {},
 ): EventDerivations {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   // A write's derivation runs in the writer's entry point; one a test runs directly stands for the feed's sync job (#3414).
   return calledVia(new EventDerivations({
     dates: integrationSeasonSlotDates(prisma, domainEvents),
-    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now: () => new Date() }),
-    tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
+    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now }),
+    tiebreakers: integrationSlotTiebreakers(prisma, domainEvents, now),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
@@ -709,7 +709,7 @@ export function integrationEventResults(prisma: AppDatabase = getAppPrisma(), do
 }
 
 /**
- * The lock-time job's refresh never asks who a root admin's lock move would tell (#3080): that is
+ * The event derivation's lock step never asks who a root admin's lock move would tell (#3080): that is
  * the lock routes' read, which the app's own notices answer.
  */
 const REFRESH_TELLS_NO_ONE_BY_HAND = { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') };
@@ -729,7 +729,7 @@ export async function ownSetSlotIds(sportEventIds: readonly string[]): Promise<R
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
 export function integrationLockTimes(prisma: AppDatabase = getAppPrisma()): LockTimeService {
-  // Its one method is the lock-time job's (#3414), run in the job's unit of work, where it takes the events' row locks (#3080).
+  // Its refresh is the event derivation's step (#3414), run in the writer's unit of work, here a job's.
   return calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now: () => new Date() }), viaJobUnit);
 }
 
@@ -930,7 +930,7 @@ export function getAppPrisma(): AppDatabase {
  */
 const TEST_APP_JOB_TYPES = [
   'SYNC_LEAGUE_EVENTS',
-  'REFRESH_EVENT_LOCKS',
+  'REFRESH_EVENT_DERIVATIONS',
   'SPORT_EVENT_LIVE_STANDINGS',
   'CONTEST_LIVE_STANDINGS',
   'CONTEST_STANDINGS_MOMENT',
