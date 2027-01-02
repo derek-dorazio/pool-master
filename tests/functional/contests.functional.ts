@@ -1123,7 +1123,7 @@ describe('SDK Functional: Contests and Entries', () => {
     //    see picks (an event's picks are revealed when it starts, #713).
     // A contest's window starts with the slot it covers (#2013), at its posted start (#3010): the feed
     // states the tournament begun, its start just past, and picks show once the slot's lock passes
-    // (#3078), which the lock-time job works out from that start.
+    // (#3078), which the lock-time writer works out from that start.
     await tournament.start();
     await prisma.contest.update({
       where: { id: contestId },

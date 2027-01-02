@@ -44,6 +44,7 @@ import {
   type SportLeagueSyncs,
   isEventReleased,
   offeredSlotStatusMoves,
+  slotWindowRefusalOf,
   EVENT_SYNC_KINDS,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
@@ -152,14 +153,18 @@ export class SportLeaguePageService {
       if (sportEventId !== null) slotIdsByEvent.set(sportEventId, [...(slotIdsByEvent.get(sportEventId) ?? []), id]);
     }
     const eventIds = [...slotIdsByEvent.keys()];
-    const [events, contestIdsBySlot, findings] = await Promise.all([
+    const [events, contestIdsBySlot, findings, closedSeasonIds] = await Promise.all([
       this.deps.reader.readSlotEvents(eventIds),
       this.deps.eventContests.findContestIdsOnSlots([...slotIdsByEvent.values()].flat()),
       this.deps.findings.countNeedingActionBySubject(sportLeagueId),
+      this.deps.reader.readYearClosedSeasonIds(seasons.map((season) => season.id)),
     ]);
     // An event deleted after the Seasons were read leaves its slots free in this answer.
-    const gone = eventIds.filter((id) => !events.some((event) => event.id === id));
+    const readEventIds = new Set(events.map((event) => event.id));
+    const gone = eventIds.filter((id) => !readEventIds.has(id));
     if (gone.length > 0) this.deps.logger.warn({ sportLeagueId, sportEventIds: gone }, 'sportLeague.seasons.coveringEventGone');
+    const slots = seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots))
+      .map((slot) => ({ ...slot, yearClosed: closedSeasonIds.has(season.id) })));
     return {
       seasons: orderSportLeagueSeasons(seasons),
       events: new Map(events.map((event) => [event.id, {
@@ -169,9 +174,8 @@ export class SportLeaguePageService {
         openFindingCount: findings.bySportEvent.get(event.id) ?? 0,
       }])),
       openFindingsBySlot: findings.bySeasonSlot,
-      // A listed Season's slots are offered their moves whatever its year: a move is refused there.
-      slotStatusMoves: new Map(seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)))
-        .map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { yearClosed: false })])),
+      slotStatusMoves: new Map(slots.map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { playedByEvent: slot.sportEventId !== null && readEventIds.has(slot.sportEventId), yearClosed: slot.yearClosed })])),
+      windowRefusals: new Map(slots.map((slot) => [slot.id, slotWindowRefusalOf(slot)])),
     };
   }
 

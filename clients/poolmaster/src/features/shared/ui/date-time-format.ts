@@ -277,29 +277,31 @@ export function isDateOnly(value: unknown): value is string {
 }
 
 /**
- * A date as a grid cell writes it, every part padded so the rows line up (#1838): "Mar 05, 2027"
- * or "03/05/2027" in en-US, "05 Mar 2027" or "05/03/2027" in en-GB, and with `withTime` the
- * time on the member's clock, "03:04 PM" or "15:04". A calendar date ("2027-03-05") is that day
- * wherever the member is; an instant is shown in their zone. Blank for no date.
+ * A fact's date, written for where it stands. In a line of words (#4676): "Mar 5, 2027" or
+ * "3/5/2027" in en-US, and with `withTime` the time and its zone, "Mar 5, 2027, 3:04 PM EST", as
+ * `DateDisplay` writes it. `isLinedUp`, in a grid, pads every part so the rows line up (#1838):
+ * "Mar 05, 2027", "03/05/2027", "03:04 PM", with no zone. A calendar date ("2027-03-05") is that
+ * day wherever the member is; an instant is shown in their zone. Blank for no date.
  */
-export function formatGridDate(
+export function formatFactDate(
   value: Date | string | null | undefined,
-  { format, withTime }: { format: DateDisplayFormat; withTime: boolean },
+  { format, isLinedUp, withTime }: { format: DateDisplayFormat; isLinedUp: boolean; withTime: boolean },
   preferences: DisplayPreferences,
 ): string {
   const date = isDateOnly(value) ? new Date(`${value}T00:00:00Z`) : normalizeDate(value);
   if (!date) {
     return "";
   }
-  return date.toLocaleString(preferences.locale, {
+  const hasTime = withTime && !isDateOnly(value);
+  const part = isLinedUp ? "2-digit" : "numeric";
+  const written = date.toLocaleString(preferences.locale, {
     year: "numeric",
-    month: format === "words" ? "short" : "2-digit",
-    day: "2-digit",
-    ...(withTime && !isDateOnly(value)
-      ? { hour: "2-digit", minute: "2-digit", hour12: preferences.hour12 }
-      : {}),
+    month: format === "words" ? "short" : part,
+    day: part,
+    ...(hasTime ? { hour: part, minute: "2-digit", hour12: preferences.hour12 } : {}),
     timeZone: isDateOnly(value) ? "UTC" : preferences.timeZone,
   });
+  return hasTime && !isLinedUp ? `${written} ${timeZoneAbbreviation(date, preferences)}` : written;
 }
 
 /** The first instant of a calendar day in `timeZone`, as epoch milliseconds. */
