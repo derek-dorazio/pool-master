@@ -8,6 +8,7 @@ import {
   ListSection,
   Text,
   type DataGridColumns,
+  type StatedRefusal,
 } from '@/features/shared/ui';
 import { CancelInviteDialog } from './cancel-invite-dialog';
 import {
@@ -104,10 +105,12 @@ const COLUMNS: DataGridColumns<InviteRow> = [
  * "Waiting on an answer": the invites not yet accepted or cancelled, searchable, each
  * with its status and a "⋯" of quick actions. An invite has no page of its own to open.
  */
-export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId, membersByUserId }: {
+export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId, membersByUserId, sendRefusal }: {
   isInactiveLeague: boolean;
   leagueId: string;
   membersByUserId: Map<string, LeagueMembershipDto>;
+  /** Why no more invitation emails can be sent today, as the API answered it: it holds every row's Resend. */
+  sendRefusal: StatedRefusal | null;
 }) {
   const [cancelling, setCancelling] = useState<InviteRow | null>(null);
   return (
@@ -121,7 +124,7 @@ export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId, m
           ...leagueInvitationsQueryOptions(leagueId),
           select: ({ invitations }: ListLeagueInvitationsResponse) => invitations.map((invitation) => inviteRow(invitation, membersByUserId)),
         }}
-        rowActions={(row) => inviteRowActions(row, { isInactiveLeague, leagueId, onCancel: setCancelling })}
+        rowActions={(row) => inviteRowActions(row, { isInactiveLeague, leagueId, onCancel: setCancelling, sendRefusal })}
         rowName={({ label }) => label}
         rowNoun="page.shared.gridRowInvite"
         search={displayString('page.teams.waitingInvitesFindAnEmail')}

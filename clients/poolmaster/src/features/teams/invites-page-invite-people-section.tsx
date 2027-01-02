@@ -12,14 +12,18 @@ import {
   SectionStack,
   Text,
   Textarea,
+  type StatedRefusal,
 } from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
+import { errorAnswerOf, extractErrorMessage } from '@/lib/errors';
+import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList, type InviteNotice } from './invites-page-helpers';
 import { leagueInvitationReads } from './use-league-invitations-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { setupGuideReads } from '@/features/leagues/components';
 
 const sendInvitesWrite = apiWrite(sendLeagueInvitationsMutation, {
-  invalidates: (_answer, request) => [...leagueInvitationReads(request.path.id), ...setupGuideReads(request.path.id)],
+  // Every invitation counts towards the one limit both lists state.
+  invalidates: (_answer, request) => [...leagueInvitationReads(request.path.id), ...teamOwnerInvitationReads(request.path.id), ...setupGuideReads(request.path.id)],
   saved: (answer) => describeInviteResults(answer).toast,
   log: { feature: 'invites-page-invite-people-section', action: 'leagueInvitations.send' },
 });
@@ -30,17 +34,27 @@ const createJoinLinkWrite = apiWrite(generateInviteLinkMutation, {
   log: { feature: 'invites-page-invite-people-section', action: 'leagueInvitations.joinLink.create' },
 });
 
+/** A refused send in words; one past the day's limit says how many more the league can still send (#4628). */
+function sendErrorWords(error: unknown): string {
+  const overLimit = errorDetailsOf('LEAGUE_INVITATION_DAILY_LIMIT_REACHED', errorAnswerOf(error));
+  return overLimit
+    ? displayString('page.teams.invitePeopleOverDailyLimit', { left: overLimit.leftToday })
+    : extractErrorMessage(error, { fallback: displayString('page.teams.invitePeopleWeCouldNot') });
+}
+
 type InvitesPageInvitePeopleSectionProps = {
   isInactiveLeague: boolean;
   joinLink: LeagueInvitationDto | undefined;
   leagueId: string;
+  /** Why no more invitation emails can be sent today, as the API answered it. */
+  sendRefusal: StatedRefusal | null;
 };
 
 /**
  * Invite by email, a pasted list sent in one request (#2705), and the league's join link with Copy
  * and its invite code, which a commissioner can read out for the Join box on Welcome.
  */
-export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, leagueId }: InvitesPageInvitePeopleSectionProps) {
+export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, leagueId, sendRefusal }: InvitesPageInvitePeopleSectionProps) {
   const [inviteEmails, setInviteEmails] = useState('');
   const joinUrl = joinLink ? buildInviteUrl(joinLink.inviteCode) : '';
 
@@ -52,7 +66,7 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
   async function handleSendInvite(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const emails = splitEmailList(inviteEmails);
-    if (emails.length === 0 || isInactiveLeague) {
+    if (emails.length === 0 || isInactiveLeague || sendRefusal !== null) {
       return;
     }
     setInviteNotices([]);
@@ -83,6 +97,7 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
               <Button
                 data-testid="league-send-invite"
                 disabled={sendInvites.isPending || splitEmailList(inviteEmails).length === 0 || isInactiveLeague}
+                refusal={sendRefusal}
                 type="submit"
               >
                 {sendInvites.isPending ? displayString('page.teams.invitePeopleSending') : displayString('page.teams.invitePeopleSendInvites')}
@@ -94,7 +109,7 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
           ))}
           {sendInvites.error ? (
             <Notice data-testid="league-invite-error" tone="danger">
-              {extractErrorMessage(sendInvites.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot') })}
+              {sendErrorWords(sendInvites.error)}
             </Notice>
           ) : null}
         </form>

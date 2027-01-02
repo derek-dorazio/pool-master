@@ -785,6 +785,16 @@ describe('My team › Owners', () => {
     expect(screen.getByTestId('my-team-member-user-1')).not.toHaveTextContent('user-1');
   });
 
+  it('holds the co-owner Invite with the reason the API states once the league has sent the day\'s invitation emails', async () => {
+    primeTeam();
+    listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [], sendRefusal: 'DAILY_LIMIT_REACHED' }));
+
+    renderTeamRoutes();
+
+    const invite = await screen.findByRole('button', { name: 'Invite', description: 'This league has sent all the invitation emails it can today. Try again tomorrow.' });
+    expect(invite).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('revokes a pending owner invite and says whose was cancelled', async () => {
     primeTeam();
     listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [pendingOwnerInvite] }));

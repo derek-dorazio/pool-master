@@ -9,6 +9,7 @@ import {
 import { apiWrite, useWrite } from '@/lib/api-writes';
 import { formText } from '@/features/shared/ui';
 import { teamReads } from './use-league-squads-query';
+import { leagueInvitationReads } from './use-league-invitations-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
@@ -19,12 +20,14 @@ function ownerChangeReads(leagueId: string) {
     ...leagueContextReadsOfEveryLeague(),
     ...leagueMemberReads(leagueId),
     ...teamOwnerInvitationReads(leagueId),
+    ...leagueInvitationReads(leagueId),
     ...teamReads(leagueId),
   ];
 }
 
 const inviteOwnerWrite = apiWrite(createSquadOwnerInvitationMutation, {
-  invalidates: (_answer, request) => teamOwnerInvitationReads(request.path.id),
+  // Every invitation counts towards the one limit both lists state.
+  invalidates: (_answer, request) => [...teamOwnerInvitationReads(request.path.id), ...leagueInvitationReads(request.path.id)],
   saved: (answer) => ({ title: displayString('page.teams.ownersInviteSent', { email: answer.invitation.email }), tone: 'success' }),
   log: { feature: 'use-my-team-owners', action: 'teamOwner.invite' },
 });

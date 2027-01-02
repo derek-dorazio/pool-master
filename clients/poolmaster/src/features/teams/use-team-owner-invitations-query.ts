@@ -7,11 +7,10 @@ export function teamOwnerInvitationReads(leagueId: string) {
   return [readsOf(listSquadOwnerInvitationsQueryKey, { path: { id: leagueId } })];
 }
 
-/** Every co-owner invitation in the league, whatever its status. One query, shared by the team pages. */
+/** Every co-owner invitation in the league, whatever its status, and why no more can be sent today, if so. One query, shared by the team pages. */
 export function useTeamOwnerInvitationsQuery(leagueId: string) {
   return useQuery({
     ...readWhenKnown(listSquadOwnerInvitationsOptions, leagueId ? { path: { id: leagueId } } : null),
-    select: (answer) => answer.invitations,
     retry: false,
   });
 }

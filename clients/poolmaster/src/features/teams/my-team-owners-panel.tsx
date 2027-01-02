@@ -1,7 +1,7 @@
 import { LeagueRole } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
-import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile, Row, formText } from '@/features/shared/ui';
+import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile, Row, formText, type StatedRefusal } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
 import { type TeamMember, teamPageFallbackError } from './my-team-shared';
@@ -20,6 +20,7 @@ export function MyTeamOwnersPanel({
   isInactiveTeam,
   isBusy,
   canManageAnyTeam,
+  sendRefusal,
 }: {
   owners: MyTeamOwners;
   selectedTeam: SquadDto;
@@ -32,6 +33,8 @@ export function MyTeamOwnersPanel({
   isInactiveTeam: boolean;
   isBusy: boolean;
   canManageAnyTeam: boolean;
+  /** Why no more invitation emails can be sent today, as the API answered it. */
+  sendRefusal: StatedRefusal | null;
 }) {
   const {
     coOwnerEmail,
@@ -71,6 +74,7 @@ export function MyTeamOwnersPanel({
             data-testid="my-team-owner-invite"
             disabled={isInactiveLeague || isInactiveTeam || isBusy || !formText().parse(coOwnerEmail)}
             onClick={() => void sendOwnerInvite(selectedTeam)}
+            refusal={sendRefusal}
           >
             {displayString('page.teams.ownersInvite')}
           </Button>
@@ -186,6 +190,7 @@ export function MyTeamOwnersPanel({
               data-testid="my-team-replace-submit"
               disabled={isInactiveLeague || isInactiveTeam || isBusy || !formText().parse(replaceEmail)}
               onClick={() => void sendReplacement(selectedTeam, replaceTargetUserId)}
+              refusal={sendRefusal}
             >
               {displayString('page.teams.ownersReplace')}
             </Button>
