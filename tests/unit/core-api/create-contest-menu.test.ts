@@ -26,13 +26,14 @@ function reader({ favorites = [], sportLeagues = [NFL, NCAAF, PGA, LPGA], years 
 }
 
 describe('CreateContestMenuReader.menuOf', () => {
-  it('lists every active sport league under its sport in the platform\'s order, leaving a switched-off league out', async () => {
+  it('lists every active sport league under its sport in the platform\'s order, leaving a switched-off league out, each sport opening on its first', async () => {
     const { deps, menu } = reader();
 
     const read = await menu.menuOf('league-1');
 
     expect(read.sports.map((sport) => [sport.sport, sport.leagues.map((league) => league.urlSegment)])).toEqual([[Sport.FOOTBALL, ['nfl']], [Sport.GOLF, ['pga-tour', 'lpga-tour']]]);
     expect(read.sports[1]?.leagues[1]).toEqual({ sportLeagueId: LPGA.id, name: 'LPGA Tour', urlSegment: 'lpga-tour', sportUrlSegment: 'golf', isUsed: false });
+    expect(read.sports.map((sport) => sport.openingSportLeagueId)).toEqual([NFL.id, PGA.id]);
     expect(deps.sportLeagues.findAll).toHaveBeenCalledWith({});
     expect(deps.openYears.listOpenYearSportLeagues).toHaveBeenCalledWith('league-1');
   });

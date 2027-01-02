@@ -25,6 +25,8 @@ export interface CreateContestMenuSport {
   urlSegment: string;
   /** Whether one of its leagues is used. */
   isUsed: boolean;
+  /** The league a link naming the sport alone opens: its first in the platform's order. */
+  openingSportLeagueId: string;
   leagues: CreateContestMenuLeague[];
 }
 
@@ -32,7 +34,7 @@ export interface CreateContestMenu {
   /** The used sport leagues, then the favorites not already there, each once: empty with neither. */
   yourLeagues: CreateContestMenuLeague[];
   sports: CreateContestMenuSport[];
-  /** The page's opening league when its link names none: the first of `yourLeagues`, else the first sport's first league; null only with no active sport league. */
+  /** The page's opening league when its link names none: the first of `yourLeagues`, else the first sport's own; null only with no active sport league. */
   openingSportLeagueId: string | null;
   /** Each open championship year's sports leagues used, oldest first, as the Plan page counts them. */
   years: { championshipYear: number; sportLeagueIds: string[] }[];
@@ -77,7 +79,7 @@ export class CreateContestMenuReader {
       if (!sportLeague.isActive || sportRow === undefined) continue;
       const league: CreateContestMenuLeague = { sportLeagueId: sportLeague.id, name: sportLeague.name, urlSegment: sportLeague.urlSegment, sportUrlSegment: sportRow.urlSegment, isUsed: used.has(sportLeague.id) };
       leaguesById.set(league.sportLeagueId, league);
-      const sport = sports.get(sportRow.id) ?? { sport: sportRow.sport, urlSegment: sportRow.urlSegment, isUsed: false, leagues: [] };
+      const sport = sports.get(sportRow.id) ?? { sport: sportRow.sport, urlSegment: sportRow.urlSegment, isUsed: false, openingSportLeagueId: league.sportLeagueId, leagues: [] };
       sports.set(sportRow.id, { ...sport, isUsed: sport.isUsed || league.isUsed, leagues: [...sport.leagues, league] });
     }
     const menuOrder = [...leaguesById.values()];
@@ -87,7 +89,6 @@ export class CreateContestMenuReader {
       ...menuOrder.filter((league) => !league.isUsed && favoriteIds.has(league.sportLeagueId)),
     ];
     const menuSports = [...sports.values()];
-    const opening = yourLeagues.at(0) ?? menuSports.at(0)?.leagues.at(0);
-    return { yourLeagues, sports: menuSports, openingSportLeagueId: opening?.sportLeagueId ?? null, years };
+    return { yourLeagues, sports: menuSports, openingSportLeagueId: yourLeagues.at(0)?.sportLeagueId ?? menuSports.at(0)?.openingSportLeagueId ?? null, years };
   }
 }

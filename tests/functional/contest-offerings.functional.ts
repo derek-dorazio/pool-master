@@ -98,7 +98,8 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const menuSports = menu.sports.map((each) => each.sport);
     expect(menuSports).toContain(Sport.AUTO_RACING);
     expect(menuSports).toEqual(displayOrder.filter((sport) => menuSports.includes(sport)));
-    expect([menu.yourLeagues, menu.openingSportLeagueId]).toEqual([[], menu.sports[0]?.leagues[0]?.sportLeagueId]);
+    for (const sport of menu.sports) expect(sport.leagues.map((each) => each.sportLeagueId)).toContain(sport.openingSportLeagueId);
+    expect([menu.yourLeagues, menu.openingSportLeagueId]).toEqual([[], menu.sports[0]?.openingSportLeagueId]);
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);

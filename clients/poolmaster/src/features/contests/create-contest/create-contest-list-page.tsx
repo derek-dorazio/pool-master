@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
 import { PlanCap } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { listContestEventsOptions } from '@/lib/api';
+import { listContestEventsOptions, type CreateContestMenuResponse } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { getLogger } from '@/lib/logger';
 import { asOfRead, timedRead } from '@/lib/timed-read';
@@ -13,6 +13,9 @@ import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { formatDateDisplay, formatNumber, Heading, HelpTip, Notice, PageHeader, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { ContestEventTile } from '../components';
 import { useCreateContestMenuQuery } from './use-create-contest-menu-query';
+
+/** Until the menu's read answers: nothing to choose, so no league is shown. */
+const NO_MENU: Pick<CreateContestMenuResponse, 'openingSportLeagueId' | 'sports'> = { openingSportLeagueId: null, sports: [] };
 
 /**
  * Commissioner tools › Contests › Create contest (#3960): a sport league's events a contest can
@@ -38,8 +41,7 @@ export function CreateContestListPage() {
   const templateId = searchParams.get('template') ?? undefined;
   const linkedEventId = searchParams.get('event');
   const menuQuery = useCreateContestMenuQuery(league?.id);
-  const sports = menuQuery.data?.sports ?? [];
-  const choice = useOneSportLeague(sports, menuQuery.data?.openingSportLeagueId ?? null);
+  const choice = useOneSportLeague(menuQuery.data ?? NO_MENU);
 
   // An older link naming an event goes straight to its Set up, so it reads no list.
   const eventsQuery = useQuery(timedRead(readWhenKnown(listContestEventsOptions, league && choice.league && linkedEventId === null ? { path: { id: league.id, sportLeagueId: choice.league.sportLeagueId } } : null)));
@@ -74,7 +76,7 @@ export function CreateContestListPage() {
         size="tile"
         testId="create-contest-leagues"
       >
-        {({ yourLeagues, years }) => (
+        {({ sports, yourLeagues, years }) => (
           <SportLeagueChooser
             choice={choice}
             lead={sportLeagueCap !== null && years.length > 0 ? (

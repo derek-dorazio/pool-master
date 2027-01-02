@@ -66,8 +66,13 @@ export function useSportLeagueChoice<S extends FilterableSport>(sports: readonly
   return { choose, league, sport };
 }
 
-/** A sport league with its id, which a page that reads by league needs beside its name and segment. */
-type IdentifiedSport = Omit<FilterableSport, 'leagues'> & { leagues: readonly (FilterableLeague & Pick<CreateContestMenuLeagueDto, 'sportLeagueId'>)[] };
+/** A menu that opens on one league: its sports, each naming its own opening league, and the league it opens on with no link (`getCreateContestMenu`). */
+interface OneLeagueMenu {
+  openingSportLeagueId: string | null;
+  sports: readonly (Omit<FilterableSport, 'leagues'> & Pick<CreateContestMenuSportDto, 'openingSportLeagueId'> & {
+    leagues: readonly (FilterableLeague & Pick<CreateContestMenuLeagueDto, 'sportLeagueId'>)[];
+  })[];
+}
 
 /** The link's parameter that names a sport league by its id, as the contest types page links to Create contest. */
 const SPORT_LEAGUE_ID_PARAM = 'sportLeague';
@@ -75,30 +80,29 @@ const SPORT_LEAGUE_ID_PARAM = 'sportLeague';
 /**
  * The one league a page shows when it always shows one (`SportLeagueChooser` with
  * `withAllSports={false}`), and its sport: the league the link names, by its segments or by its id
- * (`?sportLeague=`); for a link that names a sport alone, the first league the API lists under it;
- * else `opensOn`, the league the API opens the page on. Both are null only when `sports` is empty.
+ * (`?sportLeague=`); for a link that names a sport alone, the league the API opens that sport on;
+ * else the league it opens the menu on. Both are null only when the menu is empty.
  *
- * A link that names a sport or league not among `sports`, such as one switched off since, is
+ * A link that names a sport or league the menu does not hold, such as one switched off since, is
  * corrected in place to the league shown, so the address, the chooser and the page agree and Back
  * does not return to it. The link's other parameters stay.
  *
  * Use it for: Create contest's event list. Do not use it for: a page that can show every sport, or
  * a whole sport (`useSportLeagueChoice`).
  */
-export function useOneSportLeague<S extends IdentifiedSport>(sports: readonly S[], opensOn: string | null): Pick<SportLeagueChoice<S>, 'sport' | 'league'> {
+export function useOneSportLeague<M extends OneLeagueMenu>({ openingSportLeagueId, sports }: M): { sport: M['sports'][number] | null; league: M['sports'][number]['leagues'][number] | null } {
   const [searchParams, setSearchParams] = useSearchParams();
-  const chosen = useSportLeagueChoice(sports);
+  const chosen = useSportLeagueChoice<M['sports'][number]>(sports);
   const byId = (id: string | null) => {
     const sport = sports.find(({ leagues }) => leagues.some(({ sportLeagueId }) => sportLeagueId === id));
     return sport === undefined ? null : { sport, league: sport.leagues.find(({ sportLeagueId }) => sportLeagueId === id) ?? null };
   };
-  const firstOf = (sport: S | undefined) => ({ sport: sport ?? null, league: sport?.leagues.at(0) ?? null });
 
   const linkedId = searchParams.get(SPORT_LEAGUE_ID_PARAM);
-  const linked = byId(linkedId);
-  const shown = chosen.sport === null
-    ? linked ?? byId(opensOn) ?? firstOf(sports.at(0))
-    : chosen.league === null ? firstOf(chosen.sport) : { sport: chosen.sport, league: chosen.league };
+  const linked = chosen.sport === null
+    ? byId(linkedId)
+    : chosen.league === null ? byId(chosen.sport.openingSportLeagueId) : { sport: chosen.sport, league: chosen.league };
+  const shown = linked ?? byId(openingSportLeagueId) ?? { sport: null, league: null };
 
   const isDead = (searchParams.has('sport') && chosen.sport === null)
     || (searchParams.has('league') && chosen.league === null)
