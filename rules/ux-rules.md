@@ -1200,7 +1200,12 @@ sends codes and numbers, never these words.
    reads `error.<CODE>.pickEm` (the module's `errorContext` section) when it exists, else
    `error.<CODE>`, and an error with no known code shows the screen's `fallback` or the generic
    `error.INTERNAL_ERROR`. Several contexts are tried in order. The sport's words a context
-   sentence needs go in as `values`. A screen keeps no map of codes to sentences.
+   sentence needs go in as `values`. A fact of the refusal itself (`{{leftToday}}`) is filled
+   from that code's own typed details, never passed by a screen; only a plain number or text
+   fills one, and a sentence naming a fact its code's details lack does not compile. An answer
+   without the fact shows the `fallback`, never a sentence with a hole. A count reads as a label
+   and its number ("Invitation emails left today: 3."), and a screen does no sum with it. A
+   screen keeps no map of codes to sentences.
 6. **One entry per code, with an optional short form.** An entry is a string or
    `{ name, short }`. A tight space (a grid column, a chip) asks for `form: 'short'`, which
    falls back to the name. A screen never shortens or re-words a label itself.

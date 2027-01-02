@@ -9,6 +9,8 @@
 import { createInstance, type i18n } from 'i18next';
 import type { CupName, Sport } from '../enums';
 import type { ApiErrorCode } from '../api-error-codes';
+import type { ApiErrorDetailsByCode } from '../api-error-details';
+import type { AssertTrue } from '../assert-never';
 import type { RefusalEnumName } from '../refusals';
 import type {
   DisplayEntry,
@@ -83,6 +85,24 @@ export type DisplayStringValuesFor<K extends DisplayStringKey> = K extends `word
         : K extends `email.${infer T}.${infer Base}`
           ? T extends keyof EmailWords ? ValuesIn<EmailWords[T], Base> : never
           : unknown;
+
+/** The keys of a refusal's details that can fill a placeholder: a plain number or text. A code, a reference or a list needs words of its own. */
+type FillingKey<Details> = {
+  [K in Extract<keyof Details, string>]: Details[K] extends number | string ? (number extends Details[K] ? K : string extends Details[K] ? K : never) : never;
+}[Extract<keyof Details, string>];
+/** The placeholders a code's own sentence can name: what its details fill, and none for a code without details. */
+type DetailPlaceholder<C extends ApiErrorCode> = C extends keyof ApiErrorDetailsByCode ? FillingKey<ApiErrorDetailsByCode[C]> : never;
+/** The placeholders in a code's own sentence that its details do not fill. */
+type UnfilledPlaceholder = { [C in ApiErrorCode]: Exclude<Placeholders<(typeof enUS.error)[C]>, DetailPlaceholder<C>> }[ApiErrorCode];
+/** A code's own sentence names only what that code's details fill (#4729): one that names anything else does not compile. */
+export type ErrorSentencesAreFilled = AssertTrue<[UnfilledPlaceholder] extends [never] ? true : false>;
+
+type ContextPlaceholder = { [C in keyof ErrorContexts]: Placeholders<ErrorContexts[C][keyof ErrorContexts[C]]> }[keyof ErrorContexts];
+/**
+ * What a screen passes for its own wording of error codes: the sport's words. Never a name a code's
+ * details fill, so a screen's value and the API's fact cannot meet under one name.
+ */
+export type ErrorScreenValues = { readonly [P in Exclude<ContextPlaceholder, { [C in ApiErrorCode]: DetailPlaceholder<C> }[ApiErrorCode]>]?: string | number };
 
 /** `displayString`'s arguments after the key: values required exactly when the key has placeholders. */
 export type DisplayStringArgs<K extends DisplayStringKey> = keyof DisplayStringValuesFor<K> extends never
@@ -201,6 +221,8 @@ export type DisplayStrings = {
   readonly enumLabel: <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions) => string;
   readonly refusalWords: <E extends RefusalEnumName>(enumName: E, code: SharedEnums[E], ...args: RefusalWordsArgs<E>) => string;
   readonly enumLine: <E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null) => string;
+  /** A key's words with its placeholders filled, or undefined when a value one of them takes is missing. */
+  readonly filledDisplayString: (key: DisplayStringKey, values: DisplayStringValues, locale?: string | null) => string | undefined;
   /** Whether a key has words in the reader's language or the source language's. */
   readonly hasDisplayString: (key: string, locale?: string | null) => boolean;
   readonly sportWord: SportWordLookup;
@@ -297,6 +319,11 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
   return {
     moduleLocaleFor,
     displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
+    filledDisplayString: (key, values, locale) => {
+      const words: unknown = instance.getResource(moduleLocaleFor(locale), 'translation', key) ?? instance.getResource(SOURCE_LOCALE, 'translation', key);
+      const names = typeof words === 'string' ? [...words.matchAll(/\{\{(\w+)\}\}/g)].map(([, name = '']) => name) : [];
+      return names.every((name) => Object.hasOwn(values, name)) ? lookup(key, values, locale, undefined) : undefined;
+    },
     enumLabel: (enumName, code, options) => lookup(enumLabelKey(enumName, code, options), undefined, options?.locale, options?.form),
     refusalWords: (enumName, code, ...[facts, locale]) => {
       const { sport, ...values }: { sport?: Sport | null; [name: string]: string | null | undefined } = { ...facts };

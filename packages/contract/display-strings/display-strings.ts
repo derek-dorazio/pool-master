@@ -12,6 +12,7 @@ import {
   type CupWords,
   type DisplayStringArgs,
   type DisplayStringKey,
+  type DisplayStringValues,
   type EnumLabelOptions,
   type EnumWithLines,
   type ProfileIdentity,
@@ -35,6 +36,14 @@ const appDisplayStrings = createDisplayStrings(DISPLAY_STRING_MODULES);
  */
 export function displayString<K extends DisplayStringKey>(key: K, ...args: DisplayStringArgs<K>): string {
   return appDisplayStrings.displayString(key, ...args);
+}
+
+/**
+ * The words for a key chosen at run time, whose values the type check cannot see: undefined when a
+ * placeholder has no value, so a sentence is never shown with a hole in it.
+ */
+export function filledDisplayString(key: DisplayStringKey, values: DisplayStringValues, locale?: string | null): string | undefined {
+  return appDisplayStrings.filledDisplayString(key, values, locale);
 }
 
 /**
