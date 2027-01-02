@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { CLUTCH_CARD_PAGE_TYPE } from '@/features/contests/contest-type-table';
 import { getLogger } from '@/lib/logger';
 import { FormatIllustration } from '@/features/contest-types/components';
 import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';
-import { LandingDisclaimer, LandingSection, StartButton } from '@/features/event-pages/components';
-import { useUpcomingEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
-import { Eyebrow, FaqList, Heading, LinkButton, NumberedSteps, StickyActionBar, Text } from '@/features/shared/ui';
+import { LandingSection } from '@/features/event-pages/components';
+import { buildStartPath } from '@/features/event-pages/start-path';
+import { useEventPageScoringProfilesQuery, useUpcomingEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
+import { actionOf, FaqList, LandingPage, LinkButton, NumberedSteps } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import { ClutchCardCalendarSection } from './clutch-card-calendar-section';
 import { ClutchCardClosingSection } from './clutch-card-closing-section';
@@ -15,17 +16,16 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
 
 /**
  * The Clutch Card page (`/play/clutch-card`, #2507): a contest-type page, not an event page. Its
- * card types (one per scoring profile, with the formula the API's weights spell) and its calendar
- * come from the event pages read filtered to Clutch Card offers; its words are the approved
+ * card types are the API's scoring profiles of the coming Clutch Cards, each with the formula its
+ * weights spell, and its calendar the event pages read filtered to Clutch Card offers; its words are the approved
  * concept's. With no card on the calendar it still tells the story and points to How to Play.
  */
 export function ClutchCardPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'clutch-card-page' }), []);
   const pagesQuery = useUpcomingEventPagesQuery(null, CLUTCH_CARD_PAGE_TYPE);
-  const pages = pagesQuery.data?.eventPages ?? [];
-  const entries = calendarEntries(pages);
-  const cardTypes = clutchCardTypes(pages);
-  const hero = useRef<HTMLDivElement>(null);
+  const scoringQuery = useEventPageScoringProfilesQuery(CLUTCH_CARD_PAGE_TYPE);
+  const entries = calendarEntries(pagesQuery.data?.eventPages ?? []);
+  const cardTypes = clutchCardTypes(scoringQuery.data?.scoringProfiles ?? []);
   // The calendar is soonest first, so its first entry is the next card to start.
   const next = entries.at(0);
   const guide = FORMAT_GUIDES[CLUTCH_CARD_PAGE_TYPE];
@@ -36,31 +36,29 @@ export function ClutchCardPage() {
     }
   }, [logger, pagesQuery.error, pagesQuery.isError]);
 
+  useEffect(() => {
+    if (scoringQuery.isError) {
+      logger.warn({ action: 'clutchCardPage.cardTypes.failed', err: scoringQuery.error }, 'Clutch Card types failed to load');
+    }
+  }, [logger, scoringQuery.error, scoringQuery.isError]);
+
   // Start the next card to start; with none on the calendar, How to Play lists what's coming.
-  const startAction = (testId: string) => (next === undefined
-    ? <LinkButton data-testid={testId} to="/how-to-play">{COPY.seeHowToPlay}</LinkButton>
-    : <StartButton request={startRequest(next)} testId={testId}>{COPY.start}</StartButton>);
+  const start = next === undefined ? { label: COPY.seeHowToPlay, to: '/how-to-play' } : { label: COPY.start, to: buildStartPath(startRequest(next)) };
 
   return (
-    <section className="space-y-12 pb-20 md:pb-0" data-testid="clutch-card-page">
-      <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
-        <div className="space-y-4">
-          <Eyebrow>{COPY.eyebrow}</Eyebrow>
-          <Heading data-testid="clutch-card-tagline" level={1} variant="hero">
-            {COPY.tagline}
-            <br />
-            {COPY.taglineQuestion}
-          </Heading>
-          <Text as="p" measure="reading" size="base" variant="meta">{COPY.lede}</Text>
-          <div className="flex flex-wrap items-center gap-3" ref={hero}>
-            {startAction('clutch-card-start')}
-            {cardTypes.length > 0 ? <LinkButton to="#card-types" variant="ghost">{COPY.seeCards}</LinkButton> : null}
-          </div>
-          <Text as="p" variant="meta">{COPY.heroNote}</Text>
-        </div>
-        <FormatIllustration contestType={CLUTCH_CARD_PAGE_TYPE} size="besideIntro" />
-      </div>
-
+    <LandingPage
+      hero={{
+        action: actionOf.goes({ ...start, testId: 'clutch-card-start' }),
+        art: { picture: <FormatIllustration contestType={CLUTCH_CARD_PAGE_TYPE} size="besideIntro" /> },
+        eyebrow: COPY.eyebrow,
+        line: COPY.lede,
+        note: { kind: 'text', text: COPY.heroNote },
+        secondAction: cardTypes.length > 0 ? actionOf.goes({ label: COPY.seeCards, to: '#card-types' }) : null,
+        title: [COPY.tagline, COPY.taglineQuestion],
+      }}
+      smallPrint={COPY.disclaimer}
+      testId="clutch-card-page"
+    >
       <ClutchCardTypesSection cardTypes={cardTypes} />
 
       <ClutchCardCalendarSection entries={entries} />
@@ -75,13 +73,7 @@ export function ClutchCardPage() {
         <FaqList items={COPY.faq.items} testId="clutch-card-faq-item" />
       </LandingSection>
 
-      <ClutchCardClosingSection action={startAction('clutch-card-closing-start')} />
-
-      <LandingDisclaimer testId="clutch-card-disclaimer">{COPY.disclaimer}</LandingDisclaimer>
-
-      <StickyActionBar testId="clutch-card-bar" watch={hero}>
-        {startAction('clutch-card-bar-start')}
-      </StickyActionBar>
-    </section>
+      <ClutchCardClosingSection action={<LinkButton data-testid="clutch-card-closing-start" to={start.to}>{start.label}</LinkButton>} />
+    </LandingPage>
   );
 }

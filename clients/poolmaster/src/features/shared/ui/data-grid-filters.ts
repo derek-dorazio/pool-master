@@ -152,6 +152,28 @@ type DataGridStatusType = { kind: "status"; enumName: TonedEnum } & Pick<DataGri
 type DataGridFigureType<Row> = { kind: "figure"; text: (row: Row) => string | null };
 
 /**
+ * A count that opens what it counts, such as how many contests a team finished 1st in: the
+ * column's value is the API's number, which sorts and filters as a `number`. Above 0 it is a link
+ * to `to`, which replaces the address, and it is filled while that is the address shown, which the
+ * grid works out itself; pressed then, it stays as it is. At 0 it opens nothing and draws a muted
+ * dot, read as "None". The list it narrows says in words what it is narrowed to.
+ *
+ * Only its own grid's sort and filters are set aside when the address is compared, so the page
+ * keeps no other grid's in its address: the list a count narrows is rows (`SectionRow`). A page that
+ * needs a second grid raises it.
+ *
+ * Do not use it for: a count whose names answer "who?" (`CountPeek`); a count that opens nothing
+ * (`number`); the first column of a grid whose rows link (`getRowLink`), which carries the row's link.
+ */
+type DataGridCountType<Row> = {
+  kind: "count";
+  /** The page's address (`pathTo`) with the query that narrows it to what is counted. */
+  to: (row: Row) => string;
+  /** What a screen reader hears in place of the bare number: "Show the contests Aces finished 1st in". */
+  label: (row: Row) => string;
+};
+
+/**
  * A team the row picked or holds in a bracket (its champion, a region's winner), with how that pick
  * stands. The column's value is the team's name, which sorts and filters as `text`; the grid draws
  * the read-only `TeamLine`: the seed, the name, then a green tick once the pick is right or a red
@@ -179,6 +201,7 @@ export type DataGridColumnType<Row = never> =
   | DataGridNameType<Row>
   | DataGridStatusType
   | DataGridFigureType<Row>
+  | DataGridCountType<Row>
   | DataGridTeamType<Row>;
 
 /** The value "(None)" and "(Blank)" stand for: a cell holding no value. */
@@ -213,7 +236,7 @@ export type DateFilter = {
 };
 export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter;
 
-/** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure as its number. */
+/** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure or a count as its number. */
 function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
   switch (type.kind) {
     case "text":
@@ -225,6 +248,7 @@ function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
       return { kind: "enum", initial, label: (value) => enumLabel(enumName, value as SharedEnums[TonedEnum]), order };
     }
     case "figure":
+    case "count":
       return { kind: "number" };
     case "enum":
     case "boolean":
@@ -461,8 +485,8 @@ function columnIdOf<TData>(column: DataGridColumns<TData>[number]): string | und
 
 /**
  * Refuses, while developing, a column list that asks the grid for two things at once: a drawing of
- * its own on a kind the grid draws, a name that links in a grid whose rows already do, or more
- * folded under a name than it holds.
+ * its own on a kind the grid draws, a name that links in a grid whose rows already do, a count on
+ * the cell that carries the row's link, or more folded under a name than it holds.
  */
 export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHaveLinks }: { rowsHaveLinks: boolean }): void {
   if (!import.meta.env.DEV) return;
@@ -473,9 +497,13 @@ export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHave
   if (folded.length === 1 && !columns.some((column) => column.meta?.type?.kind === "name")) {
     throw new Error(`"${folded[0]}" folds under the name on a phone, and the grid has no name column.`);
   }
+  const first = columns.at(0);
+  if (rowsHaveLinks && first?.meta?.type?.kind === "count") {
+    throw new Error(`The rows link from their first cell (getRowLink), so the count column "${columnIdOf(first) ?? ""}" is not the first.`);
+  }
   for (const column of columns) {
     const type = column.meta?.type;
-    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "team") continue;
+    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "count" && type?.kind !== "team") continue;
     if (column.cell !== undefined) {
       throw new Error(`The grid draws a "${type.kind}" column, so "${columnIdOf(column) ?? ""}" gives no cell of its own.`);
     }

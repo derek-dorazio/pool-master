@@ -560,7 +560,7 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, date range, or the row's name, a status, a figure or a picked team),
+   yes/no, number, date, date and time, date range, or the row's name, a status, a figure, a count that opens what it counts or a picked team),
    and the grid supplies the filter, the sort and the cell for that type; a column with no type
    neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
    a member or commissioner grid is a review finding, and a cell no kind draws is raised as a
@@ -820,7 +820,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture), an event page's offer cards and next-up card,
+    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in

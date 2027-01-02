@@ -519,7 +519,7 @@ export function integrationParticipantService(prisma: AppDatabase, domainEvents:
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
 export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
-  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), tuning: TEST_EMAIL_TUNING, jwtSecret: TEST_JWT_CREDENTIAL, smtpLogin: null, deployment: systemConfig.deployment };
+  return { ports: integrationAdapters(prisma), delivery: integrationOwners(prisma).email.emailDelivery, unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), tuning: TEST_EMAIL_TUNING, jwtSecret: TEST_JWT_CREDENTIAL, smtpLogin: null, deployment: systemConfig.deployment };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */

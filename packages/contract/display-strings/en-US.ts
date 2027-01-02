@@ -1478,6 +1478,14 @@ export const enUS = {
       OPEN: 'Open now',
       NOT_YET: 'Opens soon',
     },
+    EventPageOfferRefusal: {
+      GAME_TIME_NOT_SET: 'Opens once the game time is set.',
+      NOT_OPEN_YET: 'Not open yet.',
+    },
+    LeagueOfferRefusal: {
+      ALREADY_RUNNING: 'This league already has this contest.',
+      SPORTS_LEAGUE_LIMIT_REACHED: 'This league’s plan has no room for another sports league this year.',
+    },
     KnockoutStanding: {
       IN: 'In',
       OUT: 'Out',
@@ -2846,6 +2854,7 @@ export const enUS = {
       // The row count over every data grid: the count, and the noun each page gives its grid.
       gridNoMatch: 'No {{rows}} match.',
       rowActionsFor: 'Actions for {{name}}',
+      gridCountNone: 'None',
       gridCountAll: '{{n}} {{rows}}',
       gridCountShown: '{{shown}} of {{n}} {{rows}}',
       gridRowCap_one: 'cap',

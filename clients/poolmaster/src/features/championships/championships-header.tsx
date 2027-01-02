@@ -1,11 +1,9 @@
-import { PageHeader, YearPicker } from '@/features/shared/ui';
+import { PageHeader, YearPicker, type YearPickerYear } from '@/features/shared/ui';
 
 type SeasonPicker = {
   onChange: (year: number) => void;
-  /** The years offered, newest first, as the calendar answers; the one being read may be absent. */
-  years: number[];
-  /** The years still open (#2021), marked Open. */
-  openYears: readonly number[];
+  /** The years offered, newest first, as the calendar answers, each open one marked Open (#2021); the one being read may be absent. */
+  years: YearPickerYear[];
 };
 
 type ChampionshipsHeaderProps = {
@@ -23,7 +21,7 @@ export function ChampionshipsHeader({ season, title }: ChampionshipsHeaderProps)
   return (
     <PageHeader
       tabsEnd={season ? (
-        <YearPicker onChange={season.onChange} openYears={season.openYears} testId="championships-year" value={season.year} years={season.years} />
+        <YearPicker onChange={season.onChange} testId="championships-year" value={season.year} years={season.years} />
       ) : undefined}
       testId="championships-header"
       title={title}
