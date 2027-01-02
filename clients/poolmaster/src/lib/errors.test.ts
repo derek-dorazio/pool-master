@@ -129,8 +129,8 @@ describe('a refusal whose words name a fact', () => {
 describe('errorCodeMessage', () => {
   it('gives a code\'s words with no error in hand, from the screen\'s context first', () => {
     expect(errorCodeMessage('CONTEST_FULL')).toBe('This contest is full.');
-    expect(errorCodeMessage('PREDICTION_WEEK_INCOMPLETE', { context: 'pickEm', values: { match: 'game' } }))
-      .toBe('Every game needs a pick before this week can be submitted.');
+    expect(errorCodeMessage('PREDICTION_GAME_STARTED', { context: 'gamePicks', values: { match: 'game' } }))
+      .toBe('That game has started, so its pick is locked.');
   });
 });
 

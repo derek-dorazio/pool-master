@@ -30,6 +30,7 @@ export const ActivityJobDtoSchema = z.object({
   }).nullable().describe('The event the job is about, for display; null when it is about none.'),
   attempts: z.number().int().describe('Tries so far, counting one in progress.'),
   runAt: DateTimeSchema.describe('When it is or was due: first queued, or retried after a failed try.'),
+  waitingUntil: DateTimeSchema.nullable().describe('For a RUNNING job whose items are all waiting on something, such as a contest waiting for final box scores: when the earliest of them looks again. Nothing is working on the job until then. Null for any other job, and for one with an item running or already due.'),
   createdAt: DateTimeSchema.describe('When it was queued.'),
   completedAt: DateTimeSchema.nullable().describe('When it SUCCEEDED or FAILED.'),
   lastError: z.string().nullable().describe('The error of its last failed try.'),

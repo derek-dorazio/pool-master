@@ -1,107 +1,65 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncKind, SportLeagueSyncAction } from '@poolmaster/contract';
-import type { EventSyncKind, SportEventDto, SportEventOverviewDto } from '@/lib/api';
-import { refreshEventParticipants, submitEventSync, getEventOverviewQueryKey } from '@/lib/api';
-import {
-  Button,
-  EnumBadge,
-  LinkButton,
-  LoadingState,
-  SectionCard,
-  SectionRow,
-  SectionRows,
-  showToast,
-  useDisplayPreferences,
-} from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { lastRunText, syncModeText } from './league-syncs-text';
+import { ProviderSyncKind, type SportLeagueSyncAction } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { actionOf, EnumBadge, SectionCard, SectionRow, SectionRows, type ActionData } from '@/features/shared/ui';
+import { getEventOverviewOptions, type EventSyncKind, type SportEventDto, type SportLeagueSyncDto } from '@/lib/api';
+import { syncEventFieldWrite, syncEventScoresWrite } from './event-sync-writes';
+import { syncRowWords } from './league-syncs-text';
 import { buildLoadDocumentPath } from './manage-navigation';
-import { fieldWriteKeys } from './use-sport-event';
-import { readsOf } from '@/lib/api-reads';
-
-const logger = getLogger().child({ feature: 'root-admin-event-page' });
-
-/** Queues one run of the event's field or live scores sync, as its provider's own. */
-async function queueEventSync(event: SportEventDto, kind: EventSyncKind): Promise<void> {
-  if (kind === ProviderSyncKind.FIELD) {
-    await refreshEventParticipants({ path: { eventId: event.id } });
-    return;
-  }
-  await submitEventSync({ path: { eventId: event.id }, body: { kinds: [ProviderSyncKind.SCORES] } });
-}
 
 /**
  * One tab's Syncs section on the Event page (#1890): the event's own field or live scores sync,
- * with its health, last and next run, and Sync now while a provider syncs it. Read from the
- * page's overview, which re-reads once a queued run is written.
+ * with its health, last run and what runs it, and the one thing the API offers for it.
  */
-export function EventSyncsCard({
-  event,
-  kind,
-  overview,
-  sportLeagueId,
-}: {
+export function EventSyncsCard({ event, kind, sportLeagueId }: {
   event: SportEventDto;
   kind: EventSyncKind;
-  overview: SportEventOverviewDto | undefined;
   /** The event's sport league, which the load screen's download asks by; undefined until it has loaded. */
   sportLeagueId: string | undefined;
 }) {
-  const preferences = useDisplayPreferences();
-  const sync = overview?.syncs.find((candidate) => candidate.kind === kind);
-  const syncNow = useInvalidatingMutation({
-    mutationFn: () => queueEventSync(event, kind),
-    invalidates: [readsOf(getEventOverviewQueryKey, { path: { eventId: event.id } }), ...(kind === ProviderSyncKind.FIELD ? fieldWriteKeys(event.id) : [])],
-    onSuccess: () => showToast({ title: `${enumLabel('ProviderSyncKind', kind)} sync queued`, tone: 'success' }),
-    onError: (error) => {
-      logger.warn({ action: 'eventPage.syncNow.failed', data: { eventId: event.id, kind }, err: error }, 'Sync now was refused');
-      showToast({ title: extractErrorMessage(error, { fallback: 'We could not queue the sync right now.' }), tone: 'danger' });
-    },
-  });
-
   return (
-    <SectionCard headingLevel={3} testId={`root-admin-event-syncs-${kind}`} title="Syncs">
-      {sync === undefined ? (
-        <LoadingState body="Loading syncs..." size="inline" />
-      ) : (
+    <SectionCard
+      failed={displayString('page.rootAdmin.syncsFailed')}
+      headingLevel={3}
+      loading={displayString('page.rootAdmin.syncsLoading')}
+      reads={getEventOverviewOptions({ path: { eventId: event.id } })}
+      rows={1}
+      testId={`root-admin-event-syncs-${kind}`}
+      title={displayString('page.rootAdmin.syncsTitle')}
+    >
+      {({ overview }) => (
         <SectionRows>
-          <SectionRow
-            actions={(
-              <>
-                {sync.action === SportLeagueSyncAction.SYNC_NOW ? (
-                  <Button
-                    data-testid={`root-admin-event-sync-now-${kind}`}
-                    // The API says which syncs the event can run now (#2238): live scores only while in play.
-                    disabled={syncNow.isPending || !event.syncKinds.includes(kind)}
-                    onClick={() => syncNow.mutate()}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    {enumLabel('SportLeagueSyncAction', sync.action)}
-                  </Button>
-                ) : null}
-                {sync.action === SportLeagueSyncAction.LOAD_DOCUMENT && sportLeagueId !== undefined ? (
-                  <LinkButton
-                    data-testid={`root-admin-event-load-document-${kind}`}
-                    size="sm"
-                    to={buildLoadDocumentPath(sync, { sportLeagueId, sportEventId: event.id })}
-                    variant="secondary"
-                  >
-                    {enumLabel('SportLeagueSyncAction', sync.action)}
-                  </LinkButton>
-                ) : null}
-              </>
-            )}
-            aside={<EnumBadge enum="SportLeagueSyncHealth" value={sync.health} />}
-            facts={lastRunText(sync, preferences)}
-            name={enumLabel('ProviderSyncKind', kind)}
-            note={syncModeText(sync)}
-            testId={`root-admin-event-sync-${kind}`}
-          />
+          {overview.syncs.filter((sync) => sync.kind === kind).map((sync) => (
+            <SectionRow
+              actions={offeredActions(sync, { event, kind, sportLeagueId })}
+              aside={<EnumBadge enum="SportLeagueSyncHealth" value={sync.health} />}
+              key={sync.kind}
+              testId={`root-admin-event-sync-${kind}`}
+              {...syncRowWords(sync)}
+            />
+          ))}
         </SectionRows>
       )}
     </SectionCard>
   );
+}
+
+/** What the API offers for the sync: Sync now only while the event can run it (#2238), or a load of a document. */
+function offeredActions(sync: SportLeagueSyncDto, { event, kind, sportLeagueId }: { event: SportEventDto; kind: EventSyncKind; sportLeagueId: string | undefined }): ActionData[] {
+  const syncNow = { label: enumLabel('SportLeagueSyncAction', 'SYNC_NOW'), testId: `root-admin-event-sync-now-${kind}` };
+  const path = { eventId: event.id };
+  const syncNowOf: Record<EventSyncKind, () => ActionData> = {
+    FIELD: () => actionOf.runs({ ...syncNow, action: { write: syncEventFieldWrite, request: { path } } }),
+    SCORES: () => actionOf.runs({ ...syncNow, action: { write: syncEventScoresWrite, request: { path, body: { kinds: [ProviderSyncKind.SCORES] } } } }),
+  };
+  const offered: Record<SportLeagueSyncAction, () => ActionData[]> = {
+    SYNC_NOW: () => (event.syncKinds.includes(kind) ? [syncNowOf[kind]()] : []),
+    LOAD_DOCUMENT: () => (sportLeagueId === undefined ? [] : [
+      actionOf.goes({
+        label: enumLabel('SportLeagueSyncAction', 'LOAD_DOCUMENT'),
+        to: buildLoadDocumentPath(sync, { sportLeagueId, sportEventId: event.id }),
+        testId: `root-admin-event-load-document-${kind}`,
+      }),
+    ]),
+  };
+  return sync.action === null ? [] : offered[sync.action]();
 }

@@ -3,7 +3,7 @@ import { ContestBoard, assertNever, formatDollars } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryLineupDto, ContestEntrySummaryDto } from '@/lib/api';
-import { EmptyState, EnumBadge, QueryState, SectionCard, SectionNote, actionOf } from '@/features/shared/ui';
+import { EnumBadge, ExpandableRows, QueryState, SectionCard, SectionNote, actionOf } from '@/features/shared/ui';
 import { currentSlot, type ContestCoveredSlot } from '../contest-events';
 import { contestRosterParticipantNoun } from '../contest-sport';
 import { EntryLineupPicks } from '../entry-lineup-picks';
@@ -94,8 +94,9 @@ function Rows({ contest, entries, leagueCode }: { contest: ContestDetailDto; ent
     if (linkedMineId !== null) openRows.open(linkedMineId);
   });
   const slot = currentSlot(contest);
+  const start = useStartEntry(contest, { leagueCode, testId: 'contest-board-empty-start-entry' });
 
-  return entries.map((entry) => {
+  const rows = entries.map((entry) => {
     const isMine = contest.myEntryIds.includes(entry.id);
     const content = isMine ? ownPicks(contest, entry.id, slot) : undefined;
     const isOpen = openRows.isOpen(entry.id);
@@ -123,6 +124,11 @@ function Rows({ contest, entries, leagueCode }: { contest: ContestDetailDto; ent
       />
     );
   });
+  return (
+    <ExpandableRows empty={{ action: start, testId: 'contest-board-no-entries', title: displayString('page.contests.listNoEntriesYet') }} testId="contest-board-entries">
+      {rows}
+    </ExpandableRows>
+  );
 }
 
 /**
@@ -138,7 +144,6 @@ function Rows({ contest, entries, leagueCode }: { contest: ContestDetailDto; ent
  * contest, whose entries are the boxes on its board (`SquaresBoard`).
  */
 export function EntryList({ contest, leagueCode }: { contest: ContestDetailDto; leagueCode: string }) {
-  const start = useStartEntry(contest, { leagueCode, testId: 'contest-board-empty-start-entry' });
   return (
     <SectionCard
       bare
@@ -148,9 +153,7 @@ export function EntryList({ contest, leagueCode }: { contest: ContestDetailDto; 
       testId="contest-board-entries-section"
       title={displayString('page.contests.listEntries')}
     >
-      {({ entries }) => (entries.length === 0
-        ? <EmptyState action={start} testId="contest-board-no-entries" title={displayString('page.contests.listNoEntriesYet')} />
-        : <div className="space-y-3" data-testid="contest-board-entries"><Rows contest={contest} entries={entries} leagueCode={leagueCode} /></div>)}
+      {({ entries }) => <Rows contest={contest} entries={entries} leagueCode={leagueCode} />}
     </SectionCard>
   );
 }

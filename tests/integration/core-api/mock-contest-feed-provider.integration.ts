@@ -25,7 +25,6 @@ import { heldHere } from '../../support/job-locks';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { finishEventSlots } from '../finish-slots';
-import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import {
   cleanupTestData,
   createTestUser,
@@ -899,8 +898,10 @@ describe('mock contest feed provider event-first verification', () => {
     const settleRunner = backgroundJobs.runWith({
       SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
       SYNC_EVENT_SCORES: { fetch: (payload, context) => eventSyncJobs.fetchScores(payload, context) },
-      SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
-      SETTLE_CONTEST: settleContestJobHandler(settlement),
+      SETTLE_SLOT_CONTESTS: {
+        list: (payload) => eventLifecycleService.listSlotContestsToSettle(payload),
+        item: (payload, item, context) => eventLifecycleService.settleSlotContest(payload, item, context),
+      },
     });
 
     await linkProviderGolfEvents(new Date('2026-04-01T00:00:00.000Z'), new Date('2026-06-30T23:59:59.999Z'));

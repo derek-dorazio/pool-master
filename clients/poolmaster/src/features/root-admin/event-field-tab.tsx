@@ -74,7 +74,7 @@ export function EventFieldTab() {
 
   return (
     <div className="space-y-6" data-testid="root-admin-event-field-tab">
-      <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} overview={overview} sportLeagueId={sportLeague?.id} />
+      <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} sportLeagueId={sportLeague?.id} />
 
       {teamSets.length > 1 ? (
         <FormField help="Each slot a tiered or budget contest can start at has its own tiers and prices." label="Tiers and prices for">

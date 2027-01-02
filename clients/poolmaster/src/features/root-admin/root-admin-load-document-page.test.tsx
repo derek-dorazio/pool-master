@@ -13,6 +13,7 @@ import { RootAdminLoadDocumentPage } from './root-admin-load-document-page';
 
 const mocks = vi.hoisted(() => ({
   getNewestProviderDocument: vi.fn(),
+  getSampleProviderDocument: vi.fn(),
   loadProviderDocument: vi.fn(),
 }));
 
@@ -31,7 +32,7 @@ function fileOf(content: string) {
   return new File([content], 'events.json', { type: 'application/json' });
 }
 
-function renderPage(search = '?sportLeagueId=league-1&kind=EVENTS') {
+function renderPage(search = '?sportLeagueId=league-1&kind=EVENTS&download=LAST_LOADED') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -120,7 +121,7 @@ describe('Load a document page', () => {
     });
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    renderPage('?sportLeagueId=league-1&kind=FIELD&sportEventId=event-1');
+    renderPage('?sportLeagueId=league-1&kind=FIELD&download=LAST_LOADED&sportEventId=event-1');
 
     expect(screen.getByTestId('root-admin-load-document-page')).toHaveTextContent('An admin\'s corrections and fills since that load are not in it.');
     await userEvent.click(screen.getByTestId('root-admin-load-document-download'));
@@ -180,6 +181,21 @@ describe('Load a document page', () => {
 
     expect(await screen.findByText('Nothing has been loaded for this yet.')).toBeInTheDocument();
     expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('downloads the sample for a sync nothing is loaded for yet, says what it is for, and never asks for a last loaded document', async () => {
+    mocks.getSampleProviderDocument.mockResolvedValue({ data: DOCUMENT });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sample'), revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderPage('?sportLeagueId=league-1&kind=EVENTS&download=SAMPLE');
+
+    expect(screen.getByTestId('root-admin-load-document-page')).toHaveTextContent('The sample shows the shape a document takes');
+    await userEvent.click(screen.getByTestId('root-admin-load-document-download'));
+
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(mocks.getSampleProviderDocument).toHaveBeenCalledWith(expect.objectContaining({ query: { sportLeagueId: 'league-1', kind: 'EVENTS' } }));
+    expect(mocks.getNewestProviderDocument).not.toHaveBeenCalled();
     click.mockRestore();
   });
 

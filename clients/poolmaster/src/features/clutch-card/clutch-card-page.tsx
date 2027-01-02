@@ -19,7 +19,7 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
  * concept's. With no card on the calendar it still tells the story and points to How to Play.
  */
 export function ClutchCardPage() {
-  const pagesQuery = useUpcomingEventPagesQuery(null, CLUTCH_CARD_PAGE_TYPE);
+  const pagesQuery = useUpcomingEventPagesQuery(CLUTCH_CARD_PAGE_TYPE);
   const scoringQuery = useEventPageScoringProfilesQuery(CLUTCH_CARD_PAGE_TYPE);
   const entries = calendarEntries(pagesQuery.data?.eventPages ?? []);
   const cardTypes = clutchCardTypes(scoringQuery.data?.scoringProfiles ?? []);

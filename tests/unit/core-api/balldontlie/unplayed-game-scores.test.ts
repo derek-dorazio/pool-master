@@ -1,3 +1,4 @@
+import { vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import type { z } from 'zod';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
@@ -5,7 +6,7 @@ import { nbaGameListSchema, type NbaGame } from '../../../../packages/core-api/s
 import { wnbaGameListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
 import { nhlGameListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
 import { mlbGameListSchema, type MlbGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-contract';
-import { ncaafGameListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
+import { ncaafGameSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import { NCAA_MEN, NCAA_WOMEN } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { toGameScoreUpdates } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping';
 import { toNbaPlayoffGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
@@ -22,14 +23,14 @@ import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ing
 const scheduled = CompetitionStatusState.SCHEDULED;
 
 const leagues: Array<[league: string, schema: z.ZodType, unplayedGame: Record<string, unknown>]> = [
-  ['NFL', NFL_GAMES_ENDPOINT.schema, { id: 1, status_state: scheduled, home_team_score: null, visitor_team_score: null }],
+  ['NFL', vendorListOf(NFL_GAMES_ENDPOINT.schema), { id: 1, status_state: scheduled, home_team_score: null, visitor_team_score: null }],
   ['NBA', nbaGameListSchema, { id: 1, status_state: scheduled, home_team_score: null, visitor_team_score: null }],
   ['WNBA', wnbaGameListSchema, { id: 1, status_state: scheduled, home_score: null, away_score: null }],
   ['NHL', nhlGameListSchema, { id: 1, status_state: scheduled, home_score: null, away_score: null }],
   ['MLB', mlbGameListSchema, { id: 1, status_state: scheduled, home_team_data: null, away_team_data: { runs: null } }],
-  ['NCAAF', ncaafGameListSchema, { id: 1, status_state: scheduled, home_score: null, away_score: null, period: null }],
-  ['NCAAB', NCAA_MEN.gameListSchema, { id: 1, status_state: scheduled, home_score: null, away_score: null, period: null }],
-  ['NCAAW', NCAA_WOMEN.gameListSchema, { id: 1, status_state: scheduled, home_score: null, away_score: null, period: null }],
+  ['NCAAF', vendorListOf(ncaafGameSchema), { id: 1, status_state: scheduled, home_score: null, away_score: null, period: null }],
+  ['NCAAB', vendorListOf(NCAA_MEN.gameSchema), { id: 1, status_state: scheduled, home_score: null, away_score: null, period: null }],
+  ['NCAAW', vendorListOf(NCAA_WOMEN.gameSchema), { id: 1, status_state: scheduled, home_score: null, away_score: null, period: null }],
 ];
 
 describe('A BALLDONTLIE games page holding a game not yet played', () => {

@@ -137,7 +137,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     const participants = resolveParticipants(detail);
 
     return {
-      failedRows: [],
+      failedRows: [], unreadGames: [],
       ...toSportEvent(this.providerCode, detail),
       participants: participants.map((contestant) =>
         toProviderParticipant(this.providerCode, detail.sport, contestant, detail.event.eventId),

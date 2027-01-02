@@ -1589,14 +1589,15 @@ export interface ContestRepository {
    */
   countCancellationReach(input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly Contest['status'][] }): Promise<{ pickContestCount: number; pickCount: number; squaresContestCount: number }>;
   /**
-   * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
-   * first: those covering it, but a contest played on one Game (squares), which goes live and
-   * settles with that Game. A finished slot's settle job fans out over them, in one read however
-   * many cover it. None for a slot that does not exist.
+   * The contests in any of these statuses that one Season slot runs (18.A), oldest first, each by
+   * id with its name: those covering it, but a contest played on one Game (squares), which goes
+   * live and settles with that Game. A finished slot's settle job lists them as its items (#4552),
+   * in one read however many cover it. None for a slot that does not exist.
+   * Don't use for: how many there are (`countCoveringSeasonSlot`).
    */
-  findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
+  findCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<{ id: string; name: string }[]>;
   /**
-   * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
+   * How many contests `findCoveringSeasonSlot` lists for the slot and statuses, and how many
    * leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
    * however many cover it.
    * Don't use for: the boards a field row's change moves (`countOnEvent`).
@@ -1609,7 +1610,7 @@ export interface ContestRepository {
    */
   countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
-   * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
+   * What finishing the slot reaches (#3300): `settles`, the contests `findCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
    * covered slot is already over, so they go final with it. Two counts, however many cover it.
    */

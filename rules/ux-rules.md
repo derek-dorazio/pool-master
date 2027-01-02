@@ -550,8 +550,11 @@ administration area (root admin included), reusing the same shared components.
    action that cannot be used now stays in the menu, muted and never faded, with its reason; the
    keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
    the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
-   empty words. A row that leaves a section card, or by a dialog the page draws, hands it to the
-   next or previous row the same way. A manage list's
+   empty words. A row that leaves a section card or an
+   `ExpandableRows` list, or by a dialog the page draws, hands it to the
+   next or previous row the same way. A button whose own action takes it away (a plan card's
+   "Move to Free" becomes "Your plan"), or one gone by the time the dialog it opened closes, hands
+   the keyboard to the card or section it stood in, never to another action. The shared pieces do all of this; a page does none. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
@@ -1098,7 +1101,7 @@ extra text answers:
 |---|---|---|---|
 | "How does this work?" | `HelpTip` | **?** right after a page title, section title or form label | Mouse hover, or Enter on its button; tap on a phone |
 | "Who or what is this?" | `DetailsPeek` | **i** right after one thing's name (entry, event, golfer, team, contest), or its status glyph; or a value itself, dotted underneath, such as a game's score opening that game's stats; or a board's cell itself, such as a squares box opening its holder | Mouse hover after a short delay, Enter on its button, or a tap |
-| "Show me the breakdown." | `ExpandableRow` | Chevron at the row's right end | Click or tap only; stays open |
+| "Show me the breakdown." | `ExpandableRow` (in `ExpandableRows` when rows can come and go) | Chevron at the row's right end | Click or tap only; stays open |
 | "You must know this now." | `Notice` | Its tone's mark (**i** for info, a warning triangle, a cross in a circle for danger, a tick for success), right above what it affects | Always visible |
 
 1. **No inline explainer text.** No sentence in a page, section or form body says

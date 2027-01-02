@@ -2,15 +2,14 @@ import { enumLabel } from '@poolmaster/contract/display-strings';
 import { Sport, ContestType, SlotKind, type RefusalOffer } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router';
+import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { FormatIllustration } from '@/features/contest-types/components';
 import { CreateContestPage } from './create-contest-page';
+import { createContestMenuQueryOptions } from './use-create-contest-menu-query';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { CreateContestSetUpResponse, SportEventRoundSlotDto } from '@/lib/api';
@@ -46,21 +45,14 @@ function queriesSlot(options: TemplateQuery, slotDefinitionId: string): boolean 
   return [options.query?.slotDefinitionIds ?? []].flat().includes(slotDefinitionId);
 }
 
-/** The drawing How to Play shows for a format, to compare the preview's picture against. */
-function formatPictureMarkup(contestType: ContestType) {
-  const host = document.createElement('div');
-  host.innerHTML = renderToStaticMarkup(<FormatIllustration contestType={contestType} />);
-  return host.firstElementChild?.innerHTML;
-}
-
 const {
   createContestMock,
   getEventMock,
   getLeagueByCodeMock,
-  getLeaguePlanUsageMock,
   listContestConfigTemplatesMock,
   listContestOfferingParticipantsMock,
   getCreateContestSetUpMock,
+  previewRosterPicksMock,
   listEventFieldTeamsMock,
   listEventRoundsMock,
   listEventSquaresGamesMock,
@@ -82,10 +74,10 @@ const {
     createContestMock: vi.fn(),
     getEventMock: vi.fn(),
     getLeagueByCodeMock: vi.fn(),
-    getLeaguePlanUsageMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
     listContestOfferingParticipantsMock: vi.fn(),
     getCreateContestSetUpMock: vi.fn(),
+    previewRosterPicksMock: vi.fn(),
     listEventFieldTeamsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
     listEventSquaresGamesMock: vi.fn(),
@@ -97,9 +89,9 @@ const {
 bindApiMocks({
   createContest: createContestMock,
   getCreateContestSetUp: getCreateContestSetUpMock,
+  previewRosterPicks: previewRosterPicksMock,
   getEvent: getEventMock,
   getLeagueByCode: getLeagueByCodeMock,
-  getLeaguePlanUsage: getLeaguePlanUsageMock,
   listContestConfigTemplateChoices: listContestConfigTemplatesMock,
   listContestOfferingParticipants: listContestOfferingParticipantsMock,
   listEventFieldTeams: listEventFieldTeamsMock,
@@ -158,28 +150,28 @@ function setUpPath(sportEventId: string, query = '') {
 function renderCreateContestPage(path = setUpPath('event-1')) {
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: {
-        retry: false,
-      },
+      // A failed read that follows its answers is asked again at once, without the browser's wait.
+      queries: { retry: false, retryDelay: 0 },
     },
   });
 
-  return render(
+  const router = createMemoryRouter([
+    { path: '/league/:leagueCode/admin/contests/new/:sportEventId', element: <CreateContestPage /> },
+    { path: '/league/:leagueCode/admin/contests/:contestId', element: <AdminContestDestination /> },
+  ], { initialEntries: [path] });
+  render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route element={<CreateContestPage />} path="/league/:leagueCode/admin/contests/new/:sportEventId" />
-          <Route element={<AdminContestDestination />} path="/league/:leagueCode/admin/contests/:contestId" />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { queryClient };
 }
 
 /** The golf reads, for a league on Platinum with no limit unless told otherwise. */
-function primeCommonMocks({ sportLeaguesPerYear = null, plan = 'PLATINUM' }: { sportLeaguesPerYear?: number | null; plan?: 'PRO' | 'PLATINUM' } = {}) {
+function primeCommonMocks({ changeRefusal = null, sportLeaguesPerYear = null, plan = 'PLATINUM' }: { changeRefusal?: 'LEAGUE_INACTIVE' | null; sportLeaguesPerYear?: number | null; plan?: 'PRO' | 'PLATINUM' } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
+      changeRefusal,
       league: {
         id: 'league-1',
         leagueCode: 'BIGDAWGS',
@@ -434,8 +426,35 @@ function submittedBody() {
 
 /** Create contest stays disabled while the chosen event's presets load, so a click waits for them. */
 async function submitOnceReady() {
-  await waitFor(() => expect(screen.getByTestId('create-contest-submit')).toBeEnabled());
-  fireEvent.click(screen.getByTestId('create-contest-submit'));
+  await waitFor(() => expect(screen.getByTestId('create-contest-save')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('create-contest-save'));
+}
+
+/** Each preset here by the key its template has, as its card is found: the card is named by the template's id. */
+const PRESET_IDS = {
+  'golf-tiered-pick-6': '11111111-1111-4111-8111-111111111111',
+  'golf-tiered-pick-12': '33333333-3333-4333-8333-333333333333',
+  'golf-budget-pick-6': '55555555-5555-4555-8555-555555555555',
+  'golf-random-draw-1': '66666666-6666-4666-8666-666666666666',
+  'golf-random-draw-3-best-2': '77777777-7777-4777-8777-777777777777',
+  'lpga-tiered-pick-6': '62400000-0000-4000-8000-000000000004',
+  'lpga-tiered-pick-12': '62400000-0000-4000-8000-000000000002',
+  'horse-racing-tiered-pick-3': '77777777-0000-4000-8000-000000000001',
+  'formula-1-budget-points': '62500000-0000-4000-8000-000000000011',
+  'formula-1-tiered-points': '62500000-0000-4000-8000-000000000012',
+  'ncaa-men-pick_em': BASKETBALL_PICK_EM_TEMPLATE_ID,
+  'ncaa-men-bracket': BASKETBALL_BRACKET_TEMPLATE_ID,
+  'ncaa-men-clutch_card': BASKETBALL_CLUTCH_CARD_TEMPLATE_ID,
+  'ncaa-men-bracket-doubling': '80200000-0000-4000-8000-0000000001125',
+  'ncaa-men-bracket-doubling-upset-bonus': '80200000-0000-4000-8000-0000000001137',
+  'nfl-pick-em-straight-up': '80200000-0000-4000-8000-000000000001',
+  'nfl-survivor': '80200000-0000-4000-8000-000000000002',
+  'nfl-tiered-doubling': '80200000-0000-4000-8000-000000000003',
+} as const;
+
+/** A preset's card. */
+function presetCard(templateKey: keyof typeof PRESET_IDS) {
+  return `contest-template-${PRESET_IDS[templateKey]}`;
 }
 
 /** Chooses a format once what the event offers lands, so the sections after it show. */
@@ -446,8 +465,8 @@ async function chooseFormat(contestType: ContestType) {
 /** Tiered chosen on the Masters: its default preset and the suggested name are set once the reads land. */
 async function waitForStartingChoices() {
   await chooseFormat(ContestType.TIERED);
-  await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked());
-  await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Tiered'));
+  await waitFor(() => expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveAttribute('aria-current', 'true'));
+  await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Tiered'));
 }
 
 describe('Commissioner tools › Contests › Create contest', () => {
@@ -470,11 +489,10 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     expect(await screen.findByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
     expect(await screen.findByTestId('create-contest-choose-format')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
-    expect(screen.queryByTestId('contest-template-golf-tiered-pick-6')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-name')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-members-will-see')).not.toBeInTheDocument();
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    expect(screen.getByTestId('contest-format-TIERED')).not.toHaveAttribute('aria-current');
+    expect(screen.queryByTestId(presetCard('golf-tiered-pick-6'))).not.toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-name')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-form')).not.toBeInTheDocument();
     expect(getCreateContestSetUpMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
   });
 
@@ -484,15 +502,34 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked());
-    expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
+    await waitFor(() => expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-TIERED')).toHaveAttribute('aria-current', 'true');
     expect(screen.queryByTestId('create-contest-choose-format')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toHaveTextContent('Select one from each tier, 4 count');
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Tiered'));
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
-      'Masters Tournament TieredPick 1 golfer from each of 6 tiers. The best 4 scores count. 1 entry per member.',
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveTextContent('Select one from each tier, 4 count');
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Tiered'));
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
+      'Members will see: Pick 1 golfer from each of 6 tiers. The best 4 scores count. 1 entry per member.',
     );
-    expect(screen.getByTestId('create-contest-submit')).toHaveTextContent('Create contest');
+    expect(screen.getByTestId('create-contest-save')).toHaveTextContent('Create contest');
+  });
+
+  it('previews the picks page from the rules as typed, unsaved, and goes back to the form as it was', async () => {
+    primeCommonMocks();
+    previewRosterPicksMock.mockResolvedValue({ data: { sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], pickCount: 0, isComplete: false, lineupSummary: null } });
+    renderCreateContestPage();
+    await waitForStartingChoices();
+    fireEvent.change(screen.getByTestId('create-contest-countedScores'), { target: { value: '3' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview contest entry' }));
+
+    const dialog = await screen.findByTestId('pick-preview-dialog');
+    await waitFor(() => expect(previewRosterPicksMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 } }) as unknown,
+    })));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('pick-preview-dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('3');
+    expect(createContestMock).not.toHaveBeenCalled();
   });
 
   it('keeps Preview contest entry off with the reason the API gives for the chosen format, though the rest of the setup is ready', async () => {
@@ -511,10 +548,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('create-contest-submit')).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
-    fireEvent.click(screen.getByTestId('pick-preview-unavailable'));
-    expect(await screen.findByTestId('pick-preview-unavailable-callout')).toHaveTextContent('You can preview the picks once every tier is filled.');
+    await waitFor(() => expect(screen.getByTestId('create-contest-save')).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Preview contest entry' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('You can preview the picks once every tier is filled.')).toBeInTheDocument();
   });
 
   it('tells the commissioner which championship year a contest on the event counts toward', async () => {
@@ -539,14 +575,14 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
   it('says the event could not load, in red with Try again, and shows it once Try again succeeds', async () => {
     primeCommonMocks();
-    const loadEvent = getEventMock.getMockImplementation();
-    getEventMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+    const loadEvent = getCreateContestSetUpMock.getMockImplementation();
+    getCreateContestSetUpMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderCreateContestPage();
 
     const error = await screen.findByTestId('create-contest-page-error');
     expect(error).toHaveTextContent("We couldn't load this event.");
-    if (loadEvent) getEventMock.mockImplementation(loadEvent);
+    if (loadEvent) getCreateContestSetUpMock.mockImplementation(loadEvent);
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
@@ -567,14 +603,14 @@ describe('Commissioner tools › Contests › Create contest', () => {
       });
       renderCreateContestPage();
       await waitForStartingChoices();
-      fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Office Masters' } });
+      fireEvent.change(screen.getByTestId('create-contest-name'), { target: { value: 'Office Masters' } });
 
       getCreateContestSetUpMock.mockClear();
       getCreateContestSetUpMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
       await act(() => vi.advanceTimersByTimeAsync(3_630_000));
       expect(getCreateContestSetUpMock.mock.calls.length).toBeGreaterThan(1);
       expect(screen.queryByTestId('create-contest-page-error')).not.toBeInTheDocument();
-      expect(screen.getByTestId('contest-name')).toHaveValue('Office Masters');
+      expect(screen.getByTestId('create-contest-name')).toHaveValue('Office Masters');
     } finally {
       vi.useRealTimers();
     }
@@ -601,43 +637,84 @@ describe('Commissioner tools › Contests › Create contest', () => {
     });
   });
 
+  it('has Create contest\'s menu read again after a contest is created, as its used marks have changed', async () => {
+    primeCommonMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-90' } } });
+    const { queryClient } = renderCreateContestPage();
+    queryClient.setQueryData(createContestMenuQueryOptions('league-1').queryKey, { yourLeagues: [], openingSportLeagueId: null, sports: [], years: [] });
+
+    await waitForStartingChoices();
+    await submitOnceReady();
+
+    expect(await screen.findByTestId('admin-contest-destination')).toBeInTheDocument();
+    expect(queryClient.getQueryState(createContestMenuQueryOptions('league-1').queryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('holds the whole form with the API\'s reason while the league takes no changes', async () => {
+    primeCommonMocks({ changeRefusal: 'LEAGUE_INACTIVE' });
+    renderCreateContestPage();
+
+    await chooseFormat(ContestType.TIERED);
+
+    const create = await screen.findByTestId('create-contest-save');
+    expect(create).toHaveAccessibleDescription(/This league is inactive/);
+    expect(screen.getByTestId('create-contest-name')).toBeDisabled();
+    fireEvent.click(create);
+    expect(createContestMock).not.toHaveBeenCalled();
+  });
+
+  it('says the rules could not load, and draws no form, when the chosen preset is no longer among the event\'s own', async () => {
+    primeCommonMocks();
+    renderCreateContestPage();
+    await screen.findByTestId('contest-format-TIERED');
+
+    // Retired after the page listed it.
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [] } });
+    await chooseFormat(ContestType.TIERED);
+
+    expect(await screen.findByText("We couldn't load this contest's setup.")).toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
+  });
+
   it('suggests the name and offers the tiers of the event its address names', async () => {
     primeCommonMocks();
 
     renderCreateContestPage(setUpPath('event-2'));
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('RBC Heritage Tiered'));
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('RBC Heritage Tiered'));
     expect(screen.getByText('5 tiers × 1 = 5 golfers per entry')).toBeInTheDocument();
     expect(getCreateContestSetUpMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sportEventId: 'event-2' } }));
   });
 
-  it('names the contest as the API suggests for the event and format, whatever preset, until the commissioner types their own', async () => {
+  it('names the contest as the API suggests for the event and format, whatever preset, and asks before another preset would drop a name the commissioner typed', async () => {
     primeCommonMocks();
 
     renderCreateContestPage();
 
     await waitForStartingChoices();
-    fireEvent.click(screen.getByTestId('contest-template-golf-tiered-pick-12'));
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-12')).toBeChecked());
-    expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Tiered');
+    fireEvent.click(screen.getByTestId(presetCard('golf-tiered-pick-12')));
+    await waitFor(() => expect(screen.getByTestId(presetCard('golf-tiered-pick-12'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Tiered');
 
-    fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Spring Major' } });
-    fireEvent.click(screen.getByTestId('contest-template-golf-tiered-pick-6'));
+    fireEvent.change(screen.getByTestId('create-contest-name'), { target: { value: 'Spring Major' } });
+    fireEvent.click(screen.getByTestId(presetCard('golf-tiered-pick-6')));
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked());
-    expect(screen.getByTestId('contest-name')).toHaveValue('Spring Major');
+    // Another preset is another form, so leaving what was typed is asked first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-12'))).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('create-contest-name')).toHaveValue('Spring Major');
   });
 
   it('starts on the template chosen on the contest types page, over the default, with its rules filled in', async () => {
     primeCommonMocks();
     renderCreateContestPage(setUpPath('event-1', '?template=33333333-3333-4333-8333-333333333333'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-12')).toBeChecked());
-    expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).not.toBeChecked();
-    expect(screen.getByTestId('contest-tiered-picks-per-tier')).toHaveValue(2);
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(8);
+    await waitFor(() => expect(screen.getByTestId(presetCard('golf-tiered-pick-12'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-TIERED')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).not.toHaveAttribute('aria-current');
+    expect(await screen.findByTestId('create-contest-picksPerTier')).toHaveValue('2');
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('8');
   });
 
   it('applies the pick-12 preset: two picks per tier on six tiers is twelve golfers, eight counting', async () => {
@@ -647,12 +724,12 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     await waitForStartingChoices();
-    const pick12 = screen.getByTestId('contest-template-golf-tiered-pick-12');
+    const pick12 = screen.getByTestId(presetCard('golf-tiered-pick-12'));
     expect(pick12).toHaveTextContent('Select two from each tier, 8 count');
     fireEvent.click(pick12);
 
-    expect(screen.getByTestId('contest-tiered-picks-per-tier')).toHaveValue(2);
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(8);
+    expect(screen.getByTestId('create-contest-picksPerTier')).toHaveValue('2');
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('8');
     expect(screen.getByText('6 tiers × 2 = 12 golfers per entry')).toBeInTheDocument();
 
     await submitOnceReady();
@@ -671,12 +748,11 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     await waitForStartingChoices();
-    fireEvent.change(screen.getByTestId('contest-tiered-counted-scores'), { target: { value: '5' } });
-    fireEvent.click(screen.getByTestId('contest-max-entries-unlimited'));
+    fireEvent.change(screen.getByTestId('create-contest-countedScores'), { target: { value: '5' } });
+    fireEvent.change(screen.getByTestId('create-contest-maxEntriesPerSquad'), { target: { value: '' } });
 
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked();
-    expect(screen.queryByTestId('contest-template-custom')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent('The best 5 scores count. No limit on entries per member.');
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent('The best 5 scores count. No limit on entries per member.');
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -691,9 +767,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     await waitForStartingChoices();
     expect(screen.getByText('6 tiers × 1 = 6 golfers per entry')).toBeInTheDocument();
-    fireEvent.change(screen.getByTestId('contest-tiered-picks-per-tier'), { target: { value: '2' } });
+    fireEvent.change(screen.getByTestId('create-contest-picksPerTier'), { target: { value: '2' } });
 
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(8);
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('8');
     expect(screen.getByText('6 tiers × 2 = 12 golfers per entry')).toBeInTheDocument();
   });
 
@@ -707,7 +783,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     getCreateContestSetUpMock.mockResolvedValue({ data: {
       ...SET_UP_ANSWERED,
-      contestTypes: [setUpTypeFixture('TIERED', [setUpPresetFixture({ id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' }, [setUpStartFixture(event, 'TIERED')])])],
+      contestTypes: [setUpTypeFixture('TIERED', [setUpPresetFixture({ id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' }, [setUpStartFixture(event, 'TIERED', { tierSet: { tierCount: 6, tieredRosterChoices: tiersOfEight(6) } })])])],
       event: setUpEventFixture(event.id, undefined, { name: event.name }),
     } });
 
@@ -741,33 +817,21 @@ describe('Commissioner tools › Contests › Create contest', () => {
     });
 
     await screen.findByText('6 tiers × 2 = 12 golfers per entry');
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(10);
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('10');
   });
 
-  it('keeps Create contest disabled and says why while the rules are incomplete or out of range', async () => {
+  it('refuses rules that are incomplete or out of range when Create is pressed, each on its field, sending nothing', async () => {
     primeCommonMocks();
 
     renderCreateContestPage();
 
     await waitForStartingChoices();
-    await waitFor(() => expect(screen.getByTestId('create-contest-submit')).toBeEnabled());
-
-    fireEvent.change(screen.getByTestId('contest-tiered-picks-per-tier'), { target: { value: '' } });
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
-    expect(screen.getByTestId('contest-rules-error')).toHaveTextContent('Picks per tier must be between 1 and 8.');
     // The event's smallest tier holds 8, so a ninth pick from each is refused before it is sent.
-    fireEvent.change(screen.getByTestId('contest-tiered-picks-per-tier'), { target: { value: '9' } });
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
-    expect(screen.getByTestId('contest-rules-error')).toHaveTextContent('Picks per tier must be between 1 and 8.');
-
-    fireEvent.change(screen.getByTestId('contest-tiered-picks-per-tier'), { target: { value: '1' } });
-    fireEvent.change(screen.getByTestId('contest-tiered-counted-scores'), { target: { value: '7' } });
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
-    expect(screen.getByTestId('contest-rules-error')).toHaveTextContent('Scores that count must be between 1 and the 6 golfers picked.');
-    expect(screen.queryByTestId('contest-members-will-see')).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByTestId('contest-tiered-counted-scores'), { target: { value: '6' } });
-    expect(screen.getByTestId('create-contest-submit')).toBeEnabled();
+    for (const [picks, refusal] of [['', 'Picks per tier is required.'], ['9', 'Picks per tier must be at most 8.']]) {
+      fireEvent.change(screen.getByTestId('create-contest-picksPerTier'), { target: { value: picks } });
+      await submitOnceReady();
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+    }
     expect(createContestMock).not.toHaveBeenCalled();
   });
 
@@ -777,7 +841,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     await waitForStartingChoices();
-    fireEvent.change(screen.getByTestId('contest-name'), { target: { value: '  ' } });
+    fireEvent.change(screen.getByTestId('create-contest-name'), { target: { value: '  ' } });
     await submitOnceReady();
 
     expect(await screen.findByText('Contest name is required.')).toBeInTheDocument();
@@ -817,19 +881,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.queryByTestId('contest-format-TIERED')).not.toBeInTheDocument();
   });
 
-  it('leads the "Members will see" preview with the chosen format\'s picture, and swaps it when the format changes', async () => {
-    primeBasketballMocks([basketballEvent({ id: 'week-1', name: 'Week 1', rounds: 1 })]);
-    renderCreateContestPage(setUpPath('week-1'));
-
-    await chooseFormat(ContestType.PICK_EM);
-    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-pick_em')).toBeChecked());
-    const before = (await screen.findByTestId('contest-members-will-see-picture')).innerHTML;
-    fireEvent.click(screen.getByTestId('contest-format-BRACKET'));
-
-    await waitFor(() => expect(screen.getByTestId('contest-members-will-see-picture').innerHTML).toBe(formatPictureMarkup(ContestType.BRACKET)));
-    expect(before).not.toBe(formatPictureMarkup(ContestType.BRACKET));
-  });
-
   it('creates a confidence pick\'em on its first week with the mode chosen and the points for a correct pick typed within the API\'s bounds, sent with its setup\'s pick basis', async () => {
     primeBasketballMocks([basketballEvent({ id: 'week-1', name: 'Week 1', rounds: 1 })]);
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-pick-em' } } });
@@ -837,18 +888,15 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     await chooseFormat(ContestType.PICK_EM);
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-pick_em')).toBeChecked());
-    expect(await screen.findByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
+    await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-pick_em'))).toHaveAttribute('aria-current', 'true'));
+    expect(await screen.findByTestId('create-contest-mode-STRAIGHT_UP')).toBeChecked();
     // The setup's points start the form, within the bounds the API sends.
-    const points = screen.getByTestId('contest-scoring-points-per-correct-pick');
-    expect(points).toHaveValue(1);
-    expect(points).toHaveAttribute('min', String(SCORING_BOUNDS.pointsPerWin.min));
-    expect(points).toHaveAttribute('max', String(SCORING_BOUNDS.pointsPerWin.max));
-    expect(screen.queryByTestId('contest-scoring-points-per-win')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('contest-pick-em-mode-CONFIDENCE'));
+    const points = screen.getByTestId('create-contest-pointsPerWin');
+    expect(points).toHaveValue('1');
+    fireEvent.click(screen.getByTestId('create-contest-mode-CONFIDENCE'));
     fireEvent.change(points, { target: { value: '2' } });
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Week 1 Pick’em'));
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent('Pick the winner of every game, then rank each week’s picks by confidence. A correct pick scores 2 points times its confidence rank.');
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Week 1 Pick’em'));
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent('Pick the winner of every game, then rank each week’s picks by confidence. A correct pick scores 2 points times its confidence rank.');
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -873,10 +921,11 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage(setUpPath('week-1'));
 
     await chooseFormat(ContestType.PICK_EM);
-    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-pick_em')).toBeChecked());
-    fireEvent.change(screen.getByTestId('contest-scoring-points-per-correct-pick'), { target: { value: '0' } });
+    await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-pick_em'))).toHaveAttribute('aria-current', 'true'));
+    fireEvent.change(await screen.findByTestId('create-contest-pointsPerWin'), { target: { value: '0' } });
+    await submitOnceReady();
 
-    expect(await screen.findByTestId('contest-scoring-error')).toHaveTextContent('Points for a correct pick must be a whole number in range.');
+    expect(await screen.findByText('Points for a correct pick must be at least 1.')).toBeInTheDocument();
     expect(createContestMock).not.toHaveBeenCalled();
   });
 
@@ -887,15 +936,14 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     expect(await screen.findByTestId('contest-format-BRACKET')).toHaveTextContent('Bracket');
     await chooseFormat(ContestType.BRACKET);
-    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-bracket')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-bracket'))).toHaveAttribute('aria-current', 'true'));
 
-    expect(await screen.findByTestId('contest-bracket-rules')).toBeInTheDocument();
-    expect(screen.getByText('Points for a correct pick')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Points for a correct pick')).toBeInTheDocument();
     // The template's settings start the form; the points typed over them are sent.
-    expect(screen.getByTestId('contest-scoring-round-multiplier')).toHaveValue(2);
-    fireEvent.change(screen.getByTestId('contest-scoring-points-per-win'), { target: { value: '10' } });
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('March Madness Bracket'));
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
+    expect(screen.getByTestId('create-contest-roundMultiplier')).toHaveValue('2');
+    fireEvent.change(screen.getByTestId('create-contest-pointsPerWin'), { target: { value: '10' } });
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('March Madness Bracket'));
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
       'Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final. A win scores 10 points in the first round, doubled each round after. 1 entry per member.',
     );
     await submitOnceReady();
@@ -937,8 +985,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage(setUpPath('bb-1'));
 
     await chooseFormat(ContestType.CLUTCH_CARD);
-    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-clutch_card')).toBeChecked());
-    await waitFor(() => expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(5));
+    await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-clutch_card'))).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('5'));
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -955,7 +1003,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(await screen.findByTestId('create-contest-no-formats')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-format-BRACKET')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-format-PICK_EM')).not.toBeInTheDocument();
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
   });
 
   describe('bracket setups', () => {
@@ -989,8 +1037,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
       await chooseFormat(ContestType.BRACKET);
 
-      await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-bracket-doubling')).toBeChecked());
-      expect(screen.getByTestId('contest-template-ncaa-men-bracket-doubling-upset-bonus')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-bracket-doubling'))).toHaveAttribute('aria-current', 'true'));
+      expect(screen.getByTestId(presetCard('ncaa-men-bracket-doubling-upset-bonus'))).toBeInTheDocument();
       expect(screen.queryByTestId('contest-rules-error')).not.toBeInTheDocument();
     });
 
@@ -998,9 +1046,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
       primeBasketballMocks([basketballEvent({ rounds: 6 })], TOURNAMENT_ROUND_SLOTS, BRACKET_TEMPLATES);
       renderCreateContestPage(setUpPath('bb-1', `?template=${BRACKET_TEMPLATES[1].id}`));
 
-      await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-bracket-doubling-upset-bonus')).toBeChecked());
-      expect(screen.getByTestId('contest-format-BRACKET')).toBeChecked();
-      expect(screen.getByTestId('contest-template-ncaa-men-bracket-doubling')).not.toBeChecked();
+      await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-bracket-doubling-upset-bonus'))).toHaveAttribute('aria-current', 'true'));
+      expect(screen.getByTestId('contest-format-BRACKET')).toHaveAttribute('aria-current', 'true');
+      expect(screen.getByTestId(presetCard('ncaa-men-bracket-doubling'))).not.toHaveAttribute('aria-current');
     });
   });
 
@@ -1008,8 +1056,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     primeCommonMocks();
     renderCreateContestPage(setUpPath('event-2', '?format=TIERED'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked());
-    expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
+    await waitFor(() => expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-TIERED')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('heading', { name: 'RBC Heritage' })).toBeInTheDocument();
   });
 
@@ -1018,7 +1066,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage(setUpPath('event-1', '?format=BRACKET'));
 
     expect(await screen.findByTestId('create-contest-choose-format')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
+    expect(screen.getByTestId('contest-format-TIERED')).not.toHaveAttribute('aria-current');
   });
 
   it('leaves the format to the commissioner, then starts on the usual default, when the template asked for is not one the event offers', async () => {
@@ -1027,7 +1075,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     expect(await screen.findByTestId('create-contest-choose-format')).toBeInTheDocument();
     await waitForStartingChoices();
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-12')).not.toBeChecked();
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-12'))).not.toHaveAttribute('aria-current');
   });
 
   it('says the event has started, so no contest can be made on it, when the server finds it started after the page listed it', async () => {
@@ -1063,7 +1111,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     let armed = false;
     let pressed = false;
     const pressOnceEnabled = new MutationObserver(() => {
-      const submit = screen.queryByTestId('create-contest-submit');
+      const submit = screen.queryByTestId('create-contest-save');
       if (armed && !pressed && submit instanceof HTMLButtonElement && !submit.disabled) {
         pressed = true;
         fireEvent.click(submit);
@@ -1094,7 +1142,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage(setUpPath('bb-1'));
 
     await chooseFormat(ContestType.BRACKET);
-    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-bracket')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId(presetCard('ncaa-men-bracket'))).toHaveAttribute('aria-current', 'true'));
     await submitOnceReady();
 
     expect(await screen.findByText(/can’t be filled in as a bracket yet/)).toBeInTheDocument();
@@ -1112,7 +1160,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     expect(await screen.findByTestId('create-contest-no-formats')).toHaveTextContent('No contest can be set up on this event yet.');
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
     expect(screen.queryByTestId('create-contest-choose-format')).not.toBeInTheDocument();
     // Its header says when it starts: an event whose field is not in has not started.
     expect(screen.getByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
@@ -1132,8 +1180,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage(setUpPath(draft.id));
 
     const tiered = await screen.findByTestId('contest-format-TIERED');
-    expect(tiered).toBeDisabled();
-    expect(tiered).toHaveTextContent(`Not yet: ${enumLabel('ContestOpeningReason', 'EVENT_NOT_RELEASED')}`);
+    expect(tiered).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('contest-format-TIERED-refused')).toHaveTextContent(enumLabel('ContestOpeningReason', 'EVENT_NOT_RELEASED'));
     expect(screen.getByRole('heading', { name: 'The Open Championship' })).toBeInTheDocument();
     expect(screen.queryByTestId('create-contest-page-error')).not.toBeInTheDocument();
     expect(getEventMock).not.toHaveBeenCalled();
@@ -1150,8 +1198,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage(setUpPath('bb-1'));
 
     const bracket = await screen.findByTestId('contest-format-BRACKET');
-    expect(bracket).toBeDisabled();
-    expect(bracket).toHaveTextContent(`Not yet: ${enumLabel('ContestOpeningReason', 'BRACKET_NOT_SET')}`);
+    expect(bracket).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('contest-format-BRACKET-refused')).toHaveTextContent(enumLabel('ContestOpeningReason', 'BRACKET_NOT_SET'));
     fireEvent.click(bracket);
     expect(screen.getByTestId('create-contest-choose-format')).toBeInTheDocument();
   });
@@ -1165,9 +1213,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     });
     renderCreateContestPage();
 
-    expect(await screen.findByTestId('contest-format-TIERED-running')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-running');
+    expect(await screen.findByTestId('contest-format-TIERED-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-running');
     // A link inside the card's button would be a control inside a control: it sits beside the card.
-    expect(screen.getByTestId('contest-format-TIERED')).not.toContainElement(screen.getByTestId('contest-format-TIERED-running'));
+    expect(screen.getByTestId('contest-format-TIERED')).not.toContainElement(screen.getByTestId('contest-format-TIERED-link'));
   });
 });
 
@@ -1234,11 +1282,10 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     renderCreateContestPage();
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-template-lpga-tiered-pick-12')).toBeChecked());
-    const queries = templateQueries();
-    expect(queries).toContainEqual(expect.objectContaining({ sportLeagueId: LPGA_LEAGUE_ID, slotDefinitionIds: sportSlotId('GOLF') }));
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).not.toBeChecked();
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(8);
+    await waitFor(() => expect(screen.getByTestId(presetCard('lpga-tiered-pick-12'))).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(templateQueries()).toContainEqual(expect.objectContaining({ sportLeagueId: LPGA_LEAGUE_ID, slotDefinitionIds: sportSlotId('GOLF') })));
+    expect(screen.getByTestId(presetCard('lpga-tiered-pick-6'))).not.toHaveAttribute('aria-current');
+    expect(await screen.findByTestId('create-contest-countedScores')).toHaveValue('8');
   });
 
   it('starts on the league\'s first preset when it has no default, and never on another league\'s copy of it', async () => {
@@ -1247,10 +1294,10 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     renderCreateContestPage();
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked());
-    expect(screen.getByTestId('contest-template-lpga-tiered-pick-12')).not.toBeChecked();
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(4);
-    expect(screen.getAllByTestId('contest-template-golf-tiered-pick-6')).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId(presetCard('lpga-tiered-pick-6'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId(presetCard('lpga-tiered-pick-12'))).not.toHaveAttribute('aria-current');
+    expect(await screen.findByTestId('create-contest-countedScores')).toHaveValue('4');
+    expect(screen.getAllByTestId(presetCard('lpga-tiered-pick-6'))).toHaveLength(1);
   });
 });
 
@@ -1296,10 +1343,10 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
 
     await waitForStartingChoices();
     const budget = screen.getByTestId('contest-format-BUDGET_PICK');
-    expect(budget).toBeDisabled();
-    expect(budget).toHaveTextContent('Not yet: Waiting for the field to be priced');
+    expect(budget).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('contest-format-BUDGET_PICK-refused')).toHaveTextContent('Waiting for the field to be priced');
     fireEvent.click(budget);
-    expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
+    expect(screen.getByTestId('contest-format-TIERED')).toHaveAttribute('aria-current', 'true');
   });
 
   it('switches to Budget with its default preset, shows the event\'s cap read-only, and creates budget rules', async () => {
@@ -1311,19 +1358,19 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     await waitForStartingChoices();
     fireEvent.click(screen.getByTestId('contest-format-BUDGET_PICK'));
 
-    expect(screen.getByTestId('contest-format-BUDGET_PICK')).toBeChecked();
-    expect(screen.getByTestId('contest-template-golf-budget-pick-6')).toBeChecked();
-    expect(screen.queryByTestId('contest-template-golf-tiered-pick-6')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-budget-roster-size')).toHaveValue(6);
-    expect(screen.getByTestId('contest-budget-counted-scores')).toHaveValue(4);
-    expect(screen.getByTestId('contest-budget-salary-cap')).toHaveTextContent('$50,000 salary cap');
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Budget'));
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
+    expect(screen.getByTestId('contest-format-BUDGET_PICK')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId(presetCard('golf-budget-pick-6'))).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByTestId(presetCard('golf-tiered-pick-6'))).not.toBeInTheDocument();
+    expect(screen.getByTestId('create-contest-rosterSize')).toHaveValue('6');
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('4');
+    expect(screen.getByText(/\$50,000 salary cap/, { selector: '#create-contest-rosterSize-helper' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Budget'));
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
       'Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count. 1 entry per member.',
     );
 
-    fireEvent.change(screen.getByTestId('contest-budget-roster-size'), { target: { value: '5' } });
-    expect(screen.getByTestId('contest-template-golf-budget-pick-6')).toBeChecked();
+    fireEvent.change(screen.getByTestId('create-contest-rosterSize'), { target: { value: '5' } });
+    expect(screen.getByTestId(presetCard('golf-budget-pick-6'))).toHaveAttribute('aria-current', 'true');
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -1429,7 +1476,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     renderCreateContestPage();
 
     await chooseFormat(ContestType.RANDOM_DRAW);
-    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toHaveAttribute('aria-current', 'true');
 
     // The page asks for the event's presets once the event is chosen; the rules wait for them.
     await waitFor(() => expect(held.release).toBeDefined());
@@ -1437,10 +1484,10 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     expect(screen.queryByLabelText('Golfers per entry')).not.toBeInTheDocument();
     await act(async () => { held.release?.(); await Promise.resolve(); });
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-golf-random-draw-1')).toBeChecked());
-    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
-    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
-    expect(screen.getByLabelText('Golfers per entry')).toHaveValue(1);
+    await waitFor(() => expect(screen.getByTestId(presetCard('golf-random-draw-1'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('contest-format-TIERED')).not.toHaveAttribute('aria-current');
+    expect(screen.getByLabelText('Golfers per entry')).toHaveValue('1');
   });
 
   it('switches to Sweepstakes with its presets, and creates sweepstakes rules with golfers dealt per entry', async () => {
@@ -1453,16 +1500,16 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     fireEvent.click(screen.getByTestId('contest-format-RANDOM_DRAW'));
 
     expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toHaveTextContent(enumLabel('ContestType', ContestType.RANDOM_DRAW));
-    expect(screen.getByTestId('contest-template-golf-random-draw-1')).toBeChecked();
-    expect(screen.getByTestId('contest-template-golf-random-draw-1')).toHaveTextContent('Draw 1 golfer each');
-    expect(screen.getByTestId('contest-template-golf-random-draw-3-best-2')).toHaveTextContent('Draw 3 golfers each, 2 count');
-    expect(screen.getByLabelText('Golfers per entry')).toHaveValue(1);
+    expect(screen.getByTestId(presetCard('golf-random-draw-1'))).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId(presetCard('golf-random-draw-1'))).toHaveTextContent('Draw 1 golfer each');
+    expect(screen.getByTestId(presetCard('golf-random-draw-3-best-2'))).toHaveTextContent('Draw 3 golfers each, 2 count');
+    expect(screen.getByLabelText('Golfers per entry')).toHaveValue('1');
 
-    fireEvent.click(screen.getByTestId('contest-template-golf-random-draw-3-best-2'));
-    expect(screen.getByLabelText('Golfers per entry')).toHaveValue(3);
-    expect(screen.getByLabelText('Scores that count')).toHaveValue(2);
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Sweepstakes'));
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
+    fireEvent.click(screen.getByTestId(presetCard('golf-random-draw-3-best-2')));
+    expect(screen.getByLabelText('Golfers per entry')).toHaveValue('3');
+    expect(screen.getByLabelText('Scores that count')).toHaveValue('2');
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Sweepstakes'));
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
       'The draw deals each entry 3 golfers at random. The best 2 scores count. 1 entry per member.',
     );
 
@@ -1479,17 +1526,18 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     });
   });
 
-  it('keeps Create contest disabled and says why when more scores count than the draw deals each entry', async () => {
+  it('says what to change when the API refuses more scores counting than the draw deals each entry', async () => {
     await primeDrawMocks();
+    createContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_DRAW_FIELD_OUT_OF_RANGE', kind: 'VALIDATION', message: 'countedScores (2) cannot exceed 1.' } }, status: 422 });
 
     renderCreateContestPage();
 
     await waitForStartingChoices();
     fireEvent.click(screen.getByTestId('contest-format-RANDOM_DRAW'));
     fireEvent.change(screen.getByLabelText('Scores that count'), { target: { value: '2' } });
+    await submitOnceReady();
 
-    expect(screen.getByTestId('contest-rules-error')).toHaveTextContent('Scores that count must be between 1 and the 1 golfer dealt.');
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    expect(await screen.findByText('More scores count than the draw deals each entry. Lower Scores that count, or deal more per entry.')).toBeInTheDocument();
   });
 });
 
@@ -1552,7 +1600,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     renderCreateContestPage();
 
     await waitForStartingChoices();
-    expect(screen.queryByTestId('contest-scoring-place-points')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-placePoints')).not.toBeInTheDocument();
   });
 
   it('starts a race from its preset\'s place points, and sends them as the contest\'s scoring', async () => {
@@ -1562,14 +1610,14 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     renderCreateContestPage(setUpPath('race-1'));
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-template-horse-racing-tiered-pick-3')).toBeChecked());
-    expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1');
-    expect(screen.getByTestId('contest-scoring-did-not-finish-points')).toHaveValue(0);
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
+    await waitFor(() => expect(screen.getByTestId(presetCard('horse-racing-tiered-pick-3'))).toHaveAttribute('aria-current', 'true'));
+    expect(await screen.findByTestId('create-contest-placePoints')).toHaveValue('5, 3, 1');
+    expect(screen.getByTestId('create-contest-didNotFinishPoints')).toHaveValue('0');
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
       'Pick 1 horse from each of 3 tiers. Every score counts. Points by finishing place: 5, 3, 1. 1 entry per member.',
     );
 
-    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: '10, 6, 4, 2' } });
+    fireEvent.change(screen.getByTestId('create-contest-placePoints'), { target: { value: '10, 6, 4, 2' } });
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -1592,7 +1640,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     });
   });
 
-  it('sends place points that rise and shows the API\'s refusal on the scoring settings, while a list that is not numbers stays the form\'s own refusal', async () => {
+  it('sends place points that rise and shows that the API refused them, while a list that is not numbers stays the form\'s own refusal', async () => {
     primeRacingMocks();
     createContestMock.mockResolvedValue({
       error: { error: { code: 'FST_ERR_VALIDATION', kind: 'INVALID_REQUEST', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
@@ -1601,20 +1649,19 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     renderCreateContestPage(setUpPath('race-1'));
 
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1'));
+    await waitFor(() => expect(screen.getByTestId('create-contest-placePoints')).toHaveValue('5, 3, 1'));
 
-    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: '3, 5, 1' } });
-    expect(screen.queryByTestId('contest-scoring-error')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('create-contest-placePoints'), { target: { value: '3, 5, 1' } });
     await submitOnceReady();
 
-    expect(await screen.findByTestId('contest-scoring-error')).toHaveTextContent(
-      'A better finishing place cannot score fewer points than a worse one.',
+    expect(await screen.findByTestId('create-contest-message')).toHaveTextContent(
+      'Where a contest scores by finishing place, a better place cannot score fewer points than a worse one.',
     );
-    // Said once, on the settings, not again at the top of the page.
-    expect(screen.getAllByText('A better finishing place cannot score fewer points than a worse one.')).toHaveLength(1);
 
-    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: 'win, place' } });
-    expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent('Enter the points for each place as whole numbers');
+    fireEvent.change(screen.getByTestId('create-contest-placePoints'), { target: { value: 'win, place' } });
+    await submitOnceReady();
+    expect(await screen.findByText('win is not a whole number.')).toBeInTheDocument();
+    expect(createContestMock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1698,12 +1745,12 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     renderCreateContestPage(setUpPath('f1-race-1'));
 
     await chooseFormat(ContestType.BUDGET_PICK);
-    await waitFor(() => expect(screen.getByTestId('contest-template-formula-1-budget-points')).toBeChecked());
-    expect(screen.getByTestId('contest-format-BUDGET_PICK')).toBeChecked();
-    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
-    expect(screen.getByTestId('contest-budget-roster-size')).toHaveValue(5);
-    expect(screen.getByTestId('contest-budget-counted-scores')).toHaveValue(5);
-    expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
+    await waitFor(() => expect(screen.getByTestId(presetCard('formula-1-budget-points'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-BUDGET_PICK')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('contest-format-TIERED')).not.toHaveAttribute('aria-current');
+    expect(await screen.findByTestId('create-contest-rosterSize')).toHaveValue('5');
+    expect(screen.getByTestId('create-contest-countedScores')).toHaveValue('5');
+    expect(screen.getByTestId('create-contest-placePoints')).toHaveValue('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
 
     await submitOnceReady();
 
@@ -1721,10 +1768,10 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
 
     renderCreateContestPage(setUpPath('f1-race-1'));
 
-    expect(await screen.findByTestId('contest-format-BUDGET_PICK')).toBeDisabled();
+    expect(await screen.findByTestId('contest-format-BUDGET_PICK')).toHaveAttribute('aria-disabled', 'true');
     await chooseFormat(ContestType.TIERED);
-    await waitFor(() => expect(screen.getByTestId('contest-template-formula-1-tiered-points')).toBeChecked());
-    expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(4);
+    await waitFor(() => expect(screen.getByTestId(presetCard('formula-1-tiered-points'))).toHaveAttribute('aria-current', 'true'));
+    expect(await screen.findByTestId('create-contest-countedScores')).toHaveValue('4');
   });
 
 });
@@ -1769,7 +1816,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       ? Promise.resolve({ data: { templates: [NFL_SQUARES_TEMPLATE] } })
       : golfTemplates?.(options) ?? Promise.resolve({ data: { templates: [] } })));
     // The API's squares Game choices (#2050), the Super Bowl's first and the default; a played game is not one.
-    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber, isNeutralSite: match.isNeutralSite,
+    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: match.id === 'game-sb' ? '91000000-0000-4000-8000-000000000001' : '91000000-0000-4000-8000-000000000002', gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber, isNeutralSite: match.isNeutralSite,
       sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
     listEventSquaresGamesMock.mockResolvedValue({
       data: {
@@ -1777,7 +1824,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
           choice(game({ id: 'game-sb', roundNumber: 4, matchNumber: 1, isNeutralSite: true, scheduledDate: '2099-02-07T23:30:00.000Z', advancesTo: null })),
           choice(game({ id: 'game-afc', roundNumber: 3, matchNumber: 1, scheduledDate: '2099-01-25T20:00:00.000Z', home: 'field-chiefs', away: 'field-bills' })),
         ],
-        defaultSportEventRoundMatchGameId: 'game-sb-g1',
+        defaultSportEventRoundMatchGameId: '91000000-0000-4000-8000-000000000001',
       },
     });
     listEventFieldTeamsMock.mockResolvedValue({
@@ -1822,23 +1869,12 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(screen.getByTestId('contest-squares-games-loading')).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-squares-game')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-sportEventRoundMatchGameId')).not.toBeInTheDocument();
 
     releaseRounds();
 
-    const picker = await screen.findByTestId('contest-squares-game');
+    const picker = await screen.findByTestId('create-contest-sportEventRoundMatchGameId');
     expect(within(picker).getAllByRole('option')[0]).toHaveTextContent('Super Bowl · To be decided vs To be decided');
-  });
-
-  it('names the squares games\' rounds "Round N" when the event\'s rounds cannot be read, rather than loading for ever', async () => {
-    primeFootballMocks();
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'rounds unavailable' } } });
-    renderCreateContestPage(setUpPath('nfl-playoffs'));
-
-    await chooseFormat(ContestType.SQUARES);
-
-    const picker = await screen.findByTestId('contest-squares-game');
-    expect(within(picker).getAllByRole('option')[0]).toHaveTextContent('Round 4 · To be decided vs To be decided');
   });
 
   const NFL_SQUARES_TEMPLATE = {
@@ -1867,18 +1903,18 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
     await chooseFormat(ContestType.SQUARES);
 
-    const picker = await screen.findByTestId('contest-squares-game');
+    const picker = await screen.findByTestId('create-contest-sportEventRoundMatchGameId');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([
       expect.stringContaining('Super Bowl · To be decided vs To be decided'),
       expect.stringContaining('Conference Championship · Buffalo Bills @ Kansas City Chiefs'),
     ]);
-    await waitFor(() => expect(picker).toHaveValue('game-sb-g1'));
-    expect(screen.getByTestId('contest-squares-boxes-per-entry')).toHaveValue(10);
-    expect(screen.getByTestId('contest-fixed-entry-limit')).toHaveTextContent('One entry per member');
-    expect(screen.queryByTestId('contest-max-entries')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-scoring-points-per-win')).not.toBeInTheDocument();
+    await waitFor(() => expect(picker).toHaveValue('91000000-0000-4000-8000-000000000001'));
+    expect(screen.getByTestId('create-contest-maxSquaresPerEntry')).toHaveValue('10');
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent('1 entry per member');
+    expect(screen.queryByTestId('create-contest-maxEntriesPerSquad')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-pointsPerWin')).not.toBeInTheDocument();
 
-    fireEvent.change(picker, { target: { value: 'game-afc-g1' } });
+    fireEvent.change(picker, { target: { value: '91000000-0000-4000-8000-000000000002' } });
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -1886,7 +1922,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       sportEventIds: ['nfl-playoffs'],
       startingSlotId: 'season-slot-nfl-playoffs',
       contestType: 'SQUARES',
-      sportEventRoundMatchGameId: 'game-afc-g1',
+      sportEventRoundMatchGameId: '91000000-0000-4000-8000-000000000002',
       templateId: NFL_SQUARES_TEMPLATE.id,
       configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
     });
@@ -1917,11 +1953,11 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(screen.getByTestId('contest-covers-slot-conference')).not.toContainElement(count);
     // The Super Bowl's teams are not known yet, so it says no number.
     expect(screen.queryByTestId('contest-covers-slot-super-bowl-count')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Conference Championship Squares'));
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Conference Championship Squares'));
 
     fireEvent.click(screen.getByTestId('contest-covers-slot-super-bowl'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Super Bowl Squares'));
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Super Bowl Squares'));
     await submitOnceReady();
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toMatchObject({ name: 'Super Bowl Squares', sportEventIds: ['nfl-playoffs'], startingSlotId: 'slot-super-bowl', templateId: NFL_SQUARES_TEMPLATE.id });
@@ -1941,9 +1977,20 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     } });
     renderCreateContestPage(setUpPath(playoffs.id, `?template=${NFL_SQUARES_TEMPLATE.id}&slot=slot-super-bowl`));
 
-    await waitFor(() => expect(screen.getByTestId('contest-format-SQUARES')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('contest-format-SQUARES')).toHaveAttribute('aria-current', 'true'));
     await waitFor(() => expect(screen.getByTestId('contest-covers-slot-super-bowl')).toHaveAttribute('aria-current', 'true'));
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Super Bowl Squares'));
+    await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Super Bowl Squares'));
+  });
+
+  it('says every game has kicked off, and draws no form, when the event has no game left to make squares on', async () => {
+    primeFootballMocks();
+    listEventSquaresGamesMock.mockResolvedValue({ data: { games: [], defaultSportEventRoundMatchGameId: null } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+
+    await chooseFormat(ContestType.SQUARES);
+
+    expect(await screen.findByText('Every game of this event has kicked off. Choose another event for a squares contest.')).toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
   });
 
   it('says the games could not load, in red with Try again, and offers them once Try again succeeds', async () => {
@@ -1959,7 +2006,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     listEventSquaresGamesMock.mockResolvedValue(choices);
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByTestId('contest-squares-game')).toBeInTheDocument();
+    expect(await screen.findByTestId('create-contest-sportEventRoundMatchGameId')).toBeInTheDocument();
   });
 });
 
@@ -2068,17 +2115,17 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     renderCreateContestPage();
     await waitForStartingChoices();
 
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toHaveTextContent('Select one from each tier, 4 count');
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toHaveTextContent('Default golf tiered template');
-    expect(screen.getByTestId('contest-template-golf-tiered-pick-12')).toHaveTextContent('Pick two golfers from each seeded tier.');
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveTextContent('Select one from each tier, 4 count');
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveTextContent('Default golf tiered template');
+    expect(screen.getByTestId(presetCard('golf-tiered-pick-12'))).toHaveTextContent('Pick two golfers from each seeded tier.');
   });
 
   it('opens on a template a link asks for on its event: its format and its own card', async () => {
     primeNflWeekMocks();
     renderCreateContestPage(setUpPath('nfl-week-1', '?template=80200000-0000-4000-8000-000000000002'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-nfl-survivor')).toBeChecked());
-    expect(screen.getByTestId('contest-format-SURVIVOR')).toBeChecked();
+    await waitFor(() => expect(screen.getByTestId(presetCard('nfl-survivor'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-SURVIVOR')).toHaveAttribute('aria-current', 'true');
   });
 
   it('opens on a requested pick\'em template over the week\'s tiered default and words the pick\'em\'s own scoring for members', async () => {
@@ -2089,10 +2136,10 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     listContestConfigTemplatesMock.mockImplementation(async (options: TemplateQuery) => (queriesSlot(options, WEEK_SLOT_ID) ? { data: { templates: weekTemplates } } : nflAndGolf(options)));
     renderCreateContestPage(setUpPath('nfl-week-1', '?template=80200000-0000-4000-8000-000000000001'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-nfl-pick-em-straight-up')).toBeChecked());
-    expect(screen.getByTestId('contest-format-PICK_EM')).toBeChecked();
-    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
-    expect(screen.getByTestId('contest-members-will-see')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(presetCard('nfl-pick-em-straight-up'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-PICK_EM')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('contest-format-TIERED')).not.toHaveAttribute('aria-current');
+    expect(await screen.findByTestId('create-contest-part-2')).toHaveTextContent('Members will see: Pick the winner of every game. A correct pick scores 1 point.');
   });
 
   it('asks for a week\'s templates on an NFL week, starts Pick\'em on the NFL\'s default, and offers survivor\'s default on switching', async () => {
@@ -2101,82 +2148,59 @@ describe('Commissioner tools › Contests › Create contest › templates by na
 
     await chooseFormat(ContestType.PICK_EM);
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-nfl-pick-em-straight-up')).toBeChecked());
-    expect(screen.getByTestId('contest-format-PICK_EM')).toBeChecked();
-    const queries = templateQueries();
-    expect(queries).toContainEqual(expect.objectContaining({ sportLeagueId: 'nfl', slotDefinitionIds: WEEK_SLOT_ID }));
-    expect(screen.queryByTestId('contest-template-nfl-tiered-doubling')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(presetCard('nfl-pick-em-straight-up'))).toHaveAttribute('aria-current', 'true'));
+    expect(screen.getByTestId('contest-format-PICK_EM')).toHaveAttribute('aria-current', 'true');
+    await waitFor(() => expect(templateQueries()).toContainEqual(expect.objectContaining({ sportLeagueId: 'nfl', slotDefinitionIds: WEEK_SLOT_ID })));
+    expect(screen.queryByTestId(presetCard('nfl-tiered-doubling'))).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('contest-format-SURVIVOR'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-template-nfl-survivor')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId(presetCard('nfl-survivor'))).toHaveAttribute('aria-current', 'true'));
   });
 });
 
 // #947, #3960 — every league sees every event; a plan with no room for another sports league
-// this year refuses create, and the page sells the next plan up.
+// this year refuses create, and the form says so with the way to the plans.
 describe('Commissioner tools › Contests › Create contest › the plan\'s sports leagues a year', () => {
-  // The plan the API names to upgrade to; the plan changes list nothing, so the page has nothing to pick from.
-  function primeRefusal(upgradeTo: string | null, offers: RefusalOffer | null = 'SEE_PLANS') {
+  function primeRefusal(offers: RefusalOffer | null = 'SEE_PLANS') {
     primeCommonMocks({ plan: 'PRO', sportLeaguesPerYear: 2 });
     createContestMock.mockResolvedValue({ error: { error: { code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', kind: 'PLAN_LIMIT', message: 'Plan limit reached.', details: { offers } } }, status: 403 });
-    getLeaguePlanUsageMock.mockResolvedValue({ data: {
-      years: [], openContests: [], fullestOpenContest: null,
-      capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 },
-      plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] },
-      planChanges: [],
-      upgradeTo,
-    } });
   }
 
   afterEach(() => {
     createContestMock.mockReset();
     getLeagueByCodeMock.mockReset();
-    getLeaguePlanUsageMock.mockReset();
     listContestConfigTemplatesMock.mockReset();
     listEventsMock.mockReset();
   });
 
-  it('offers every format on an event whatever the plan, and reads no plan usage until a create is refused', async () => {
-    primeCommonMocks({ plan: 'PRO', sportLeaguesPerYear: 1 });
-
-    renderCreateContestPage();
-
-    await waitForStartingChoices();
-    expect(screen.getByTestId('contest-format-TIERED')).toBeEnabled();
-    expect(screen.queryByTestId('create-contest-plan-refused')).not.toBeInTheDocument();
-    expect(getLeaguePlanUsageMock).not.toHaveBeenCalled();
-  });
-
-  it('says the plan\'s sports leagues are used and offers the plan the API names to upgrade to when the API refuses create for the plan', async () => {
-    primeRefusal('PREMIUM');
+  it('says the plan allows no more sports leagues and links to the plans when the API refuses create for the plan', async () => {
+    primeRefusal();
 
     renderCreateContestPage();
 
     await waitForStartingChoices();
     await submitOnceReady();
 
-    const refused = await screen.findByTestId('create-contest-plan-refused');
-    expect(refused).toHaveTextContent("I'm sorry, you've used your 2 sports leagues with your Pro tier, you can create this contest by upgrading to Premium.");
-    expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('Upgrade to Premium');
-    expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
+    expect(await screen.findByTestId('create-contest-message')).toHaveTextContent("This league's plan allows no more sports leagues this year.");
+    expect(screen.getByTestId('create-contest-offer')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
     expect(screen.queryByText('Plan limit reached.')).not.toBeInTheDocument();
   });
 
   it('says the plan is full with no link when the refusal offers this viewer no next step', async () => {
-    primeRefusal('PREMIUM', null);
+    primeRefusal(null);
 
     renderCreateContestPage();
 
     await waitForStartingChoices();
     await submitOnceReady();
 
-    expect(await screen.findByTestId('create-contest-plan-refused')).toHaveTextContent('used your 2 sports leagues');
-    expect(screen.queryByTestId('create-contest-plan-link')).not.toBeInTheDocument();
+    expect(await screen.findByText("This league's plan allows no more sports leagues this year.")).toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-offer')).not.toBeInTheDocument();
   });
 
   it('brings the plan refusal into view and focuses it once it can be read, since Create contest can be pressed far from it on a phone', async () => {
-    primeRefusal('PREMIUM');
+    primeRefusal();
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
 
     try {
@@ -2185,7 +2209,7 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
       scroll.mockClear();
       await submitOnceReady();
 
-      const refused = await screen.findByTestId('create-contest-plan-refused');
+      const refused = await screen.findByTestId('create-contest-message');
       expect(scroll).toHaveBeenCalledTimes(1);
       const broughtIntoView = scroll.mock.contexts[0];
       expect(broughtIntoView).toContainElement(refused);
@@ -2195,49 +2219,4 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     }
   });
 
-  it('stops at the cap, offering no upgrade but linking to the Plan page, when the API names no plan to upgrade to', async () => {
-    primeRefusal(null);
-
-    renderCreateContestPage();
-
-    await waitForStartingChoices();
-    await submitOnceReady();
-
-    const refused = await screen.findByTestId('create-contest-plan-refused');
-    expect(refused).toHaveTextContent("I'm sorry, you've used your 2 sports leagues with your Pro tier.");
-    expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('See your plan');
-    expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-  });
-
-  it('says nothing of an upgrade until the plan usage read answers, never first saying there is none', async () => {
-    primeRefusal('PREMIUM');
-    let answer: (value: unknown) => void = () => undefined;
-    getLeaguePlanUsageMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-
-    renderCreateContestPage();
-
-    await waitForStartingChoices();
-    await submitOnceReady();
-    await waitFor(() => expect(getLeaguePlanUsageMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('create-contest-plan-refused')).not.toBeInTheDocument();
-
-    answer({ data: { years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 }, plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] }, planChanges: [], upgradeTo: 'PREMIUM' } });
-
-    expect(await screen.findByTestId('create-contest-plan-refused')).toHaveTextContent('upgrading to Premium.');
-  });
-
-  it('says the plan is full and still links to the Plan page when the plan usage read fails', async () => {
-    primeRefusal('PREMIUM');
-    getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
-
-    renderCreateContestPage();
-
-    await waitForStartingChoices();
-    await submitOnceReady();
-
-    const refused = await screen.findByTestId('create-contest-plan-refused');
-    expect(refused).toHaveTextContent("I'm sorry, your Pro tier has no room for another sports league this year.");
-    expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('See your plan');
-    expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-  });
 });
