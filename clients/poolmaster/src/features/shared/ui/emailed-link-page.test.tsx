@@ -109,13 +109,25 @@ describe('EmailedLinkPage', () => {
     expect(screen.getByRole('button', { name: 'Set new password' })).toBeInTheDocument();
   });
 
-  it('keeps the button, with the reason, when a press is refused for anything else', async () => {
+  it('keeps the button, with the reason in the card above it, when a press is refused for anything else', async () => {
     undoMock.mockResolvedValue(OTHER);
     renderPage('t', button);
 
     fireEvent.click(screen.getByRole('button', { name: 'Put my address back' }));
 
-    expect(await screen.findByTestId('app-toast')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-toast')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Put my address back' })).toBeInTheDocument();
+  });
+
+  it('takes the last reason away on the next press', async () => {
+    undoMock.mockResolvedValueOnce(OTHER).mockReturnValue(new Promise(() => undefined));
+    renderPage('t', button);
+    fireEvent.click(screen.getByRole('button', { name: 'Put my address back' }));
+    await screen.findByRole('alert');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Put my address back' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });

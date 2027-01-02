@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { UndoEmailChangePage } from './undo-email-change-page';
 
@@ -43,7 +42,6 @@ function renderPage(entry = '/undo-email-change#token=undo-token-123') {
               <>
                 <UndoEmailChangePage />
                 <LocationProbe />
-                <Toaster />
               </>
             }
             path="/undo-email-change"
@@ -120,6 +118,7 @@ describe('UndoEmailChangePage', () => {
 
     putBack();
 
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent("Another account uses that email address now, so it can't be put back.");
+    expect(await screen.findByTestId('undo-email-change-confirm-refusal')).toHaveTextContent("Another account uses that email address now, so it can't be put back.");
+    expect(screen.getByRole('button', { name: 'Put my address back' })).toBeInTheDocument();
   });
 });

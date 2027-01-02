@@ -10,9 +10,8 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useContext, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { isApiErrorCode } from '@poolmaster/contract';
-import { DeadLinkContext } from './dead-link';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, isDeadLink, isRefusal, type ExtractErrorMessageOptions } from './errors';
+import { EmailedLinkContext } from './emailed-link';
+import { ApiError, ApiUnexpectedAnswerError, isDeadLink, isRefusal, refusalWordsOf, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -382,7 +381,8 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   const refused = wordsOf(by, request, shown);
   // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
-  if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
+  const words = error instanceof ApiError ? refusalWordsOf(error, refused) : undefined;
+  if (words !== undefined) return words;
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
   return isRefusal(error) ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }
@@ -462,7 +462,7 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
   runner: string,
 ): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace } {
   const queryClient = useQueryClient();
-  const onDeadLink = useContext(DeadLinkContext);
+  const onDeadLink = useContext(EmailedLinkContext)?.dies ?? null;
   const options = useMemo((): UseMutationOptions<TAnswer, Error, Sent<TAnswer, TRequest, TShown>, (() => void) | undefined> => {
     const { effects, saved } = write;
     const send = write.mutationOf().mutationFn;

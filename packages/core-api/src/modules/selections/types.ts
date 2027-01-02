@@ -202,6 +202,8 @@ export interface LineupPreview {
   contestType: typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK;
   rosterSize: number;
   selectionGroups: SelectionGroup[];
+  /** The trial picks that stand, by field row, in the order made. */
+  sportEventParticipantIds: string[];
   /** How many trial picks there are; each is in the event's field. */
   pickCount: number;
   /** Whether the trial picks make a lineup an entry could submit. */

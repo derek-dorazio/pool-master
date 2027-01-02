@@ -1,7 +1,9 @@
 import { CircleAlert, CircleCheck, CircleHelp, Info, Lock, Timer, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
+import { EmailedLinkContext } from "@/lib/emailed-link";
 import { Heading } from "./heading";
 import { IconFrame, type IconProps } from "./icon";
+import { Notice } from "./notice";
 import { Text } from "./text";
 import { TileFrame } from "./tile";
 import { hasActions, type OneActionSlotValue } from "./action-data";
@@ -41,11 +43,13 @@ type StatusPageProps = {
  * Never more sentences: how something works goes behind a (?) elsewhere.
  *
  * - Props that matter: `kind` picks the symbol; a title, one plain line and one primary action,
- *   centred in the 8px card; a failed try's `Notice` goes in as children above the action.
+ *   centred in the 8px card; a failed try's `Notice` goes in as children above the action. Inside
+ *   `EmailedLinkPage` a refused action's words show there by themselves.
  */
 export function StatusPage({ action, body, bodyTestId, children, kind, takesKeyboard = false, testId, title }: StatusPageProps) {
   const { icon, tone } = SYMBOLS[kind];
   const heading = useRef<HTMLHeadingElement>(null);
+  const refusal = useContext(EmailedLinkContext)?.refusal;
   useEffect(() => {
     if (takesKeyboard) heading.current?.focus();
   }, [takesKeyboard]);
@@ -61,6 +65,7 @@ export function StatusPage({ action, body, bodyTestId, children, kind, takesKeyb
       <Heading id={testId ? `${testId}-title` : undefined} level={1} ref={heading} tabIndex={takesKeyboard ? -1 : undefined} variant="section">{title}</Heading>
       {body ? <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text> : null}
       {children}
+      {refusal ? <Notice data-testid={testId ? `${testId}-refusal` : undefined} tone="danger">{refusal}</Notice> : null}
       {hasActions(action) ? <div className="flex flex-wrap justify-center gap-3"><ActionSlot actions={action} place="state" /></div> : null}
     </TileFrame>
   );

@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useNavigate } from 'react-router';
-import { enterContestMutation, type ContestDetailDto } from '@/lib/api';
+import { enterContestMutation, getSquaresBoardQueryKey, type ContestDetailDto } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { apiWrite } from '@/lib/api-writes';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { actionOf, type ActionData } from '@/features/shared/ui';
@@ -8,7 +9,8 @@ import { contestEntryWriteReads } from '../use-contest-entries';
 import { firstEntryAction, type StartEntryAction } from './start-entry-action';
 
 const startEntryWrite = apiWrite(enterContestMutation, {
-  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
+  // A squares board states which entry its viewer claims for, so it is read again too.
+  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), readsOf(getSquaresBoardQueryKey, { path: { contestId: request.path.contestId } })],
   saved: () => ({ title: displayString('page.contests.startEntryDone'), tone: 'success' }),
   refused: { fallback: displayString('page.contests.startEntryFailed') },
   log: { feature: 'start-entry-button', action: 'contestEntry.start' },

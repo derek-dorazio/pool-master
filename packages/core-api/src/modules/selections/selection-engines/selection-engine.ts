@@ -16,7 +16,7 @@
  * (#1259), so `evaluate` only ever sees a golfer the entry does not hold.
  */
 
-import { LineupIssueKind, type ContestConfiguration, type LineupIssue, type RosterContestType, type SelectionRejectCode } from '@poolmaster/shared/domain';
+import { LineupIssueKind, participantPickRefusal, type ContestConfiguration, type LineupIssue, type RosterContestType, type SelectionRejectCode } from '@poolmaster/shared/domain';
 import type { FieldGroup, LineupSummary, PickSheetParticipant, SelectionTierConfig, SelectionParticipant } from '../types';
 
 /** What a selection does to the entry. */
@@ -142,6 +142,20 @@ export interface SelectionEngine {
    * picks.
    */
   historyRound(input: { tierNumber: number | undefined; entryPickIndex: number }): number;
+}
+
+/**
+ * What tapping a participant the entry does not hold does to it, for a pick change's save and a
+ * setup preview's trial alike: a participant who cannot be picked is refused before the engine is
+ * asked, and otherwise the engine decides.
+ */
+export function placeSelection(
+  engine: SelectionEngine,
+  request: SelectionRequest,
+  { needsPrice }: { needsPrice: boolean },
+): { participantRefusal: NonNullable<ReturnType<typeof participantPickRefusal>> } | SelectionOutcome {
+  const participantRefusal = participantPickRefusal(request.participant, { needsPrice });
+  return participantRefusal === null ? engine.evaluate(request) : { participantRefusal };
 }
 
 /**
