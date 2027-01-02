@@ -16,10 +16,11 @@ export interface StatsReadingLeague extends ClutchCardLeague {
 
 /**
  * Player-pick contests not yet finished (#3557): the first `STRANDED_CLUTCH_CARDS_NAMED` by name,
- * and how many there are in all.
+ * how many more there are past them, and how many in all.
  */
 export interface UnfinishedPlayerPickContests {
   contests: UnfinishedPlayerPickContest[];
+  more: number;
   total: number;
 }
 
@@ -27,7 +28,6 @@ export interface UnfinishedPlayerPickContests {
 export interface UnfinishedPlayerPickContest {
   id: string;
   name: string;
-  sportLeagueId: string;
   sportLeagueName: string;
 }
 
@@ -81,13 +81,11 @@ export class ClutchCardOfferingReader {
   async findUnfinishedPlayerPickContests(sportLeagueIds: readonly string[]): Promise<UnfinishedPlayerPickContests> {
     const { contests, total } = await this.deps.contests.findUnfinished(sportLeagueIds);
     const seasons = await this.deps.seasons.findIdentities(contests.map((contest) => contest.sportLeagueSeasonId));
-    return {
-      contests: contests.flatMap(({ id, name, sportLeagueSeasonId }) => {
-        const season = seasons.get(sportLeagueSeasonId);
-        return season === undefined ? [] : [{ id, name, sportLeagueId: season.sportLeagueId, sportLeagueName: season.sportLeagueName }];
-      }),
-      total,
-    };
+    const named = contests.flatMap(({ id, name, sportLeagueSeasonId }) => {
+      const season = seasons.get(sportLeagueSeasonId);
+      return season === undefined ? [] : [{ id, name, sportLeagueName: season.sportLeagueName }];
+    });
+    return { contests: named, more: total - named.length, total };
   }
 
   /**

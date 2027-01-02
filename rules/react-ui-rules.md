@@ -71,19 +71,19 @@ Examples:
   - very small app-local convenience helpers if truly needed
 - If the generated contract is wrong, fix the backend DTO/route schema and regenerate. Do not invent local replacement contracts.
 - Render the API's answer as it arrives. See *The web never reworks an API answer*, below.
-- Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
-  the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
-  interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
-  `ApiUnexpectedAnswerError`. Screens read both through
-  `extractErrorMessage`, and ask what a failure means through the named questions of
-  `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
-  sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
-  refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
-  `errorDetailsOf`). A code's sentence may name the numbers and plain strings of its own details,
-  which `lib/errors.ts` fills in for every form (`ErrorWordsNameOnlyTheirDetails` refuses any other
-  name); no screen passes them. A count stands as a label and its number, so it reads right for any
-  number, and the web does no sum with it. An answer that lacks one shows the write's own sentence.
-  A piece given `reads` needs none of these.
+- Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in the
+  generator config, so `data` is typed present), and `lib/api.ts` holds the one error interceptor:
+  a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
+  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage`, and ask what a
+  failure means through the named questions of `lib/errors.ts` (`isRefusal`, `isNotThere`,
+  `isNoAccess`, `isDeadLink`, `isConflict`), which sort the error's `kind` in one switch. A screen
+  compares no kind, code or status number. What a refusal is about or offers is in its typed
+  details (`refusedFieldOf`, `refusalOfferOf`). A code's sentence may name the numbers, the plain
+  strings and the few names with how many more (`NamedFewDto`) of its own details, which
+  `lib/errors.ts` fills in for every form (`ErrorWordsNameOnlyTheirDetails` refuses any other
+  name); no screen passes them. A count stands as a label and its number, so it reads right for
+  any number, and the web does no sum with it. An answer that lacks one shows the write's own
+  sentence. A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.

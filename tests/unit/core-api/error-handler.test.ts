@@ -130,7 +130,7 @@ describe('global error handler envelopes', () => {
 });
 
 describe('typed error details (#3557)', () => {
-  const stranded = { strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000c1', name: 'Masters Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a1', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 1 };
+  const stranded = { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } };
 
   it('sends the details of a code that carries them, as its refusal was made with them', () => {
     const error = new CodedError('SPORT_LEAGUE_CLUTCH_CARD_RUNNING', 'PGA Tour would no longer offer the Clutch Card.', stranded);

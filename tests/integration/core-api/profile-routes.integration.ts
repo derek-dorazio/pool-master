@@ -12,7 +12,7 @@ import {
   type ErrorEnvelope,
   type PlatformTierProfileWriteRequest,
 } from '@poolmaster/shared/dto';
-import { errorDetailsOf, refusedFieldOf } from '@poolmaster/contract/error-details';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
@@ -219,7 +219,7 @@ describe('Contract verification (tier profiles)', () => {
     const refused = await send('PATCH', `/api/v1/sport-leagues/${nfl.id}`, rootAdmin, { platformTierProfileId: thin.id });
 
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL']);
-    expect(errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', refused.json<ErrorEnvelope>().error)).toEqual({ field: 'platformTierProfileId', tierNumber: 1, teamCount: 2, minTeamCount: 4 });
+    expect(refused.json<ErrorEnvelope>().error.details).toEqual({ field: 'platformTierProfileId', tierNumber: 1, teamCount: 2, minTeamCount: 4 });
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: nfl.id }, select: { platformTierProfileId: true } })).resolves.toEqual({ platformTierProfileId: nfl.platformTierProfileId });
   });
 

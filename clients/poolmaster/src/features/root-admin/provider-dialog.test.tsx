@@ -116,14 +116,13 @@ describe('ProviderDialog', () => {
     })));
   });
 
-  it('lists under a refused turn-off of player stats each running Clutch Card its details name, with its sport league', async () => {
+  it('says which Clutch Cards still run, and how many more, when turning player stats off is refused', async () => {
     const settings = providerSettingsFixture({ webhooksEnabled: false, hasPlayerStats: true, isEnabled: true });
     mocks.updateProviderSettings.mockResolvedValue({ error: { error: {
       code: 'PROVIDER_CLUTCH_CARD_RUNNING',
       kind: 'CONFLICT', message: 'The provider\'s player stats cannot be turned off while these Clutch Cards need them: Masters Clutch Card (PGA Tour).',
       details: {
-        strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000c1', name: 'Masters Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a1', sportLeagueName: 'PGA Tour' }],
-        strandedClutchCardTotal: 1,
+        strandedClutchCards: { names: ['Masters Clutch Card', 'Open Clutch Card'], more: 4 },
       },
     } } });
     renderDialog(providerSummaryFixture({ settings }));
@@ -133,7 +132,7 @@ describe('ProviderDialog', () => {
     await waitFor(() => expect(screen.getByTestId('root-admin-provider-dialog-save')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-provider-dialog-save'));
 
-    expect(await screen.findByTestId('root-admin-provider-dialog-clutch-cards')).toHaveTextContent('Masters Clutch Card (PGA Tour)');
+    expect(await screen.findByText(/Masters Clutch Card, Open Clutch Card, and 4 more/)).toBeInTheDocument();
   });
 
   it('shows Check now as checking, and not pressable, while the check runs', () => {

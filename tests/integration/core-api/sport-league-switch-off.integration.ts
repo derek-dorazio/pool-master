@@ -1,13 +1,20 @@
 /**
  * The sport leagues no data provider syncs yet are switched off by migration (#1812): the rows,
  * their contest setups and copy stay, inactive, so a reset database and a new environment keep
- * them off. Read back from real Postgres after every migration has run. No mocks.
+ * them off. Read back from real Postgres, on the database the migrations alone built
+ * (`migrated-database.ts`): other files leave active leagues of their own in a worker's database,
+ * which a count of every league would read. Reads only. No mocks.
  */
+import { PrismaClient } from '@prisma/client';
 import { Sport } from '@poolmaster/shared/domain';
-import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { migratedDatabaseUrl, testDatabaseUrl } from '../migrated-database';
 
-beforeAll(() => setupIntegrationTests());
-afterAll(() => teardownIntegrationTests());
+const migrated = new PrismaClient({ datasourceUrl: migratedDatabaseUrl(testDatabaseUrl()) });
+
+afterAll(async () => {
+  // A template copy fails while any connection to its source is open.
+  await migrated.$disconnect();
+});
 
 /** Every league the migrations switch off, as `SPORT/name`: a name alone repeats across sports. */
 const SWITCHED_OFF = [
@@ -33,7 +40,7 @@ const SWITCHED_OFF = [
 
 describe('Sport leagues with no data provider', () => {
   it('switches off every league no provider syncs, each matched by its sport and name', async () => {
-    const leagues = await getPrisma().sportLeague.findMany({ select: { name: true, isActive: true, sport: { select: { sport: true } } } });
+    const leagues = await migrated.sportLeague.findMany({ select: { name: true, isActive: true, sport: { select: { sport: true } } } });
     const key = (league: (typeof leagues)[number]) => `${league.sport.sport}/${league.name}`;
     const inactive = leagues.filter((league) => !league.isActive).map(key);
 
@@ -41,7 +48,7 @@ describe('Sport leagues with no data provider', () => {
   });
 
   it('keeps Formula 1 and every NCAA basketball league on, though NCAA leagues of other sports share their names', async () => {
-    const kept = await getPrisma().sportLeague.findMany({
+    const kept = await migrated.sportLeague.findMany({
       where: {
         OR: [
           { name: 'Formula 1', sport: { sport: Sport.AUTO_RACING } },
@@ -59,7 +66,7 @@ describe('Sport leagues with no data provider', () => {
   });
 
   it('keeps every switched-off league\'s contest setups, so turning it back on is one flip', async () => {
-    const setups = await getPrisma().contestConfigTemplate.count({
+    const setups = await migrated.contestConfigTemplate.count({
       where: { sportLeague: { isActive: false, sport: { sport: { in: [Sport.CYCLING, Sport.RUNNING] } } } },
     });
 
@@ -80,7 +87,7 @@ const FEEDLESS_SWITCHED_OFF: Record<string, string> = {
 };
 describe('Active sport leagues with no feed', () => {
   it('switches off the LPGA Tour, the ATP, the WTA and the Champions League, which no provider league maps', async () => {
-    const leagues = await getPrisma().sportLeague.findMany({
+    const leagues = await migrated.sportLeague.findMany({
       where: { id: { in: Object.keys(FEEDLESS_SWITCHED_OFF) } },
       select: { id: true, isActive: true },
     });
@@ -91,7 +98,7 @@ describe('Active sport leagues with no feed', () => {
   });
 
   it('leaves no league active without a provider mapping, Formula 1 included now that its feed is mapped (#2045)', async () => {
-    const unfed = await getPrisma().sportLeague.findMany({
+    const unfed = await migrated.sportLeague.findMany({
       where: { isActive: true, sportLeagueProviderMappings: { none: {} } },
       select: { id: true },
     });
@@ -100,7 +107,7 @@ describe('Active sport leagues with no feed', () => {
   });
 
   it('keeps the switched-off leagues\' contest setups, so a feed brings each back with one flip', async () => {
-    const setups = await getPrisma().contestConfigTemplate.groupBy({
+    const setups = await migrated.contestConfigTemplate.groupBy({
       by: ['sportLeagueId'],
       where: { sportLeagueId: { in: Object.keys(FEEDLESS_SWITCHED_OFF) } },
       _count: { _all: true },

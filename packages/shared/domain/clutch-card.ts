@@ -13,10 +13,10 @@ export const CLUTCH_CARD_SYNCS: readonly ProviderSyncKind[] = [CLUTCH_CARD_ROSTE
 
 /**
  * How many of the Clutch Cards a change would strand are named, by name, in the change's preview
- * and its refusal (#3557); the answer also says how many there are in all. A sport league can have
- * a Clutch Card in every league that plays it, so the list is bounded.
+ * and its refusal (#3557); the answer also says how many more there are. A few, since the refusal
+ * names them in its sentence (#4729).
  */
-export const STRANDED_CLUTCH_CARDS_NAMED = 20;
+export const STRANDED_CLUTCH_CARDS_NAMED = 3;
 
 /** The league columns `offersClutchCard` reads: an edit naming none of them cannot change the offer. */
 export const CLUTCH_CARD_PROFILE_COLUMNS = ['platformScoringProfileId', 'platformRatingProfileId', 'playerPlatformTierProfileId'] as const;

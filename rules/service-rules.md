@@ -705,8 +705,8 @@ All error responses must follow a consistent envelope so frontend clients can ha
   its shape, a published component named in the description of each route that answers it.
   Error classes and `sendError` take details exactly when their code is listed, typed by it, and
   the global handler sends `details` for listed codes only; the web reads them only through
-  `errorDetailsOf` (`@poolmaster/contract/error-details`). A code is added only with a consumer
-  that reads its details. A list in details is bounded, with its total count beside it. A general
+  `@poolmaster/contract/error-details`. A code is added only with a consumer that reads its
+  details. A list of names is a `NamedFewDto`: the first few, and how many more. A general
   error class takes a `PlainErrorCode`; a code with details is thrown by a class that states them.
 - The field a refusal is about, and the step it offers (#4312): a refusal about one field of the
   request carries `field`, that property's own name, a literal checked by the compiler against the

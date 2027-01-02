@@ -1987,7 +1987,7 @@ export const enUS = {
     PROVIDER_DOCUMENT_UNREADABLE: 'The last loaded document no longer reads in the current shape. Load it again in the current shape.',
     PROVIDER_LEAGUES_NOT_ADDABLE: 'This provider\'s leagues are the ones its feed reads, so none can be added.',
     PROVIDER_LEAGUE_CODE_TAKEN: 'The provider already has a league with that code.',
-    PROVIDER_CLUTCH_CARD_RUNNING: 'A Clutch Card still running needs this provider\'s player stats, so they stay on until it finishes.',
+    PROVIDER_CLUTCH_CARD_RUNNING: 'Clutch Cards still running need this provider\'s player stats: {{strandedClutchCards}}. Player stats stay on until every one has finished.',
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
     PROVIDER_LEAGUE_REFUSED: 'The provider refused this league.',
     PROVIDER_LEAGUE_UNKNOWN: 'The provider does not read this league.',
@@ -2069,7 +2069,7 @@ export const enUS = {
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
     SPORT_EVENT_TIERS_LOCKED: 'This event has been released, so its tiers and prices are locked.',
-    SPORT_LEAGUE_CLUTCH_CARD_RUNNING: 'A Clutch Card in this league is still running, so it keeps its scoring, rating and player tier profiles until that contest finishes.',
+    SPORT_LEAGUE_CLUTCH_CARD_RUNNING: 'Clutch Cards still running in this league: {{strandedClutchCards}}. The league\'s scoring, rating and player tier profiles can\'t change until every one has finished.',
     SPORT_LEAGUE_HAS_NO_SEASON: 'This league has no Season yet.',
     SPORT_LEAGUE_IN_USE: 'This league is in use, so it cannot be deleted.',
     SPORT_LEAGUE_NOT_FOUND: 'Sport league not found.',
@@ -2219,6 +2219,9 @@ export const enUS = {
     },
   },
   word: {
+    // The last item of a list that names only a few ("A, B, and 5 more").
+    moreInList_one: '{{count}} more',
+    moreInList_other: '{{count}} more',
     // Why a draft event's release check failed (#4630), as releaseBlockerWords joins them.
     releaseRoundsNotScheduled: 'its rounds are not scheduled',
     releaseFieldNotLoaded: 'its field is not loaded',

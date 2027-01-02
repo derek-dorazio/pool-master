@@ -1,14 +1,14 @@
 /**
- * `errorDetailsOf` (#3557): a refusal's typed details, parsed by its code's published schema, and
- * the two members a screen reads whatever the code (#4312): the request field a refusal is about
- * (`refusedFieldOf`) and the next step it offers (`refusalOfferOf`). The web app reads an error's
- * details only through these. Apart from the contract's main entry so the
+ * What a screen reads of a refusal's typed details (#3557), parsed by its code's published schema:
+ * the facts its sentence names (`errorFactsOf`, #4729), the request field it is about
+ * (`refusedFieldOf`) and the next step it offers (`refusalOfferOf`, #4312), whatever the code. The
+ * web app reads an error's details only through these. Apart from the contract's main entry so the
  * API's build never loads the generated zod definitions.
  */
 import type { ZodType } from 'zod';
-import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
+import { isDetailedErrorCode, type ApiErrorDetailsByCode, type DetailedErrorCode, type ErrorFact, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zCustomPointsRefusalDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zInvitationDailyLimitDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLeaguePlanRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zPointsProfileRefusalDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
+import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zCustomPointsRefusalDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zInvitationDailyLimitDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLeaguePlanRefusalDetails, zLocaleRefusalDetails, zNamedFewDto, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zPointsProfileRefusalDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
@@ -48,32 +48,24 @@ export interface ErrorWithDetails {
   details?: unknown;
 }
 
-/**
- * The details of an error of `code`, parsed by that code's schema; undefined for an error of any
- * other code, or whose details do not parse.
- */
-export function errorDetailsOf<C extends DetailedErrorCode>(code: C, error: ErrorWithDetails | null | undefined): ApiErrorDetails<C> | undefined {
-  if (error?.code !== code) return undefined;
-  const parsed = API_ERROR_DETAILS[code].safeParse(error.details);
+/** An error's typed details, parsed by its code's schema; undefined for a code that carries none, or details that do not parse. */
+function errorDetailsOf(error: ErrorWithDetails | null | undefined): ApiErrorDetailsByCode[DetailedErrorCode] | undefined {
+  if (error?.code === undefined || !isDetailedErrorCode(error.code)) return undefined;
+  const parsed = API_ERROR_DETAILS[error.code].safeParse(error.details);
   return parsed.success ? parsed.data : undefined;
 }
 
-/** An error's typed details, whatever its code; undefined for a code that carries none, or details that do not parse. */
-function anyErrorDetailsOf(error: ErrorWithDetails | null | undefined): ApiErrorDetailsByCode[DetailedErrorCode] | undefined {
-  return error?.code !== undefined && isDetailedErrorCode(error.code) ? errorDetailsOf(error.code, error) : undefined;
-}
-
 /**
- * The numbers and plain strings a refusal's details state, by name: what fills its sentence's
- * placeholders (#4729). An enum value comes with them as its code, which no sentence may name
- * (`ErrorFactKey`) and no screen may pass (`ErrorContextValues`). Undefined where its code carries
- * details and these do not parse; nothing in it for a code that carries none.
+ * The numbers, plain strings and few-names lists a refusal's details state, by name: what fills its
+ * sentence's placeholders (#4729). An enum value comes with them as its code, which no sentence may
+ * name (`ErrorFactKey`) and no screen may pass (`ErrorContextValues`). Undefined where its code
+ * carries details and these do not parse; nothing in it for a code that carries none.
  */
-export function errorFactsOf(error: ErrorWithDetails | null | undefined): Readonly<Record<string, string | number>> | undefined {
+export function errorFactsOf(error: ErrorWithDetails | null | undefined): Readonly<Record<string, ErrorFact>> | undefined {
   if (error?.code === undefined || !isDetailedErrorCode(error.code)) return {};
-  const details = anyErrorDetailsOf(error);
+  const details = errorDetailsOf(error);
   if (details === undefined) return undefined;
-  return Object.fromEntries(Object.entries(details).filter((entry): entry is [string, string | number] => typeof entry[1] === 'string' || typeof entry[1] === 'number'));
+  return Object.fromEntries(Object.entries(details).filter((entry): entry is [string, ErrorFact] => typeof entry[1] === 'string' || typeof entry[1] === 'number' || zNamedFewDto.safeParse(entry[1]).success));
 }
 
 /**
@@ -81,12 +73,12 @@ export function errorFactsOf(error: ErrorWithDetails | null | undefined): Readon
  * form shows the refusal's words. Any other refusal is about the whole form.
  */
 export function refusedFieldOf(error: ErrorWithDetails | null | undefined): RefusedField | undefined {
-  const details = anyErrorDetailsOf(error);
+  const details = errorDetailsOf(error);
   return details !== undefined && 'field' in details ? details.field : undefined;
 }
 
 /** The next step this refusal offers the viewer, if any (#4312): only one they may take. */
 export function refusalOfferOf(error: ErrorWithDetails | null | undefined): RefusalOffer | undefined {
-  const details = anyErrorDetailsOf(error);
+  const details = errorDetailsOf(error);
   return details !== undefined && 'offers' in details ? details.offers ?? undefined : undefined;
 }

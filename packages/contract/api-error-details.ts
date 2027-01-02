@@ -3,14 +3,14 @@
  * table of them. The API sends `details` for these codes only (a 400's validation issues apart),
  * and its error classes take details exactly when their code is here, so a listed code cannot be
  * thrown without its details and any other code cannot be thrown with any. A screen reads them
- * through `errorDetailsOf` (`@poolmaster/contract/error-details`), never the raw `details`.
+ * through `@poolmaster/contract/error-details`, never the raw `details`.
  *
  * A code is added only with a reader of its details (`rules/service-rules.md` §7 *Error Handling*).
  * Each shape is a published component, named in the description of every route that answers it.
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, CustomPointsRefusalDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, InvitationDailyLimitDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LeaguePlanRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, PointsProfileRefusalDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, CustomPointsRefusalDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, InvitationDailyLimitDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LeaguePlanRefusalDetails, LocaleRefusalDetails, NamedFewDto, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, PointsProfileRefusalDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -51,9 +51,12 @@ export type ApiErrorDetails<C extends DetailedErrorCode> = ApiErrorDetailsByCode
 /** Every code whose envelope carries no details: what a general error class takes, so a code with details is thrown by a class that states them. */
 export type PlainErrorCode = Exclude<ApiErrorCode, DetailedErrorCode>;
 
-/** The details a sentence can be filled with as they are: a number or a plain string. An enum value, a list or a null has words of its own. */
+/** A fact a sentence can be filled with, as the API states it. */
+export type ErrorFact = string | number | NamedFewDto;
+
+/** The details a sentence can be filled with: a number, a plain string, or a few names and how many more (`NamedFewDto`). An enum value, any other list or object, or a null has words of its own. */
 type FactKeyOf<D> = D extends unknown
-  ? { [K in Extract<keyof D, string>]: [D[K]] extends [string | number] ? (string extends D[K] ? K : number extends D[K] ? K : never) : never }[Extract<keyof D, string>]
+  ? { [K in Extract<keyof D, string>]: [D[K]] extends [NamedFewDto] ? K : [D[K]] extends [string | number] ? (string extends D[K] ? K : number extends D[K] ? K : never) : never }[Extract<keyof D, string>]
   : never;
 /** The facts of a code's details its sentence may name (#4729); none for a code without details. */
 export type ErrorFactKey<C extends ApiErrorCode> = C extends DetailedErrorCode ? FactKeyOf<ApiErrorDetailsByCode[C]> : never;

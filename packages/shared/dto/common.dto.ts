@@ -87,3 +87,12 @@ export const EventSyncKindSchema = z.enum(EVENT_SYNC_KINDS)
   .describe('What an event sync syncs: the event\'s FIELD or its SCORES. A sport league\'s EVENTS are synced by league, not by event.');
 
 registerSchema('EventSyncKind', EventSyncKindSchema);
+
+/**
+ * A few of a list by name and how many more there are, as one fact (#4729): what a sentence names
+ * when the whole list could be long. The API cuts it and counts the rest; no reader does either.
+ */
+export const NamedFewDtoSchema = registerSchema('NamedFewDto', z.object({
+  names: z.array(z.string()).describe('The first few, by name.'),
+  more: z.number().int().nonnegative().describe('How many more there are past those named; 0 when all are.'),
+}).describe('A few of a list by name, and how many more there are. A refusal\'s sentence reads it as one list: "A, B, C, and 5 more".'));

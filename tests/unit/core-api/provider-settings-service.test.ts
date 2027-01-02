@@ -88,8 +88,8 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
   const clutchCards = {
     holdLeaguesReadingStatsFrom: jest.fn().mockResolvedValue(readingStats.map(({ contests, ...league }) => ({ ...league, unfinishedCount: contests.length }))),
     findUnfinishedPlayerPickContests: jest.fn((ids: readonly string[]) => {
-      const contests = readingStats.filter((league) => ids.includes(league.id)).flatMap((league) => league.contests.map((contest) => ({ ...contest, sportLeagueId: league.id, sportLeagueName: league.name })));
-      return Promise.resolve({ contests, total: contests.length });
+      const contests = readingStats.filter((league) => ids.includes(league.id)).flatMap((league) => league.contests.map((contest) => ({ ...contest, sportLeagueName: league.name })));
+      return Promise.resolve({ contests, more: 0, total: contests.length });
     }),
   };
   return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger, clutchCards, sports: { findBySport } }), table, logger, repository, clutchCards };
@@ -175,7 +175,7 @@ describe('ProviderSettingsService (#1997)', () => {
       const refused: unknown = await service.updateProvider(PROVIDER_ID, { hasPlayerStats: false }).catch((error: unknown) => error);
       expect(refused).toMatchObject({ code: 'PROVIDER_CLUTCH_CARD_RUNNING'});
       expect(refused instanceof Error ? refused.message : '').toContain('Masters Clutch Card (PGA Tour)');
-      expect(refused).toMatchObject({ details: { strandedClutchCards: [{ contestId: 'c1', name: 'Masters Clutch Card', sportLeagueId: 'sl-PGA Tour', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 1 } });
+      expect(refused).toMatchObject({ details: { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } } });
       expect(clutchCards.findUnfinishedPlayerPickContests).toHaveBeenCalledWith(['sl-PGA Tour']);
       expect(clutchCards.holdLeaguesReadingStatsFrom).toHaveBeenCalledWith(PROVIDER_ID);
       expect(table.byCode(ProviderCode.BALLDONTLIE)?.hasPlayerStats).toBe(true);
