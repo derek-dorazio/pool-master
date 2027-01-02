@@ -1977,6 +1977,35 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(submittedBody()).toMatchObject({ sportEventRoundMatchGameId: 'game-afc-g1' });
   });
 
+  it('reads the games again once a contest is created, so the game it took is marked for the next one', async () => {
+    primeFootballMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+    await chooseFormat(ContestType.SQUARES);
+    await waitFor(() => expect(screen.getByTestId('contest-squares-game')).toHaveValue('game-sb-g1'));
+    expect(getChosenGameChoicesMock).toHaveBeenCalledTimes(1);
+
+    await submitOnceReady();
+
+    expect(await screen.findByTestId('admin-contest-destination')).toBeInTheDocument();
+    expect(getChosenGameChoicesMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('moves off the game chosen for one preset when the league already has the next preset on it', async () => {
+    primeFootballMocks();
+    const fiveBoxes = { ...NFL_SQUARES_TEMPLATE, id: '80400000-0000-4000-8000-000000000002', templateKey: 'nfl-squares-five', name: 'Squares, five boxes', sortOrder: 2, isDefault: false, configuration: { ...NFL_SQUARES_TEMPLATE.configuration, maxSquaresPerEntry: 5 } };
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [NFL_SQUARES_TEMPLATE, fiveBoxes] } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+    await chooseFormat(ContestType.SQUARES);
+    await waitFor(() => expect(screen.getByTestId('contest-squares-game')).toHaveValue('game-sb-g1'));
+
+    // The answer for the next preset: the league has it on the Super Bowl.
+    primeGameChoices(['game-sb-g1']);
+    fireEvent.click(screen.getByTestId('contest-template-nfl-squares-five'));
+
+    await waitFor(() => expect(screen.getByTestId('contest-squares-game')).toHaveValue('game-afc-g1'));
+  });
+
   it('keeps Create off and says why once the league has squares on every game', async () => {
     primeFootballMocks();
     primeGameChoices(['game-sb-g1', 'game-afc-g1']);
