@@ -1,3 +1,4 @@
+import { EventPageOfferRefusal, EventPageOfferState } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { RULES_LIMITS, SCORING_BOUNDS } from '@/test/rules-bounds';
 
@@ -28,15 +29,24 @@ export function offerFixture(templateKey: string, overrides: Partial<EventPageOf
     sortOrder: 1,
     isPrimary: false,
     state: 'OPEN',
+    setUpRefusal: overrides.state === EventPageOfferState.NOT_YET ? EventPageOfferRefusal.NOT_OPEN_YET : null,
     nextSlot: { seasonSlotId: `season-slot-${templateKey}`, sportEventId: `event-${templateKey}`, name: 'NFL Playoffs', weekName: null, championshipYear: 2027, startDate: '2027-01-09T18:00:00.000Z', endDate: null, hasStarted: false },
     closesAt: '2027-01-09T18:00:00.000Z',
-    scoringProfile: null,
     ...overrides,
   };
 }
 
 /** Championship Weekend as the API sends it: its bracket still to open, its squares open. */
 export function championshipWeekendFixture(overrides: Partial<EventPageDto> = {}): EventPageDto {
+  const offers = overrides.offers ?? [
+    offerFixture('nfl-bracket-doubling', {
+      isPrimary: true,
+      state: 'NOT_YET',
+      sortOrder: 2,
+      nextSlot: { seasonSlotId: 'season-slot-cw', sportEventId: 'event-cw', name: 'NFL Playoffs', weekName: null, championshipYear: 2027, startDate: '2027-01-24T20:00:00.000Z', endDate: null, hasStarted: false },
+    }),
+    offerFixture('nfl-squares', { sortOrder: 3 }),
+  ];
   return {
     id: 'page-cw',
     sport: 'FOOTBALL',
@@ -50,15 +60,8 @@ export function championshipWeekendFixture(overrides: Partial<EventPageDto> = {}
     redirectTo: null,
     sportLeagueId: 'nfl',
     sportLeagueName: 'NFL',
-    offers: [
-      offerFixture('nfl-bracket-doubling', {
-        isPrimary: true,
-        state: 'NOT_YET',
-        sortOrder: 2,
-        nextSlot: { seasonSlotId: 'season-slot-cw', sportEventId: 'event-cw', name: 'NFL Playoffs', weekName: null, championshipYear: 2027, startDate: '2027-01-24T20:00:00.000Z', endDate: null, hasStarted: false },
-      }),
-      offerFixture('nfl-squares', { sortOrder: 3 }),
-    ],
+    primaryOfferId: offers.find((offer) => offer.isPrimary)?.id ?? null,
+    offers,
     ...overrides,
   };
 }

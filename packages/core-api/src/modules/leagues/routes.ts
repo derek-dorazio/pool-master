@@ -483,7 +483,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath), limit: RequestLimitProfile.MAIL_TRIGGER },
     handler: invitation.resendInvitation,
   });
 

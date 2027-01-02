@@ -744,6 +744,29 @@ export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
 });
 
 /**
+ * Why the caller cannot give or change an entry's tiebreaker guess for a slot of a game-picked
+ * contest now (#4613), as the API's game picks answer it and a save of a guess refuses by.
+ */
+export const TiebreakerGuessRefusal = {
+  /** The contest has no tiebreaker, so it takes no guess. */
+  NO_TIEBREAKER: 'NO_TIEBREAKER',
+  /** The slot's picks take no changes from the caller, the guess included; why is `SlotPicksRefusal`'s to say. */
+  PICKS_CLOSED: 'PICKS_CLOSED',
+  /** The slot has no tiebreaker game yet, or the game has no lock yet. */
+  GAME_NOT_SET: 'GAME_NOT_SET',
+  /** The tiebreaker game's pick has locked. */
+  LOCKED: 'LOCKED',
+} as const;
+export type TiebreakerGuessRefusal = (typeof TiebreakerGuessRefusal)[keyof typeof TiebreakerGuessRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const TiebreakerGuessRefusalOrder = explicitOrder<TiebreakerGuessRefusal>({
+  [TiebreakerGuessRefusal.NO_TIEBREAKER]: 0,
+  [TiebreakerGuessRefusal.PICKS_CLOSED]: 1,
+  [TiebreakerGuessRefusal.GAME_NOT_SET]: 2,
+  [TiebreakerGuessRefusal.LOCKED]: 3,
+});
+
+/**
  * Why a participant of a roster contest's field cannot be picked now (#4404): every reason that is
  * about the participant, as the selection room answers it and the pick refuses by. A reason about
  * the entry or the slot (a full roster, picks that have closed) is not one of these.
@@ -839,6 +862,22 @@ export type LineupValue = (typeof LineupValue)[keyof typeof LineupValue];
 export const LineupValueOrder = explicitOrder<LineupValue>({
   [LineupValue.TIER]: 0,
   [LineupValue.PRICE]: 1,
+});
+
+/**
+ * When a contest type's picks close, and are revealed to the league (#716): at the start of the
+ * event (every lineup, and a bracket filled in before it starts), or each at its own game's start
+ * (weekly pick'em and survivor).
+ */
+export const PickWindow = {
+  UNTIL_EVENT_START: 'UNTIL_EVENT_START',
+  UNTIL_MATCH_START: 'UNTIL_MATCH_START',
+} as const;
+export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
+/** The order the values are declared in. */
+export const PickWindowOrder = explicitOrder<PickWindow>({
+  [PickWindow.UNTIL_EVENT_START]: 0,
+  [PickWindow.UNTIL_MATCH_START]: 1,
 });
 
 /**
@@ -5330,4 +5369,32 @@ export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof Even
 export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
   [EventPageOfferState.OPEN]: 0,
   [EventPageOfferState.NOT_YET]: 1,
+});
+
+/** Why an event page's offer cannot be set up as a contest now (#4566), as the event page reads answer it beside the offer's state. */
+export const EventPageOfferRefusal = {
+  /** Its slot has no lock yet, such as a playoff round whose game time is not set. */
+  GAME_TIME_NOT_SET: 'GAME_TIME_NOT_SET',
+  /** Its event is still to open: not released, its field not in, or a bracket's teams not set. */
+  NOT_OPEN_YET: 'NOT_OPEN_YET',
+} as const;
+export type EventPageOfferRefusal = (typeof EventPageOfferRefusal)[keyof typeof EventPageOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const EventPageOfferRefusalOrder = explicitOrder<EventPageOfferRefusal>({
+  [EventPageOfferRefusal.GAME_TIME_NOT_SET]: 0,
+  [EventPageOfferRefusal.NOT_OPEN_YET]: 1,
+});
+
+/** Why one league cannot set up an offer it is asked about (#4566): what belongs to the league, as `getContestOfferingAtSlot` answers it and `createContest` refuses by. */
+export const LeagueOfferRefusal = {
+  /** The league runs a contest of the same type and setup on the same slots already. */
+  ALREADY_RUNNING: 'ALREADY_RUNNING',
+  /** The championship year uses all the sports leagues the league's plan allows, and the offer's is not one of them. */
+  SPORTS_LEAGUE_LIMIT_REACHED: 'SPORTS_LEAGUE_LIMIT_REACHED',
+} as const;
+export type LeagueOfferRefusal = (typeof LeagueOfferRefusal)[keyof typeof LeagueOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const LeagueOfferRefusalOrder = explicitOrder<LeagueOfferRefusal>({
+  [LeagueOfferRefusal.ALREADY_RUNNING]: 0,
+  [LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED]: 1,
 });

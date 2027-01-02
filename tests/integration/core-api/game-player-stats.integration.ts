@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 /**
@@ -1420,6 +1422,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     const notPlaced = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${game.id}/players/${stranger.id}/stats`, headers: admin.headers, payload: { stats: [{ stat: SportStat.RECEPTIONS, value: 1 }], note: 'A catch.' } });
 
     expect([noNote.statusCode, noNote.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(noNote.json<ErrorEnvelope>().error)).toBe('note');
     expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
     expect([notPlaced.statusCode, notPlaced.json<{ error: { code: string } }>().error.code]).toEqual([422, 'BOX_SCORE_PLAYER_NOT_IN_GAME']);
     expect(await overrides()).toEqual([]);

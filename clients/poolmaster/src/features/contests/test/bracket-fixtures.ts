@@ -204,6 +204,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     tiebreakerMatchId: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
+    tiebreakerRefusal: null,
     points: 0,
     maxPossiblePoints: 0,
     games,

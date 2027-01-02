@@ -76,7 +76,6 @@ import {
   isMatchDecided,
   EnteredBy,
   hasEntered,
-  isPredictionContestType,
   isRosterContestType,
   isSportEventStatusFinished,
   contestSetChoice,
@@ -172,7 +171,6 @@ import { knockoutStandingWithNoFieldRow } from '../scoring-families/head-to-head
 import { entryPageSlot, entryResultSlots, entrySlotRefusals } from './entry-slot-edits';
 import { openPickSlots } from './open-pick-slots';
 import { slotsTakingPicks } from './slots-taking-picks';
-import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorRecordsReadDeps, type SurvivorSeasonPick } from './survivor-standings';
 import {
   toSurvivorBoard,
@@ -795,7 +793,7 @@ export class ContestService {
     eventsById: ReadonlyMap<string, SportEvent>,
     now: Date,
   ): Promise<{ allLocked: boolean }[]> {
-    const gameByGame = isPredictionContestType(contest.typeDefinition) && getPredictionEngine(contest.typeDefinition.code).pickWindow === PickWindow.UNTIL_MATCH_START;
+    const gameByGame = contest.typeDefinition.pickWindow === PickWindow.UNTIL_MATCH_START;
     const slots = contest.coveredSlots.map((slot) => ({
       slot,
       sportEvent: slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId),
@@ -1595,7 +1593,7 @@ export class ContestService {
     const participantById = new Map((await this.deps.participants.findByIds([...new Set(gameRows.map((row) => row.participantId))])).map((participant) => [participant.id, participant]));
     const teamOf = teamByFieldRow(new Map(gameRows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))])));
     const liveWeeks = new Map(playedWeeks.map(({ weekId, event, live, games }): [string, LivePickEmWeek] => {
-      const isRevealed = (game: SportEventRoundMatchSchedule) => areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, event, game, now);
+      const isRevealed = (game: SportEventRoundMatchSchedule) => areMatchPicksRevealed(contest.typeDefinition.pickWindow, contest, event, game, now);
       const tiebreakerGame = slotTiebreakerGame(live.weekMatches);
       return [weekId, {
         games: new Map(games.map(({ match, kickoff, kickoffScheduled }) => [match.id, {
@@ -1741,7 +1739,7 @@ export class ContestService {
     const gameById = new Map(season.weeks.flatMap((week) => week.games.map((game) => [game.id, { week, game }] as const)));
     const isRevealed = (sportEventRoundMatchId: string) => {
       const found = gameById.get(sportEventRoundMatchId);
-      return found !== undefined && areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, found.week.event, found.game, now);
+      return found !== undefined && areMatchPicksRevealed(contest.typeDefinition.pickWindow, contest, found.week.event, found.game, now);
     };
     // Only a submitted week's pick is shown, from its game's kickoff: a draft one never counted,
     // and the entry is out for not submitting.
