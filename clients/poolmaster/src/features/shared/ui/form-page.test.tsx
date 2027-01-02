@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { Link, Route, Routes, useNavigate } from "react-router";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { zUserProfileUpdateRequest } from "@poolmaster/contract/sdk/schemas";
@@ -26,7 +26,7 @@ const log = { feature: "form-page-test", action: "team.save" };
 const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }] as const;
 const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
 
-function TeamForm({ creates = false, send, stays = false, refusal }: { creates?: boolean; send: (request: Request) => Promise<Answer>; stays?: boolean; refusal?: StatedRefusal | null }) {
+function TeamForm({ creates = false, otherWay, send, stays = false, refusal }: { creates?: boolean; otherWay?: { label: string; to: string; state?: unknown }; send: (request: Request) => Promise<Answer>; stays?: boolean; refusal?: StatedRefusal | null }) {
   const navigate = useNavigate();
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "That name is taken." }, log }));
   return (
@@ -41,6 +41,7 @@ function TeamForm({ creates = false, send, stays = false, refusal }: { creates?:
           field.icon("iconKey", { label: "Team icon", options: ICONS, drawIcon: (key) => <span>{key}</span>, opensWith: "Change team icon" }),
         ]}
         facts={[{ kind: "text", text: "2 owners" }]}
+        otherWay={otherWay}
         request={(values) => ({ path: { id: "team-1" }, body: values })}
         schema={creates ? zCreateTeamRequest : zUpdateTeamRequest}
         testId="team"
@@ -224,6 +225,30 @@ describe("FormPage", () => {
     fireEvent.click(screen.getByRole("link", { name: "Standings" }));
 
     expect(await screen.findByText("The standings")).toBeInTheDocument();
+  });
+
+  it("offers the one other way on as a link that carries its state, and asks first when something was typed", async () => {
+    function Arrived() {
+      const { state } = useLocation() as { state: { from?: string } | null };
+      return <p>Came from {state?.from}</p>;
+    }
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <DataMemoryRouter initialEntries={["/team/edit"]}>
+          <Routes>
+            <Route element={<TeamForm creates otherWay={{ label: "I already have a team", to: "/sign-in", state: { from: "/team/edit" } }} send={lands()} />} path="/team/edit" />
+            <Route element={<Arrived />} path="/sign-in" />
+          </Routes>
+        </DataMemoryRouter>
+      </QueryClientProvider>,
+    );
+    typeName("Sharks");
+
+    fireEvent.click(screen.getByRole("link", { name: "I already have a team" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+
+    expect(await screen.findByText("Came from /team/edit")).toBeInTheDocument();
   });
 
   it("shows a refusal at the top of the form with the keyboard on it, keeps what was typed, and clears it on the next keystroke", async () => {

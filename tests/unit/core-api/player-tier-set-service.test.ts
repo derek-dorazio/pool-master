@@ -43,7 +43,6 @@ const PROFILE: PlatformTierProfile = {
   tierCount: 2,
   tierSize: 2,
   lastTier: PlatformTierProfileLastTier.ALL_REMAINING,
-  lastTierMax: null,
   sources: [FieldOrderBasis.RATING],
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ComingUpRow } from './coming-up-row';
-import { championshipWeekendFixture } from './event-page-test-fixtures';
+import { championshipWeekendFixture } from './test/event-page-fixtures';
 
 const { listEventPagesMock, listNextEventPagesMock } = vi.hoisted(() => ({ listEventPagesMock: vi.fn(), listNextEventPagesMock: vi.fn() }));
 

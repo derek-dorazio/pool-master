@@ -30,7 +30,7 @@ function setSlot(id: string, seasonSlotId: string, over: Partial<SportEventSetSl
 const TIERED: SetTemplateListing = { templateId: 'tiered', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.TIERED) };
 const CARD_WEEK_1: SetTemplateListing = { templateId: 'card', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD) };
 const SALARY_CAP = 50_000;
-const PROFILE: TierProfileLayout = { id: 'profile', type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+const PROFILE: TierProfileLayout = { id: 'profile', type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
 /** A Season slot whole, as an event's summary holds it. */
 function shownSeasonSlot(id: string): SportLeagueSeasonSlot {

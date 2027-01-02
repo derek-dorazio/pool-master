@@ -94,7 +94,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeague: balldontlieLeague('nfl'), seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2025' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeague: balldontlieLeague('nfl'), seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2025' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', undefined]]);
       expect(requestLine(harness.api)).toEqual(['/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100']);
@@ -224,7 +224,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2025' });
+    const teams = (await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2025' })).rows;
 
     expect(teams).toHaveLength(14);
     expect(teams[0]).toMatchObject({ externalId: '17', name: 'Kansas City Chiefs', sport: Sport.FOOTBALL });
@@ -235,7 +235,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2025' });
+    const teams = (await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2025' })).rows;
 
     expect(teams).toHaveLength(14);
     expect(teams[0]).toMatchObject({ externalId: '17', name: 'Kansas City Chiefs', conference: { providerCode: 'AFC' } });

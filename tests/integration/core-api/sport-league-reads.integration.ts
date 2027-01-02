@@ -62,6 +62,19 @@ describe('SportLeagueRepository — what each read answers', () => {
     await expect(leagues().findExistingIds([])).resolves.toEqual([]);
   });
 
+  it('findActiveNames answers the id and name of each league that is on, by its place in the sport and then its name, and leaves out one turned off', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const [second, first, last, off] = [await insertLeague(`Names B ${tag}`), await insertLeague(`Names A ${tag}`), await insertLeague(`Names 0 ${tag}`), await insertLeague(`Names C ${tag}`)];
+    const ours = [second.id, first.id, last.id, off.id];
+    await getPrisma().sportLeague.updateMany({ where: { id: { in: ours } }, data: { displayOrder: 900 } });
+    await getPrisma().sportLeague.update({ where: { id: last.id }, data: { displayOrder: 901 } });
+    await getPrisma().sportLeague.update({ where: { id: off.id }, data: { isActive: false } });
+
+    const names = await leagues().findActiveNames();
+
+    expect(names.filter(({ id }) => ours.includes(id))).toEqual([first, second, last].map(({ id, name }) => ({ id, name })));
+  });
+
   it('answers a league\'s release window, its new events\' defaults, its current Season and its player tier profile from its row, and null of a league that does not exist', async () => {
     const league = await insertLeague();
     const { isActive, autoReleaseDaysBeforeStart, timeZone, platformTierProfileId, currentSeasonId } = await getPrisma().sportLeague.update({

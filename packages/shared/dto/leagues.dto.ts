@@ -3,8 +3,10 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { FAVORITE_SPORT_LEAGUES_MAX, INVITATION_EMAILS_PER_LEAGUE_DAY_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
+import { FAVORITE_SPORT_LEAGUES_MAX, INVITATION_EMAILS_PER_LEAGUE_DAY_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
+  CodeKind,
+  codePatternOf,
   EmailMessageStatus,
   EmailSkipReason,
   EventEmailDelivery,
@@ -24,7 +26,7 @@ import {
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema, UpdateSquadRequestSchema } from './squads.dto';
 import { MemberUserDtoSchema } from './users.dto';
-import { PointsProfilePlaceDtoSchema } from './championship.dto';
+import { CustomPointsShape, PickedPointsShape } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
 
 /** A league's status (#3024), as every league answer carries it. */
@@ -63,7 +65,7 @@ const CreateLeagueRequestSchema = z.object({
   name: z.string().min(1).max(NAME_MAX_LENGTH).describe('Primary league name shown in selectors, invites, and league home.'),
   leagueCode: z
     .string()
-    .regex(/^[A-Z0-9]{3,16}$/)
+    .regex(codePatternOf(CodeKind.LEAGUE_ADDRESS))
     .describe('Required unique league route code used in bookmarkable URLs such as `/league/<leagueCode>`.'),
   description: z.string().max(NOTE_MAX_LENGTH).optional().describe('Optional short description or commissioner-facing summary for the league.'),
 }).describe('Commissioner request payload for creating a new private league.');
@@ -72,7 +74,7 @@ export type CreateLeagueRequest = z.infer<typeof CreateLeagueRequestSchema>;
 export const DeleteLeagueRequestSchema = z.object({
   leagueCode: z
     .string()
-    .regex(/^[A-Z0-9]{3,16}$/)
+    .regex(codePatternOf(CodeKind.LEAGUE_ADDRESS))
     .describe('Exact league code confirmation required before permanently deleting an inactive league.'),
 }).describe('Commissioner confirmation payload for permanently deleting an inactive league.');
 export type DeleteLeagueRequest = z.infer<typeof DeleteLeagueRequestSchema>;
@@ -95,7 +97,7 @@ const UpdateLeagueDetailsRequestSchema = z.object({
 }).describe('Commissioner request payload for editing league details while the league remains active. Name, description and icon are replaced together, so a save either applies all three or none.');
 export type UpdateLeagueDetailsRequest = z.infer<typeof UpdateLeagueDetailsRequestSchema>;
 
-const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
+const ChampionshipSettingsShape = {
   championshipSwitch: z.enum(LeagueFeatureSwitch).describe('ON to show the league championship, OFF to hide it. Its year still closes while OFF.'),
   cupsSwitch: z.enum(LeagueFeatureSwitch).describe('ON to show the league\'s cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF.'),
   cupName: z
@@ -104,29 +106,33 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
     .min(1)
     .max(NAME_MAX_LENGTH)
     .describe('The league championship\'s name, shown after its year.'),
-  platformPointsProfileId: z.uuid().nullable().describe('The points profile to pick: a platform one, or the league\'s own custom points, from the championship profiles list. Null when sending `customPoints`. Another league\'s profile or an unknown id is 422 POINTS_PROFILE_NOT_ALLOWED.'),
-  customPoints: z
-    .array(PointsProfilePlaceDtoSchema)
-    .max(CUSTOM_POINTS_MAX_PLACES)
-    .nullable()
-    .describe(`The league's own points for 1st, 2nd ... (places 1, 2, 3 with no gap, each 0 to ${String(CUSTOM_POINTS_MAX)}, never more than the place above, at most ${String(CUSTOM_POINTS_MAX_PLACES)} places), which become a new profile of the league's: a profile is never edited. Null when picking \`platformPointsProfileId\`. Both or neither, or a list breaking these, is 422 CUP_CUSTOM_POINTS_INVALID.`),
   platformChampionshipProfileId: z.uuid().describe('Which finishes the championship counts: a championship profile from the list. An unknown id is 422 CHAMPIONSHIP_PROFILE_NOT_FOUND.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows, for the whole league.'),
-}).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
+};
+
+/** One arm for each way of choosing the points (#4267), so a request names a profile or its own points and can name neither both nor none. */
+const UpdateLeagueChampionshipSettingsRequestSchema = z.discriminatedUnion('pointsSource', [
+  z.object({ ...ChampionshipSettingsShape, ...PickedPointsShape }),
+  z.object({ ...ChampionshipSettingsShape, ...CustomPointsShape }),
+]).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. `pointsSource` says where the points come from: PROFILE with `platformPointsProfileId`, or CUSTOM with `customPoints`. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueChampionshipSettingsRequest = z.infer<typeof UpdateLeagueChampionshipSettingsRequestSchema>;
 
 const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
     .array(z.uuid())
     .max(FAVORITE_SPORT_LEAGUES_MAX)
-    .describe('The league\'s favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
+    .describe('The league\'s favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. A favorite whose sport league is turned off is kept whatever is sent (#4267). Favorites never restrict what the league can do. A repeated id counts once. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
   eventEmailDelivery: z.enum(EventEmailDelivery).describe('PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks\' events instead.'),
 }).describe('Commissioner request payload for the league\'s favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.');
 export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueEventEmailSettingsRequestSchema>;
 
 export const LeagueSettingsResponseSchema = z.object({
   commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, in the order they joined, first first; a client shows them in this order (#4390).'),
-  favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
+  choosableSportLeagues: z.array(z.object({
+    id: z.uuid(),
+    name: z.string(),
+  })).describe('What the league\'s favorites are chosen from (#4267): every sport league that is turned on, in the platform\'s sport league order, so one sport\'s leagues stay together. A client offers these in this order and filters nothing.'),
+  favoriteSportLeagueIds: z.array(z.uuid()).describe('Which of `choosableSportLeagues` are the league\'s favorites (#2709), in the same order. A favorite whose sport league is turned off is kept and left out here, and is back once it is on again. Empty: no favorites, and the commissioners hear about every sport league.'),
   comingUpEmailLeadDays: z.number().int().min(1).describe('How many days before an event starts its "Coming up soon" email goes to the commissioners (#4382), the same for every league: the number the Favorite sports page says. Whether the league gets that email is its plan\'s EMAIL_EVENT_COMING_UP feature.'),
   deleteRefusal: z.enum(LeagueDeleteRefusal).nullable().describe('Why the league cannot be permanently deleted now, by the rule `deleteLeague` refuses by (409 LEAGUE_DELETE_REQUIRES_INACTIVE); null when it can. LEAGUE_ACTIVE: it is inactivated first. A client shows Delete league held with this reason. The write also asks for the league code typed back.'),
 }).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are, the league\'s favorite sport leagues (#2709), which never restrict anything, how far ahead their "Coming up soon" email goes, and whether the league can be deleted now.');
@@ -191,7 +197,6 @@ export const LeagueDtoSchema = z.object({
     .describe('Selected built-in league icon key from the curated PoolMaster icon catalog.'),
   createdAt: z.iso.datetime().optional().describe('League creation timestamp in ISO 8601 format.'),
   cupName: z.string().describe('The league championship\'s name, shown after its year: "2026 Big Dawgs Cup".'),
-  platformPointsProfileId: z.uuid().describe('The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.'),
   platformChampionshipProfileId: z.uuid().describe('Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.'),
   planEntitlements: PlanEntitlementsDtoSchema.describe(

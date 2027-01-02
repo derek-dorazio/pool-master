@@ -202,7 +202,7 @@ describe('a league\'s own custom points land with the league row naming them, or
         method: 'PUT',
         url: `/api/v1/leagues/${leagueId}/championship-settings`,
         headers: commissioner.headers,
-        payload: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Whole Cup', platformPointsProfileId: null, customPoints: [{ place: 1, points: 8 }, { place: 2, points: 4 }], platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
+        payload: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Whole Cup', pointsSource: 'CUSTOM', customPoints: [8, 4], platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
       }));
 
     expect(refused.statusCode).toBe(500);

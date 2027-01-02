@@ -6377,6 +6377,18 @@
       "key": "ALL_SPORTS_LIMIT",
       "now": 0,
       "reason": "retired by #4674"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "describeFailedReleaseCheck",
+      "now": 0,
+      "reason": "retired by #4630"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "describeFailed",
+      "now": 0,
+      "reason": "retired by #4630"
     }
   ]
 }

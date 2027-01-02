@@ -5,8 +5,8 @@
  * part leaves every setting as it was, and a plain member or an inactive league is refused.
  */
 import { randomUUID } from 'crypto';
-import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
-import { LeagueResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
+import { LeagueFeatureSwitch, LeaguePlan, PlanFeature, PointsSource } from '@poolmaster/shared/domain';
+import { ChampionshipProfilesResponseSchema, LeagueResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
   createTestUser,
@@ -30,12 +30,12 @@ afterAll(async () => {
 });
 
 /** Saves the league's settings as it holds them, with what this save changes. */
-async function putSettings(leagueId: string, viewer: TestUserResult, changes: Partial<UpdateLeagueChampionshipSettingsRequest>) {
+async function putSettings(leagueId: string, viewer: TestUserResult, changes: Partial<Omit<UpdateLeagueChampionshipSettingsRequest, 'pointsSource'>>) {
   const held = await getPrisma().league.findUniqueOrThrow({
     where: { id: leagueId },
     select: { championshipSwitch: true, cupsSwitch: true, cupName: true, platformPointsProfileId: true, platformChampionshipProfileId: true, hallOfLameVisible: true },
   });
-  return getApp().inject({ method: 'PUT', url: `/api/v1/leagues/${leagueId}/championship-settings`, headers: viewer.headers, payload: { ...held, customPoints: null, ...changes } });
+  return getApp().inject({ method: 'PUT', url: `/api/v1/leagues/${leagueId}/championship-settings`, headers: viewer.headers, payload: { ...held, pointsSource: PointsSource.PROFILE, ...changes } });
 }
 
 const YEAR = new Date().getUTCFullYear();
@@ -130,6 +130,30 @@ describe('One save of every championship setting (#4123)', () => {
     expect(refused.statusCode).toBe(403);
     expect(refused.json()).toMatchObject({ error: { code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CUP_STANDINGS } } });
     await expect(getPrisma().league.findUniqueOrThrow({ where: { id: league.id }, select })).resolves.toEqual(before);
+  });
+});
+
+describe('Where a league\'s points come from (#4267)', () => {
+  it('takes back the points the read answered, its own among them, on a plan without CUP_SETTINGS, keeping the same profile, and refuses a changed place whole', async () => {
+    const prisma = getPrisma();
+    const { commissioner, league } = await seedLeagueWithTeams(0);
+    const url = `/api/v1/leagues/${league.id}/championship-settings`;
+    const select = { championshipSwitch: true, cupsSwitch: true, cupName: true, platformChampionshipProfileId: true, hallOfLameVisible: true } as const;
+    const settings = await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select });
+    const own = { pointsSource: PointsSource.CUSTOM, customPoints: [10, 6, 3] };
+    okBody(await getApp().inject({ method: 'PUT', url, headers: commissioner.headers, payload: { ...settings, ...own } }), LeagueResponseSchema);
+    const pointsProfileId = async () => (await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { platformPointsProfileId: true } })).platformPointsProfileId;
+    const before = await pointsProfileId();
+    await prisma.league.update({ where: { id: league.id }, data: { plan: LeaguePlan.FREE } });
+
+    const { currentPoints } = okBody(await get(`/api/v1/leagues/${league.id}/championship/profiles?year=${String(YEAR)}`, commissioner), ChampionshipProfilesResponseSchema);
+    expect(currentPoints).toEqual(own);
+    expect((await getApp().inject({ method: 'PUT', url, headers: commissioner.headers, payload: { ...settings, ...currentPoints } })).statusCode).toBe(200);
+    const refused = await getApp().inject({ method: 'PUT', url, headers: commissioner.headers, payload: { ...settings, pointsSource: PointsSource.CUSTOM, customPoints: [10, 6, 2] } });
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ error: { code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CUP_SETTINGS } } });
+    await expect(pointsProfileId()).resolves.toBe(before);
   });
 });
 

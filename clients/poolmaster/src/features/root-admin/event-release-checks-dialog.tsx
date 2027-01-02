@@ -101,7 +101,7 @@ export function EventReleaseChecksDialog({
                 aside={check.passed
                   ? <Check aria-label="Passed" size={16} />
                   : <X aria-label="Failed" size={16} />}
-                facts={releaseCheckValueText(check)}
+                facts={releaseCheckValueText(check, event.sport)}
                 key={check.key}
                 name={enumLabel('ReleaseCheckKey', check.key)}
                 note={check.holds === ReleaseCheckHold.EVERY_RELEASE ? undefined : enumLabel('ReleaseCheckHold', check.holds)}

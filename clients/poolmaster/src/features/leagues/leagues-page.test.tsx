@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi } from '@/test/msw-api';
-import { championshipWeekendFixture } from '@/features/event-pages/event-page-test-fixtures';
+import { championshipWeekendFixture } from '@/features/event-pages/test/event-page-fixtures';
 import { WelcomePage } from './leagues-page';
 import { RECENT_LEAGUE_COOKIE } from './league-routing';
 import { apiSuccess, buildLeague, buildLeagueMembership, listLeaguesData } from './test/fixtures';

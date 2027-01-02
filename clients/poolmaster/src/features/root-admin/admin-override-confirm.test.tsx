@@ -7,6 +7,7 @@ import type { AdminOverrideResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { dismissAllToasts, Toaster } from '@/features/shared/ui';
 import { AdminOverrideConfirm } from './admin-override-confirm';
+import { ADMIN_OVERRIDE_WORDS } from './admin-override-text';
 import type { AdminOverrideAction } from './use-admin-overrides';
 
 // The confirm of one action on a root admin's override (#3281): it words the consequence the API
@@ -343,6 +344,41 @@ describe('AdminOverrideConfirm', () => {
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent('Your value tier-1 is written back');
     expect(consequence).toHaveTextContent('over the feed\'s tier-3');
+  });
+
+  it.each([
+    ['whether a Season\'s schedule is complete', { fact: 'SEASON_SCHEDULE_STATE' as const, scheduleState: 'COMPLETE' as const }, enumLabel('SeasonScheduleState', 'COMPLETE')],
+    ['a slot\'s start as a time', { fact: 'SEASON_SLOT_START' as const, startsAt: '2027-04-08T12:40:00.000Z', precision: 'DATE_TIME' as const }, '2027'],
+    ['a participant\'s name', { fact: 'PARTICIPANT_NAME' as const, name: 'Ludvig Åberg', firstName: 'Ludvig', lastName: 'Åberg' }, 'Ludvig Åberg'],
+    ['a participant\'s nationality', { fact: 'PARTICIPANT_NATIONALITY' as const, nationality: 'SWE' }, 'SWE'],
+    ['a participant\'s status', { fact: 'PARTICIPANT_STATUS' as const, status: 'INACTIVE' as const }, enumLabel('ParticipantStatus', 'INACTIVE')],
+  ])('names the feed\'s value an entry is kept over in the words of its fact: %s', async (_, keptAgainst, words) => {
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'KEEP_OVERRIDE', keptAgainst }] }) });
+    openConfirm('KEEP_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your value stays over the feed\'s');
+    expect(consequence).toHaveTextContent(words);
+  });
+
+  it('offers no Yes on an action the entry no longer offers, and says so', async () => {
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [] }) });
+    openConfirm('REMOVE_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-not-offered`)).toHaveTextContent(ADMIN_OVERRIDE_WORDS.notOffered);
+    expect(screen.getByTestId(`${TEST_ID}-confirm`)).toBeDisabled();
+  });
+
+  it('stays open with the reason when the API refuses the action', async () => {
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'CLEARS_VALUE', contestCount: 1, automaticResettle: null }] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ error: { error: { code: 'CHAMPIONSHIP_YEAR_CLOSED', kind: 'CONFLICT', message: 'Closed.' } }, response: { status: 409 } });
+    const onClose = openConfirm('REMOVE_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('1 contest is played on it');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    expect(await screen.findByText(/That championship year is over/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('offers no Yes while the entry cannot be read, and says so', async () => {

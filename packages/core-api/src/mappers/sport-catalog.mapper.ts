@@ -299,6 +299,7 @@ export function mapSportLeagueParticipantOverviewToDto(participant: SportLeagueP
     feedId: participant.feedId,
     lastInFeedAt: participant.lastInFeedAt?.toISOString() ?? null,
     addedBy: participant.addedBy,
+    correctionTakesNote: participant.correctionTakesNote,
     createdAt: participant.createdAt.toISOString(),
     roster: participant.roster === null ? null : {
       teamId: participant.roster.teamId,

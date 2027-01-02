@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import {
-  EqualGroupsLayoutSchema,
+  AllRemainingGroupsLayoutSchema,
+  CappedGroupsLayoutSchema,
   SlotTierLayoutSchema,
   slotTierLayoutOf,
   type PlatformTierProfile,
@@ -21,7 +22,7 @@ import {
 // its cap, and an even spread, larger tiers first, for a field too small or an event whose tier
 // count an admin changed.
 
-const SIX_OF_TEN: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+const SIX_OF_TEN: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 const SIX_OF_TEN_CAPPED: EqualGroupsLayout = { ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 };
 
 const PROFILE_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -112,8 +113,6 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
   it.each([
     ['takes everyone left with no cap', SIX_OF_TEN, null],
     ['caps the last tier at a maximum', SIX_OF_TEN_CAPPED, null],
-    ['caps the last tier with no maximum', { ...SIX_OF_TEN_CAPPED, lastTierMax: null }, { field: 'lastTierMax', problem: 'A capped last tier needs the most it takes.' }],
-    ['takes everyone left but names a maximum', { ...SIX_OF_TEN, lastTierMax: 15 }, { field: 'lastTierMax', problem: 'A last tier that takes everyone left has no cap.' }],
   ])('answers a layout that %s with %j, naming the value it is about', (_case, layout, problem) => {
     expect(findTierLayoutProblem({ ...layout, sources: ODDS_FIRST })).toEqual(problem);
   });
@@ -162,12 +161,18 @@ describe('placeByLayout, ranges — each participant in the tier whose range hol
   });
 });
 
-describe('EqualGroupsLayoutSchema and SlotTierLayoutSchema', () => {
+describe('the equal-groups layout schemas and SlotTierLayoutSchema', () => {
   it('refuses a layout of no tiers, more than twenty, or tiers of no one', () => {
-    expect(EqualGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 0 }).success).toBe(false);
-    expect(EqualGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 21 }).success).toBe(false);
-    expect(EqualGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierSize: 0 }).success).toBe(false);
-    expect(EqualGroupsLayoutSchema.safeParse(SIX_OF_TEN).success).toBe(true);
+    expect(AllRemainingGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 0 }).success).toBe(false);
+    expect(AllRemainingGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierCount: 21 }).success).toBe(false);
+    expect(AllRemainingGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN, tierSize: 0 }).success).toBe(false);
+    expect(AllRemainingGroupsLayoutSchema.safeParse(SIX_OF_TEN).success).toBe(true);
+  });
+
+  it('takes a capped last tier only with the most it holds', () => {
+    expect(CappedGroupsLayoutSchema.safeParse(SIX_OF_TEN_CAPPED).success).toBe(true);
+    expect(CappedGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN_CAPPED, lastTierMax: null }).success).toBe(false);
+    expect(CappedGroupsLayoutSchema.safeParse({ ...SIX_OF_TEN_CAPPED, lastTierMax: undefined }).success).toBe(false);
   });
 
   it('reads back a slot\'s recorded layout with the profile it came from, by id', () => {
@@ -222,7 +227,7 @@ describe('placeByLayout — the one choice between a ranges and an equal-groups 
   });
 
   it('lays 32 players out as a Clutch Card\'s stars: five in each of tiers 1 to 5 and the seven left in tier 6', () => {
-    const stars: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 5, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+    const stars: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 5, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
     expect(sizes(placeByLayout(stars, 6, unvalued(32)).tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 7], inNone: 0 });
   });

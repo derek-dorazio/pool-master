@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { codePatternOf } from "@poolmaster/contract";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts } from "@/lib/toast-store";
@@ -11,7 +12,8 @@ import { Toaster } from "./toaster";
 /** Stands in for a generated request schema: every limit below is the API's, read by the form. */
 const zCreateAccountRequest = z.object({
   email: z.email(),
-  inviteCode: z.string().min(4).max(8).regex(/^[A-Z0-9]+$/).optional(),
+  inviteCode: z.string().regex(codePatternOf("LEAGUE_ADDRESS")).optional(),
+  nickname: z.string().regex(/^[a-z]+$/).optional(),
   password: z.string().min(8),
   timeFormat: z.enum(["H12", "H24"]),
   colorScheme: z.enum(["LIGHT", "DARK"]).optional(),
@@ -34,10 +36,11 @@ function CreateAccount({ allowsLateEntries = false, lateEntriesLocked, send, tie
       creates="Create account"
       fields={(field) => [
         field.text("email", { label: "Email", as: "email" }),
-        field.text("inviteCode", { label: "Invite code", as: "code" }),
+        field.text("inviteCode", { label: "Invite code", as: "code", codeKind: "LEAGUE_ADDRESS" }),
+        field.text("nickname", { label: "Nickname" }),
         field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
         field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
-        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES }),
+        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES, noChoice: "Match my device" }),
         field.number("entriesPerMember", { label: "Entries per member" }),
         field.number("tiebreaker", { label: "Tiebreaker", ...tiebreakerRange }),
         field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts.", locked: lateEntriesLocked }),
@@ -48,7 +51,7 @@ function CreateAccount({ allowsLateEntries = false, lateEntriesLocked, send, tie
       schema={zCreateAccountRequest}
       testId="account"
       title="Create account"
-      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries }}
+      values={{ email: "", inviteCode: "", nickname: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries }}
       write={write}
     />
   );
@@ -137,11 +140,23 @@ describe("the form's field kinds", () => {
     show({ send });
 
     fillRequired();
+    type("account-nickname", "AB12");
+    create();
+
+    expect(await screen.findByText("Check Nickname.")).toBeInTheDocument();
+    expect(screen.getByTestId("account-nickname")).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("says what a code of the field's kind may hold when the typed one breaks its rule", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
     type("account-inviteCode", "AB!D");
     create();
 
-    expect(await screen.findByText("Check Invite code.")).toBeInTheDocument();
-    expect(screen.getByTestId("account-inviteCode")).toHaveFocus();
+    expect(await screen.findByText("Invite code needs 3 to 16 letters or numbers.")).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -220,6 +235,7 @@ describe("the form's field kinds", () => {
 
     expect(within(screen.getByTestId("account-timeFormat")).getAllByRole("option")).toHaveLength(2);
     expect(within(screen.getByTestId("account-colorScheme")).getAllByRole("option")).toHaveLength(3);
+    expect(screen.getByTestId("account-colorScheme")).toHaveDisplayValue("Match my device");
     fillRequired();
     create();
 
@@ -268,5 +284,79 @@ describe("the form's field kinds", () => {
     const box = screen.getByRole("checkbox", { name: "Allow late entries" });
     expect(box).not.toBeChecked();
     expect(box).toHaveAccessibleDescription("Members can enter after the first game starts.");
+  });
+});
+
+describe("a locked select left empty", () => {
+  function Locked({ noChoice }: { noChoice?: string }) {
+    const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: { path: { id: string }; body: { colorScheme?: "LIGHT" | "DARK" } }) => Promise.resolve({ id: "account-1" }) }), { invalidates: () => [], log }));
+    const [client] = useState(() => new QueryClient());
+    return (
+      <QueryClientProvider client={client}>
+        <FormDialog
+          fields={(field) => [field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES, noChoice, locked: "Set by your league." })]}
+          onClose={() => undefined}
+          open
+          request={(values) => ({ path: { id: "league-1" }, body: values })}
+          schema={zCreateAccountRequest.pick({ colorScheme: true })}
+          testId="locked"
+          title="Colour"
+          values={{ colorScheme: "" }}
+          write={write}
+        />
+      </QueryClientProvider>
+    );
+  }
+
+  it.each([[undefined, "None"], ["Match my device", "Match my device"]])("shows the words of its empty choice (%s shows %s)", (noChoice, shown) => {
+    render(<Locked noChoice={noChoice} />);
+
+    expect(screen.getByTestId("locked-colorScheme")).toHaveTextContent(shown);
+  });
+});
+
+describe("a select's empty choice", () => {
+  const zTheme = z.object({ colorScheme: z.enum(["LIGHT", "DARK"]).optional(), tiebreak: z.enum(["LIGHT", "DARK"]).nullable().optional() });
+
+  function Theme({ start }: { start: "" | "LIGHT" }) {
+    const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: { body: z.output<typeof zTheme> }) => Promise.resolve({ id: "account-1" }) }), { invalidates: () => [], log }));
+    const [client] = useState(() => new QueryClient());
+    return (
+      <QueryClientProvider client={client}>
+        <FormDialog
+          fields={(field) => [
+            field.select("colorScheme", { label: "Theme", options: COLOR_SCHEMES }),
+            field.select("tiebreak", { label: "Tiebreak", options: COLOR_SCHEMES }),
+          ]}
+          onClose={() => undefined}
+          open
+          request={(values) => ({ body: values })}
+          schema={zTheme}
+          testId="theme"
+          title="Theme"
+          values={{ colorScheme: start, tiebreak: start }}
+          write={write}
+        />
+      </QueryClientProvider>
+    );
+  }
+  const optionsOf = (testId: string) => within(screen.getByTestId(testId)).getAllByRole("option").map((option) => option.textContent);
+
+  it("is not listed on a field with a value that may only be left out, since leaving it out means unchanged", () => {
+    render(<Theme start="LIGHT" />);
+
+    expect(optionsOf("theme-colorScheme")).toEqual(["Light", "Dark"]);
+  });
+
+  it("is listed where the value can be cleared, even once one is chosen", () => {
+    render(<Theme start="LIGHT" />);
+
+    expect(optionsOf("theme-tiebreak")).toEqual(["None", "Light", "Dark"]);
+  });
+
+  it("is listed on a field that may be left out and opens empty, so the box shows what it holds", () => {
+    render(<Theme start="" />);
+
+    expect(screen.getByTestId("theme-colorScheme")).toHaveDisplayValue("None");
   });
 });
