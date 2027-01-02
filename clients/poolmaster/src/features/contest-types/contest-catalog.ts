@@ -53,7 +53,9 @@ export function useHowToPlayCatalogQuery() {
 export function useContestTypesCatalogQuery() {
   return useQuery({
     ...getContestTypesCatalogOptions(),
-    select: (answer: ContestTypesCatalogResponse) => answer.sports,
-    retry: false,
+    select: ({ sports }: ContestTypesCatalogResponse) => sports.map((sport) => ({ ...sport, count: sport.contestTypeCount })),
   });
 }
+
+/** Contest types' sports as the page takes them: each one's number of tiles is the sport chooser's `count`. */
+export type ContestTypesCatalog = NonNullable<ReturnType<typeof useContestTypesCatalogQuery>['data']>;

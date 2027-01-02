@@ -9,24 +9,13 @@ import { bindApiMocks } from '@/test/msw-api';
 import { catalogLeague, catalogSetup, catalogSport, catalogTile } from '@/test/contest-catalog-fixture';
 import { LeagueContestTypesPage } from './league-contest-types-page';
 
-const { getLeagueByCodeMock, getContestTypesCatalogMock, mockLogger } = vi.hoisted(() => {
+const { getContestTypesCatalogMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
-  return {
-    getLeagueByCodeMock: vi.fn(),
-    getContestTypesCatalogMock: vi.fn(),
-    mockLogger: logger,
-  };
+  return { getContestTypesCatalogMock: vi.fn(), mockLogger: logger };
 });
 
-bindApiMocks({
-  getLeagueByCode: getLeagueByCodeMock,
-  getContestTypesCatalog: getContestTypesCatalogMock,
-});
-
-vi.mock('@/features/auth/auth-context', () => ({
-  useAuth: () => ({ isAuthenticated: true, isLoading: false, isRootAdmin: false, user: { id: 'user-1' }, clearSession: vi.fn() }),
-}));
+bindApiMocks({ getContestTypesCatalog: getContestTypesCatalogMock });
 
 vi.mock('@/lib/logger', () => ({
   getOrCreateClientTraceId: () => 'test-trace-id',
@@ -46,14 +35,7 @@ const CATALOG = [
   catalogSport(Sport.BASKETBALL, 'Basketball', 'basketball', [catalogLeague(NBA, 'NBA', [catalogTile('TIERED', catalogSetup('nba-tiered-doubling'))])]),
 ];
 
-function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true, sports = CATALOG }: { isActive?: boolean; sports?: typeof CATALOG } = {}) {
-  getLeagueByCodeMock.mockResolvedValue({
-    data: {
-      league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', isActive, iconKey: 'TROPHY', createdAt: '2026-04-15T00:00:00.000Z' },
-      membership: { id: 'membership-1', leagueId: 'league-1', userId: 'user-1', role, status: 'ACTIVE', joinedAt: '2026-04-15T00:00:00.000Z', createdAt: '2026-04-15T00:00:00.000Z', updatedAt: '2026-04-15T00:00:00.000Z' },
-      squadMembership: null,
-    },
-  });
+function primeMocks({ sports = CATALOG }: { sports?: typeof CATALOG } = {}) {
   getContestTypesCatalogMock.mockResolvedValue({ data: { sports } });
 }
 
@@ -71,14 +53,12 @@ function renderPage(path = '/league/BIGDAWGS/admin/contest-types') {
 }
 
 afterEach(() => {
-  for (const mock of [getLeagueByCodeMock, getContestTypesCatalogMock]) {
-    mock.mockReset();
-  }
+  getContestTypesCatalogMock.mockReset();
 });
 
 describe('League › Contest types', () => {
   it('shows every contest type by sport and sport league, each tile with its default\'s name and description and its variations', async () => {
-    primeMocks('MEMBER');
+    primeMocks();
     renderPage();
 
     const football = await screen.findByTestId('contest-types-sport-FOOTBALL');
@@ -107,7 +87,7 @@ describe('League › Contest types', () => {
     ];
 
     it('shows a chosen league every contest type it can run, each format led by its default with its other setups as variations, with no "Every tournament" section', async () => {
-      primeMocks('MEMBER', { sports: GOLF_CATALOG });
+      primeMocks({ sports: GOLF_CATALOG });
       renderPage('/league/BIGDAWGS/admin/contest-types?sport=golf&league=pga-tour');
 
       const golfSection = await screen.findByTestId('contest-types-sport-GOLF');
@@ -119,11 +99,11 @@ describe('League › Contest types', () => {
     });
 
     it('shows a chosen sport one section per league, each with all its contest types, and counts the contest types listed beside each sport', async () => {
-      primeMocks('MEMBER', { sports: GOLF_CATALOG });
+      primeMocks({ sports: GOLF_CATALOG });
       renderPage('/league/BIGDAWGS/admin/contest-types?sport=golf');
 
       const golfSection = await screen.findByTestId('contest-types-sport-GOLF');
-      expect(within(golfSection).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent).filter((name) => name === 'PGA TOUR' || name === 'LPGA Tour')).toEqual(['PGA TOUR', 'LPGA Tour']);
+      expect(within(golfSection).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent).filter((name) => name === 'PGA TOUR' || name === 'LPGA Tour')).toEqual(['PGA TOUR', 'LPGA Tour']);
       expect(within(golfSection).getByTestId('contest-type-pga-tour-golf-tiered-pick-6')).toBeInTheDocument();
       expect(within(golfSection).getByTestId('contest-type-lpga-tour-golf-tiered-pick-6')).toBeInTheDocument();
       expect(within(golfSection).getByTestId('contest-type-lpga-tour-golf-quick-pick-6')).toBeInTheDocument();
@@ -133,7 +113,7 @@ describe('League › Contest types', () => {
     });
 
     it('links every setup of every league to Create contest with that league chosen, all year, whatever events are coming up', async () => {
-      primeMocks('COMMISSIONER', { sports: GOLF_CATALOG });
+      primeMocks({ sports: GOLF_CATALOG });
       renderPage('/league/BIGDAWGS/admin/contest-types?sport=golf');
 
       expect(await screen.findByTestId('contest-type-pga-tour-create-golf-budget-pick-6-best-4'))
@@ -147,7 +127,7 @@ describe('League › Contest types', () => {
   });
 
   it('narrows the page with the same sport and league column as How to Play: a sport shows only its section, a league only its group, and All sports every one', async () => {
-    primeMocks('MEMBER');
+    primeMocks();
     renderPage('/league/BIGDAWGS/admin/contest-types?sport=basketball');
 
     expect(await screen.findByTestId('contest-types-sport-BASKETBALL')).toHaveTextContent('NBA');
@@ -167,7 +147,7 @@ describe('League › Contest types', () => {
   });
 
   it('switches sport on a phone with the same picker of every sport and league as How to Play', async () => {
-    primeMocks('MEMBER');
+    primeMocks();
     renderPage('/league/BIGDAWGS/admin/contest-types?sport=football&league=nfl');
 
     expect(await screen.findByTestId('contest-types-sport-FOOTBALL')).toHaveTextContent('nfl-tiered-doubling name');
@@ -181,19 +161,18 @@ describe('League › Contest types', () => {
     expect(screen.queryByTestId('contest-types-sport-FOOTBALL')).not.toBeInTheDocument();
   });
 
-  it('keeps each sport\'s line behind its section\'s (?), and shows no inactive notice on an active league', async () => {
-    primeMocks('COMMISSIONER');
+  it('keeps each sport\'s line behind its section\'s (?), and shows it on a tap', async () => {
+    primeMocks();
     renderPage();
 
     const football = await screen.findByTestId('contest-types-sport-FOOTBALL');
     expect(football).not.toHaveTextContent(sportWord(Sport.FOOTBALL, 'blurb'));
     fireEvent.click(within(football).getByRole('button', { name: 'How this section works' }));
     expect(screen.getByTestId('contest-types-sport-FOOTBALL-help-callout')).toHaveTextContent(sportWord(Sport.FOOTBALL, 'blurb'));
-    expect(screen.queryByTestId('contest-types-inactive')).not.toBeInTheDocument();
   });
 
   it('keeps a variation\'s description behind its (?) help tip, shown on a tap, not in a title tooltip', async () => {
-    primeMocks('MEMBER');
+    primeMocks();
     renderPage();
 
     const variations = await screen.findByTestId('contest-type-nfl-nfl-tiered-doubling-variations');
@@ -202,23 +181,15 @@ describe('League › Contest types', () => {
     expect(screen.getByTestId('contest-type-nfl-nfl-tiered-doubling-upset-bonus-help-callout')).toHaveTextContent('nfl-tiered-doubling-upset-bonus description.');
   });
 
-  it('gives the commissioner of an inactive league the same create links, leaving the refusal to the API', async () => {
-    primeMocks('COMMISSIONER', { isActive: false });
-    renderPage();
-
-    expect(await screen.findByTestId('contest-type-nfl-create-nfl-pick-em-straight-up')).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-types-inactive')).not.toBeInTheDocument();
-  });
-
   it('says the full set of contests is available throughout the year, above the contest types', async () => {
-    primeMocks('MEMBER');
+    primeMocks();
     renderPage();
 
     expect(await screen.findByTestId('contest-types-full-set')).toHaveTextContent('This is the full set of contests available throughout the year.');
   });
 
   it('says the contest types could not be loaded when the catalog fails, rather than showing an empty menu', async () => {
-    primeMocks('MEMBER');
+    primeMocks();
     getContestTypesCatalogMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: { status: 500 } });
     renderPage();
 

@@ -40,7 +40,7 @@ export const TOOLS_PAGES = {
   },
   createContest: { path: `${TOOLS}/contests/new`, guard: 'commissioner', title: 'page.pageNames.createContest' },
   setUpContest: { path: `${TOOLS}/contests/new/:sportEventId`, guard: 'commissioner', title: 'page.pageNames.setUpContest' },
-  contestTypes: { path: `${TOOLS}/contest-types`, guard: 'commissioner', title: 'page.pageNames.contestTypes' },
+  contestTypes: { path: `${TOOLS}/contest-types`, guard: 'commissioner', title: 'page.pageNames.contestTypes', purpose: 'Every contest the league could run all year, by sport and league, for a commissioner choosing one to create.' },
   manageContest: { path: `${TOOLS}/contests/:contestId`, guard: 'commissioner', title: 'page.pageNames.manageContest' },
   editContest: { path: `${TOOLS}/contests/:contestId/edit`, guard: 'commissioner', title: 'page.pageNames.editContest' },
 } as const satisfies Record<string, PageRow>;
