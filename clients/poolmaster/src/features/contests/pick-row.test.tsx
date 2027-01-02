@@ -60,15 +60,22 @@ describe('PickRow: one compact line for a participant a member picks from', () =
 
   it('says its whole title and progress before its column headings', () => {
     const title = 'Arnold Palmer Invitational presented by a sponsor: the whole field';
-    within1(<PickList columns={['Rank', 'Price']} progress="6 of 6 picked" testId="tier" title={title}><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+    within1(<PickList columns={['Rank', 'Price']} progress={{ picked: 6, picksFromGroup: 6, says: 'picked' }} testId="tier" title={title}><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
 
-    expect(screen.getByTestId('tier-heading')).toHaveTextContent(`${title} · 6 of 6 pickedRankPrice`);
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent(`${title} · 6/6 pickedRankPrice`);
   });
 
-  it('says how far along the list is after its title when given the progress', () => {
-    within1(<PickList progress="2 of 3 picked" testId="tier" title="Tier 1"><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+  it('says after its title how many of its group are picked, and says saved instead once the page says so', () => {
+    const row = <PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" />;
+    within1(
+      <>
+        <PickList progress={{ picked: 2, picksFromGroup: 3, says: 'picked' }} testId="tier" title="Tier 1">{row}</PickList>
+        <PickList progress={{ picked: 1, picksFromGroup: 2, says: 'saved' }} testId="tier-2" title="Tier 2">{row}</PickList>
+      </>,
+    );
 
-    expect(screen.getByTestId('tier')).toHaveTextContent('Tier 1 · 2 of 3 picked');
+    expect(screen.getByTestId('tier')).toHaveTextContent('Tier 1 · 2/3 picked');
+    expect(screen.getByTestId('tier-2')).toHaveTextContent('Tier 2 · 1/2 saved');
   });
 
   it('shows the status it is given as a badge in the row, and none otherwise', () => {
@@ -179,7 +186,7 @@ describe("PickList's name search: a long list narrowed by name", () => {
   function showField(rowOf: (id: string, name: string) => ReactNode = (id, name) => <PickRow isPicked={id === 'morikawa'} name={name} press={trial()} testId={id} />) {
     within1(
       <PickList
-        progress="1 of 6 picked"
+        progress={{ picked: 1, picksFromGroup: 6, says: 'picked' }}
         rows={NAMES.map(([id, name]) => ({ id, name, row: rowOf(id, name) }))}
         search={{ label: 'Find a golfer', placeholder: 'Search by name' }}
         testId="field"
@@ -267,7 +274,7 @@ describe("PickList's name search: a long list narrowed by name", () => {
     type('aberg');
 
     expect(screen.getByTestId('morikawa')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('field-heading')).toHaveTextContent('The field · 1 of 6 picked');
+    expect(screen.getByTestId('field-heading')).toHaveTextContent('The field · 1/6 picked');
   });
 
   it('tells a screen reader how many names match only once typing has rested', () => {
