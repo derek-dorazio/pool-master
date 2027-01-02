@@ -31,6 +31,7 @@ function setupOf(configuration: Configuration, { limits = {}, ...overrides }: Pa
   const vocabulary = sportVocabulary(Sport.GOLF);
   return contestSetupPart({
     byeCountsAsWin: false,
+    games: { canEndTied: false, periods: null },
     configuration,
     fixedEntryLimit: null,
     rules: { limits: { ...RULES_LIMITS, ...limits }, participant: vocabulary.participant, salaryCap: 50_000, tierCount: 6, tieredRosterChoices: tieredChoices(6, 5) },

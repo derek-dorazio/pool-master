@@ -197,6 +197,10 @@ describe('what Set up is told of each contest type on a football week', () => {
       'Pick’em': [true, null],
       'Tiered teams': [true, 2],
     });
+    // What the rules sentence says of the games comes from the week's own slot definition (#4623).
+    const { seasonSlot: { definition } } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { definition: true } } } });
+    const games = { canEndTied: definition.canEndTied, periods: { unit: definition.periodUnit, count: definition.periodCount } };
+    expect(setUp.starts.map(([, start]) => start.games)).toEqual(setUp.starts.map(() => games));
     const refused = await createOf(league, names, { name: 'Squares', contestType: ContestType.SQUARES, eventId: event.id });
     expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'CONTEST_SQUARES_GAME_REQUIRED']);
   });

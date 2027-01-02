@@ -239,6 +239,8 @@ function job(overrides: Partial<ActivityJobDto>): ActivityJobDto {
     runAt: at,
     createdAt: at,
     completedAt: at,
+    itemCount: null,
+    itemErrorCount: 0,
     lastError: null,
     trigger: 'SCHEDULE',
     startedBy: null,

@@ -840,7 +840,7 @@ function DataGridBody<TData>({
                                 {openRowDialog ? (
                                   <button
                                     aria-label={displayString('page.shared.dataGridOpenDetails')}
-                                    className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-ring"
                                     data-row-dialog=""
                                     data-testid="data-grid-row-opens-dialog"
                                     onClick={() => openRowDialog(row.original)}
@@ -883,7 +883,7 @@ function DataGridBody<TData>({
                 ) : (
                   <tr>
                     <td
-                      className="px-4 py-6 text-muted-foreground"
+                      className="px-4 py-6 text-muted-foreground focus-ring-inset"
                       colSpan={visibleColumnCount}
                       data-rows-empty=""
                       tabIndex={-1}

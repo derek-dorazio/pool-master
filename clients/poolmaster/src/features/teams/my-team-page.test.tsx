@@ -143,7 +143,7 @@ function primeTeam({
       buildLeagueMembership({ id: 'm-3', userId: 'user-3', role: 'COMMISSIONER' }),
     ],
   }));
-  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [] }));
+  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [], sendRefusal: null }));
   listSquadEnteredContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
   getSquadLatestContestsMock.mockResolvedValue(apiSuccess({ contests: [], hasMore: false }));
   listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));

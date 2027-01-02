@@ -31,8 +31,8 @@ function finding(id: string, severity: ProviderSyncFindingSeverity, lastSeenAt: 
   return { finding: { id, severity, status, lastSeenAt, adminOverride: null, sportLeague: { id: 'league-1', name: 'Tour' }, sportEvent: null } as ProviderSyncFinding, actions: [], kickoffGame: null, slotStart: null, resettleQueuedAt: null };
 }
 
-function failure(id: string, failedAt: Date, sportLeague: { id: string; name: string } | null): ActivityJob {
-  const job: BackgroundJob = { id, type: BackgroundJobType.RESETTLE_CONTEST, payload: {}, status: BackgroundJobStatus.FAILED, runAt: failedAt, attempts: 3, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: failedAt, completedAt: failedAt };
+function failure(id: string, failedAt: Date, sportLeague: { id: string; name: string } | null, status: BackgroundJobStatus = BackgroundJobStatus.FAILED): ActivityJob {
+  const job: BackgroundJob = { id, type: BackgroundJobType.RESETTLE_CONTEST, payload: {}, status, runAt: failedAt, attempts: 3, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: failedAt, completedAt: failedAt };
   return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds: [], sportLeague, sportEvent: null, waitingUntil: null, canRetry: true, canClose: true };
 }
 
@@ -76,16 +76,17 @@ describe('FindingsService', () => {
     ]);
   });
 
-  it('lists sync findings and failed jobs in one order: errors first, a failed job as an error needing action, then warnings and information, each most recently seen first', async () => {
+  it('lists sync findings and failed jobs in one order: errors first, a failed job as an error and one that ended with failed items as a warning, each needing action, then information, each most recently seen first', async () => {
     const rows = await service(
       [finding('warning', ProviderSyncFindingSeverity.WARNING, minutesAgo(1)), finding('old-error', ProviderSyncFindingSeverity.ERROR, minutesAgo(30)), finding('info', ProviderSyncFindingSeverity.INFO, minutesAgo(0))],
-      [failure('job', minutesAgo(10), null)],
+      [failure('job', minutesAgo(10), null), failure('partly', minutesAgo(5), null, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS)],
     ).list();
 
     expect(rows.map((row) => [row.source, row.source === FindingsRowSource.FAILED_JOB ? row.failedJob.job.id : row.source === FindingsRowSource.SYNC_FINDING ? row.finding.finding.id : null, row.severity, row.needsAction])).toEqual([
       [FindingsRowSource.FAILED_JOB, 'job', ProviderSyncFindingSeverity.ERROR, true],
       [FindingsRowSource.SYNC_FINDING, 'old-error', ProviderSyncFindingSeverity.ERROR, true],
       [FindingsRowSource.SYNC_FINDING, 'warning', ProviderSyncFindingSeverity.WARNING, true],
+      [FindingsRowSource.FAILED_JOB, 'partly', ProviderSyncFindingSeverity.WARNING, true],
       [FindingsRowSource.SYNC_FINDING, 'info', ProviderSyncFindingSeverity.INFO, false],
     ]);
   });

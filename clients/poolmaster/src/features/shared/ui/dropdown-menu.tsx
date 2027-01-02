@@ -74,7 +74,7 @@ export function DropdownMenuTrigger({ "aria-label": ariaLabel, children, shape, 
   return (
     <RadixMenu.Trigger
       aria-label={ariaLabel}
-      className={cn("cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring", TRIGGER_SHAPE[shape])}
+      className={cn("cursor-pointer focus-ring", TRIGGER_SHAPE[shape])}
       data-testid={testId}
     >
       {children}

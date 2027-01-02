@@ -102,6 +102,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     confidenceCount: view.confidenceCount,
     confidenceValues: view.confidenceValues,
     tiebreakerMatchId: view.tiebreakerMatchId,
+    tiebreakerSeriesFormat: view.tiebreakerSeriesFormat,
     tiebreakerValue: view.tiebreakerValue,
     tiebreaker: view.tiebreaker,
     tiebreakerRefusal: view.tiebreakerRefusal,
@@ -158,6 +159,7 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     confidenceCount: preview.confidenceCount,
     confidenceValues: preview.confidenceValues,
     tiebreakerMatchId: preview.tiebreakerMatchId,
+    tiebreakerSeriesFormat: preview.tiebreakerSeriesFormat,
     bracket: preview.bracket,
     games: preview.games.map((game) => toGamePickPreviewGameDto(game, finalRounds)),
   };

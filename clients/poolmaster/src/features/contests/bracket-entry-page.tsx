@@ -13,9 +13,10 @@ import { BracketView } from './components';
 import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { entryStatusLine } from './entry-status-line';
-import { contestMatchNoun, contestParticipantNoun, contestScoreUnit } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun } from './contest-sport';
 import { GamePicksFinishSection } from './game-picks-finish-section';
 import { bracketLinePick, gamePicksQueryOptions, saveGamePicksWrite } from './use-game-picks';
+import { bracketTiebreakerLabel } from './tiebreaker-words';
 
 /**
  * A bracket contest's pick screen (#721): the viewer's own bracket to fill in and submit before
@@ -68,7 +69,6 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
   const canPick = gamePicks.canEdit;
-  const scoreUnit = contestScoreUnit(contest.sport);
 
   return (
     <>
@@ -97,7 +97,7 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
           games={gamePicks.games}
           isOwnEntry
           mode={canPick ? { kind: 'pick', pressOf: (game, team) => ({ pick: bracketLinePick(contest, { entryId, contestSeasonSlotId }, game, team) }) } : undefined}
-          tiebreaker={canPick ? undefined : { value: gamePicks.tiebreakerValue, unit: scoreUnit }}
+          tiebreaker={canPick ? undefined : { value: gamePicks.tiebreakerValue, format: gamePicks.tiebreakerSeriesFormat, sport: contest.sport }}
         />
       </SectionCard>
 
@@ -108,7 +108,7 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
         gamePicks={gamePicks}
         submitLabel={displayString('page.contests.bracketSubmit')}
         testId="bracket-finish"
-        tiebreakerLabel={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
+        tiebreakerLabel={gamePicks.tiebreakerSeriesFormat === null ? null : bracketTiebreakerLabel(gamePicks.tiebreakerSeriesFormat, contest.sport)}
       />
     </>
   );

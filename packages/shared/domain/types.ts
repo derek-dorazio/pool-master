@@ -7,7 +7,9 @@
  * until they are rebuilt or removed.
  */
 
+import type { SlotPeriods } from './slot-periods';
 import type {
+  SeriesFormat,
   TemplateCoverageMode,
   AuthProvider,
   ProviderCode,
@@ -441,6 +443,12 @@ export interface ContestCoveredSlot {
   /** The league's proper name for the slot, or a test slot's name with its label (`testSlotName`); null when the kind names it. */
   name: string | null;
   slotKind: SlotKind;
+  /** How a match of the slot is won, the Season slot's own: what a bracket board's tiebreaker line reads of its final (#4622). */
+  seriesFormat: SeriesFormat;
+  /** Whether a game of the slot can finish level, its definition's: what a pick'em's rules line reads (`contestGamesOf`, #4623). */
+  canEndTied: boolean;
+  /** What a game of the slot is played in, its definition's (#2047): what a squares contest's rules line reads (`contestGamesOf`, #4623). Null for a game kept by no period. */
+  periods: SlotPeriods | null;
   /** For a WEEK slot, its week. */
   weekNumber: number | null;
   status: SeasonSlotStatus;
@@ -465,6 +473,8 @@ export interface ContestCoveredSlot {
   /** The competition the slot is in, such as REGULAR or CFP, and its name when it has one. */
   competitionCode: string;
   competitionName: string | null;
+  /** Whether the contest ended before this slot, so it does not play it (`slotsPlayed`, #4625). */
+  isAfterEnd: boolean;
   /**
    * Its place in the contest's play order, 0 first, given by the contests adapter as it puts the
    * slots in that order (`coveredSlotsInPlayOrder`). What says which slot the contest starts on

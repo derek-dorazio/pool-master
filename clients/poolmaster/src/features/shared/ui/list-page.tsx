@@ -1,6 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import type { QueryKey } from "@tanstack/react-query";
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { ActionData } from "./action-data";
 import { DataGrid, type DataGridProps, type DataGridViews } from "./data-grid";
@@ -9,6 +9,7 @@ import type { ListView, ListViews } from "./list-views";
 import { Page, type PageFacts } from "./page";
 import { RowActionsMenu } from "./row-actions-menu";
 import type { RowNoun } from "./row-count-text";
+import { frameAnswers, FrameReads } from "./frame-reads";
 import { ReadStates } from "./read-states";
 import { RowsLeaving } from "./row-focus";
 import { EmptyState } from "./state";
@@ -140,6 +141,8 @@ export function List<TRow extends object>(props: ListParts<TRow> & { rowId?: (ro
   const idOf = rowIdOf(props);
   const { columns, empty, failed, firstUse, loading, read, row, rowActions, rowName, rowNoun, search, testId, urlKey = "grid", viewFilter, views } = props;
   const state = useReads(read);
+  // The same read, counted as loading while it is read again: what a row's dialog waits on before it opens.
+  const answers = frameAnswers(use(FrameReads), useReads(read, { waitsForLatest: true }));
   const opened = useRowInLink(`${urlKey}-row`);
   const { noneInAnyView, rows } = rowsIn(state, views);
   // Whether the grid left with the keyboard in one of its rows, until the first-use words that replace it take it.
@@ -184,7 +187,8 @@ export function List<TRow extends object>(props: ListParts<TRow> & { rowId?: (ro
         views={views}
         waits={{ failed, loading, state, testId }}
       /></RowsLeaving>}
-      {row?.dialog && opened.rowId !== null ? row.dialog(opened.rowId, opened.close) : null}
+      {/* A form in the row's dialog starts from this list's answer once, so it is told whether that is the latest. */}
+      {row?.dialog && opened.rowId !== null ? <FrameReads value={answers}>{row.dialog(opened.rowId, opened.close)}</FrameReads> : null}
     </>
   );
 }
@@ -195,7 +199,7 @@ function FirstUseWords({ children, takeFocus, testId }: { children: ReactNode; t
   useLayoutEffect(() => {
     if (takeFocus()) wordsRef.current?.focus();
   }, [takeFocus]);
-  return <div className="rounded-lg" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
+  return <div className="rounded-lg focus-ring" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
 }
 
 /** How the list tells its rows apart: by what it was given, else by `id`, which a row without `rowId` has (`RowKey`). */

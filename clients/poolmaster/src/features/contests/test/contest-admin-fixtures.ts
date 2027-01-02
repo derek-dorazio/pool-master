@@ -297,6 +297,7 @@ export function buildManagedContest(
     // The six tiers below, one pick from each.
     tierCount: 6,
     rosterSize: 6,
+    games: { canEndTied: false, periods: null },
     leagueId: 'league-1',
     sportEvents: [
       {
@@ -406,6 +407,8 @@ export function setUpStartFixture(event: SetUpEvent, contestType: ContestType, o
     suggestedName: `${eventNameLabel(event)} ${formatContestTypeName(contestType)}`,
     startsAt: event.startDate,
     endsAt: event.endDate ?? null,
+    // Its games end with a winner and keep no periods unless a test says so.
+    games: { canEndTied: false, periods: null },
     // Nobody counted, no tiers stated and no contest running on it unless a test says so.
     participantCount: null,
     tierSet: null,
