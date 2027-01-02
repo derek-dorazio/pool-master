@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock, X } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
-import { Button, FactValue, FormField, hasTypedText, Input, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction, type StatedRefusal } from '@/features/shared/ui';
+import { Button, ExpandableRow, FactValue, FormField, hasTypedText, Input, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction, type StatedRefusal } from '@/features/shared/ui';
 
 /**
  * One fact the API sent for a row of the list, in the list's own order (world rank, odds, price).
@@ -122,6 +122,12 @@ type PickListFrame = {
   /** The fact columns' headings, in the rows' own order: each row's `facts[n].label`. */
   columns?: readonly string[];
   /**
+   * The list is one of several that fold, such as a lineup's tiers: it starts closed behind a row
+   * that shows its title and progress, and opens on a press. Which list to open is never chosen for
+   * the member. Several stand in a `SectionStack`.
+   */
+  folds?: boolean;
+  /**
    * How far along the list is, which the list words itself ("2/3 picked"): how many of the rows it
    * draws are picked, the group's own `picksFromGroup`, and whether the picks are only made or
    * already handed in.
@@ -158,6 +164,9 @@ const SPOKEN_AFTER_MS = 600;
  * its rows, each ruled off from the next. Open, it is the set its `PickRow`s stand in, where
  * several can be picked; `locked`, it is a plain list of `LockedPickRow`s.
  *
+ * `folds` puts the list behind a row that opens it. The row shows the title and progress and is
+ * spoken by the same words the open list is named by; the list under it then says only its title.
+ *
  * `search`, with `rows` in place of `children`, puts a name search above the rows of a long list
  * (a budget lineup's whole field). The list owns the box, the narrowing and the words when nothing
  * matches. Narrowing is a view only: a row that does not match is hidden and stays mounted, so a
@@ -165,7 +174,7 @@ const SPOKEN_AFTER_MS = 600;
  * from the API and never move. It matches the name alone, by the one rule a grid's search uses.
  * Not for a list of a few rows, nor for a filter by anything but the name.
  */
-export function PickList({ children, columns = [], locked = false, progress, rows: searched, search, testId, title }: PickListProps) {
+export function PickList({ children, columns = [], folds = false, locked = false, progress, rows: searched, search, testId, title }: PickListProps) {
   const [typed, setTyped] = useState('');
   const shown = searched?.filter((row) => hasTypedText(row.name, typed));
   const firstShown = shown?.[0]?.id;
@@ -191,6 +200,9 @@ export function PickList({ children, columns = [], locked = false, progress, row
   const progressWords = progress === undefined ? undefined : displayString(PROGRESS_WORDS[progress.says].drawn, { picked: progress.picked, total: progress.picksFromGroup });
   // The heading line is drawn only, so the list's name is where a screen reader hears how far along it is.
   const spokenName = progress === undefined ? title : displayString(PROGRESS_WORDS[progress.says].spoken, { title, picked: progress.picked, total: progress.picksFromGroup });
+  const drawnTitle = progressWords === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress: progressWords });
+  // The row a folded list stands behind has said how far along it is, so the list says only what it is.
+  const listName = folds ? title : spokenName;
   const heading = (
     <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
     <Text as="div" variant="label">
@@ -198,7 +210,7 @@ export function PickList({ children, columns = [], locked = false, progress, row
     <span className="flex items-center gap-x-3 gap-y-1 max-sm:flex-wrap max-sm:justify-end">
       {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
       <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
-      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{progressWords === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress: progressWords })}</span>
+      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{folds ? title : drawnTitle}</span>
       {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
     </span>
     </Text>
@@ -234,16 +246,16 @@ export function PickList({ children, columns = [], locked = false, progress, row
       <span aria-live="polite" className="sr-only" data-testid={`${testId}-search-spoken`} role="status">{spoken}</span>
     </div>
   );
-  return (
+  const list = (
     <div className="overflow-hidden rounded-lg border border-border bg-background" data-testid={testId}>
       {searchBox}
       {heading}
       {/* The padlocks are silent: the list says once that it is locked. */}
       {locked ? <p className="sr-only">{displayString('page.contests.pickRowLocked')}</p> : null}
       {locked
-        ? <ul aria-label={spokenName} className={rows}>{children}</ul>
+        ? <ul aria-label={listName} className={rows}>{children}</ul>
         : (
-          <PickChoiceSet label={spokenName} selects="several">
+          <PickChoiceSet label={listName} selects="several">
             {searched === undefined ? <div className={rows}>{children}</div> : (
               // While something is typed the rows' place stays a screen tall, so the page never gets too short to keep the box where it is.
               <div className={typed === '' ? undefined : 'min-h-svh'} data-testid={`${testId}-rows`}>
@@ -262,5 +274,11 @@ export function PickList({ children, columns = [], locked = false, progress, row
           </PickChoiceSet>
         )}
     </div>
+  );
+  if (!folds) return list;
+  return (
+    <ExpandableRow label={spokenName} look="card" summary={<Text variant="strong">{drawnTitle}</Text>} testId={`${testId}-fold`}>
+      {list}
+    </ExpandableRow>
   );
 }

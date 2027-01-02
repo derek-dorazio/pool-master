@@ -2,7 +2,7 @@ import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { SharedEnums } from '@poolmaster/contract/display-strings';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
-import { FilterPicker, LockedChoice, PickChoice, PicksSavedLine, PlainList, SectionCard, refusalOf, type StatedRefusal } from '@/features/shared/ui';
+import { FilterPicker, LockedChoice, PickChoice, PicksSavedLine, PlainList, SectionCard, SectionStack, refusalOf, type StatedRefusal } from '@/features/shared/ui';
 import { LockedPickRow, PickList, PickRow, type PickRowFact } from './pick-row';
 import type { GalleryMeta } from '../../../.storybook/inventory';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
@@ -43,7 +43,9 @@ const refuses = gallerySaveOnPress<Request['body'], Request>(
 );
 
 /** A tier on one write, holding the picks a page would read from the API. */
-function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused = false, searched = false, title = 'Tier 1' }: {
+function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused = false, searched = false, tiers, title = 'Tier 1' }: {
+  /** The list folds, one of this many tiers that do. */
+  tiers?: number;
   /** The list has its name search, for a long field. */
   searched?: boolean;
   /** How many of each row's facts the list carries. */
@@ -91,6 +93,22 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
     );
   };
   const list = { columns, progress: { picked: picks.length, picksFromGroup: 3, says: 'picked' as const }, testId: 'tier' };
+  if (tiers !== undefined) {
+    return (
+      <SectionCard title="Build your lineup" trailing={<PicksSavedLine write={saves} />}>
+        <SectionStack>
+          {Array.from({ length: tiers }, (_, at) => {
+            const rows = field.filter((_row, place) => place % tiers === at);
+            return (
+              <PickList columns={columns} folds key={at} progress={{ picked: rows.filter((row) => picks.includes(row.name)).length, picksFromGroup: 2, says: 'saved' }} testId={`tier-${String(at + 1)}`} title={`Tier ${String(at + 1)}`}>
+                {rows.map(rowOf)}
+              </PickList>
+            );
+          })}
+        </SectionStack>
+      </SectionCard>
+    );
+  }
   return (
     <SectionCard padded title="Build your lineup" trailing={<PicksSavedLine write={saves} />}>
       {searched
@@ -127,8 +145,8 @@ const meta = {
       {
         piece: { PickList },
         kind: 'composite',
-        job: 'The list a member picks from: a heading line that names the list, how far along it is and its fact columns, then its rows ruled off from each other. Open, it is the set its rows are picked in; locked, a plain list of locked rows. Given `search` and its `rows` as data, it puts a name search above a long list: the list owns the box, the narrowing by name and the words when nothing matches, and narrowing never changes a pick, a count or the progress words.',
-        useWhen: 'Around the pick rows of one tier or one field. With `search` for a list too long to scan, such as a budget lineup\'s whole field.',
+        job: 'The list a member picks from: a heading line that names the list, how far along it is and its fact columns, then its rows ruled off from each other. Open, it is the set its rows are picked in; locked, a plain list of locked rows. Given `search` and its `rows` as data, it puts a name search above a long list: the list owns the box, the narrowing by name and the words when nothing matches, and narrowing never changes a pick, a count or the progress words. With `folds` it starts closed behind a row that shows its title and progress.',
+        useWhen: 'Around the pick rows of one tier or one field. With `search` for a list too long to scan, such as a budget lineup\'s whole field. With `folds` for one of several lists on a page, such as the tiers of a lineup.',
         notWhen: [
           { when: 'nobody picks from the list', use: { PlainList } },
           { when: 'the list should be filtered by anything but the name', use: { FilterPicker } },
@@ -175,6 +193,12 @@ export const LongTitleOnAPhone: Story = { ...TenRowsOnAPhone, args: { title: 'Ar
 
 /** Press a golfer: the row goes back, and the app-level message names the golfer and the reason. */
 export const Refused: Story = { args: { refused: true } };
+
+/** Several tiers, each closed behind its name and progress. Press one: it opens in place and stays open while golfers are picked. */
+export const FoldingTiers: Story = { args: { tiers: 3 } };
+
+/** The same at phone width. */
+export const FoldingTiersOnAPhone: Story = { ...TenRowsOnAPhone, args: { tiers: 3 } };
 
 /** Picks closed: only the picked golfers, each with a padlock, and nothing to press. */
 export const Locked: Story = { args: { locked: true } };
