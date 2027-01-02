@@ -58,6 +58,13 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     expect(within(headings).getByText('Price')).toHaveClass('max-sm:hidden');
   });
 
+  it('says its whole title and progress before its column headings', () => {
+    const title = 'Arnold Palmer Invitational presented by a sponsor: the whole field';
+    within1(<PickList columns={['Rank', 'Price']} progress="6 of 6 picked" testId="tier" title={title}><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent(`${title} · 6 of 6 pickedRankPrice`);
+  });
+
   it('says how far along the list is after its title when given the progress', () => {
     within1(<PickList progress="2 of 3 picked" testId="tier" title="Tier 1"><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
 

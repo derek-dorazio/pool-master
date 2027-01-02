@@ -181,10 +181,11 @@ export function PickList({ children, columns = [], locked = false, progress, row
   const heading = (
     <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
     <Text as="div" variant="label">
-    <span className="flex items-center gap-3">
+    {/* On a phone the title has a line of its own, whole, and the columns' headings stand under it. */}
+    <span className="flex items-center gap-x-3 gap-y-1 max-sm:flex-wrap max-sm:justify-end">
       {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
       <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
-      <span className="min-w-0 flex-1 truncate">{progress === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress })}</span>
+      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{progress === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress })}</span>
       {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
     </span>
     </Text>

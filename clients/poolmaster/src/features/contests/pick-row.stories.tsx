@@ -43,7 +43,7 @@ const refuses = gallerySaveOnPress<Request['body'], Request>(
 );
 
 /** A tier on one write, holding the picks a page would read from the API. */
-function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused = false, searched = false }: {
+function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused = false, searched = false, title = 'Tier 1' }: {
   /** The list has its name search, for a long field. */
   searched?: boolean;
   /** How many of each row's facts the list carries. */
@@ -54,6 +54,7 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
   picked?: string[];
   /** Every press is refused. */
   refused?: boolean;
+  title?: string;
 }) {
   const [picks, setPicks] = useState(picked);
   const [saves] = useState(() => (refused ? refuses : gallerySaveOnPress<Request['body'], Request>(
@@ -94,7 +95,7 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
     <SectionCard padded title="Build your lineup" trailing={<PicksSavedLine write={saves} />}>
       {searched
         ? <PickList {...list} rows={field.map((row) => ({ id: row.name, name: row.name, row: rowOf(row) }))} search={{ label: 'Find a golfer', placeholder: 'Search by name' }} title="The field" />
-        : <PickList {...list} title="Tier 1">{field.map(rowOf)}</PickList>}
+        : <PickList {...list} title={title}>{field.map(rowOf)}</PickList>}
     </SectionCard>
   );
 }
@@ -168,6 +169,9 @@ export const ThreeFacts: Story = { args: { facts: 3 } };
 
 /** Ten rows at phone width: the whole tier on one screen, a long name cut with an ellipsis. */
 export const TenRowsOnAPhone: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };
+
+/** A long title at phone width: it and the progress stand whole on lines of their own, above the two headings. */
+export const LongTitleOnAPhone: Story = { ...TenRowsOnAPhone, args: { title: 'Arnold Palmer Invitational field' } };
 
 /** Press a golfer: the row goes back, and the app-level message names the golfer and the reason. */
 export const Refused: Story = { args: { refused: true } };

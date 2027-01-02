@@ -359,8 +359,8 @@ describe('League settings', () => {
     renderCommissionerTools();
 
     expect(await screen.findByLabelText('League name')).toBeDisabled();
-    // Said above the fields and again beside the button it holds.
-    expect(within(screen.getByTestId('league-settings-general-section')).getAllByText(/^This league is inactive, so it takes no changes/)).toHaveLength(2);
+    // Said once, above the fields: the form is one section, so its button is beside it already.
+    expect(within(screen.getByTestId('league-settings-general-section')).getAllByText(/^This league is inactive, so it takes no changes/)).toHaveLength(1);
     fireEvent.submit(screen.getByLabelText('League name'));
     expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
