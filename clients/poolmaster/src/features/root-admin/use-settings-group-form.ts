@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from 'react-hook-form';
+import { useForm, type DefaultValues, type FieldValues, type Resolver } from 'react-hook-form';
 import { getSettingsGroupQueryKey, updateSettingsGroup, type GetSettingsGroupResponse, type SettingsGroup, type UpdateSettingsGroupData } from '@/lib/api';
-import { ApiUnexpectedAnswerError, errorIssuePaths, hasErrorCode } from '@/lib/errors';
+import { ApiUnexpectedAnswerError, hasErrorCode } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { settingsReads } from './use-settings-groups';
 
@@ -24,22 +24,14 @@ function saveBody<G extends SettingsGroup>(
  * mounts, so a background refetch never overwrites an admin's edits. A save sends the
  * `updatedAt` the draft was taken from; when someone else saved first the server answers 409,
  * `conflicted` is set, and `loadLatest` fetches the newer version and starts the draft from it.
- * `onTaken` hears each version the form takes up, after a save or a load, for state kept beside
- * the form. `placeRefusal` puts a SETTINGS_INVALID refusal's issues on the fields they are about,
- * for a rule only the server checks; a refusal placed on a field is not repeated above the form.
  */
 export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldValues>({
   group,
-  onTaken,
-  placeRefusal,
   resolver,
   toForm,
   toValue,
 }: {
   group: G;
-  onTaken?: (group: G) => void;
-  /** The field a refused save's issue path is about, and what it says there; null leaves it above the form. */
-  placeRefusal?: (path: (string | number)[]) => { name: Path<V>; message: string } | null;
   resolver: Resolver<V>;
   toForm: (value: G['value']) => DefaultValues<V>;
   toValue: (values: V) => G['value'];
@@ -51,14 +43,9 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
 
   const take = (taken: G) => {
     setBaseUpdatedAt(taken.updatedAt);
-    onTaken?.(taken);
     form.reset(toForm(taken.value));
   };
   const isThisGroup = (candidate: SettingsGroup): candidate is G => candidate.key === key;
-
-  const placedRefusals = (error: unknown) => (placeRefusal && hasErrorCode(error, 'SETTINGS_INVALID')
-    ? errorIssuePaths(error).map(placeRefusal).filter((placed) => placed !== null)
-    : []);
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: V) => {
@@ -68,9 +55,6 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
       return response.data;
     },
     onSuccess: take,
-    onError: (error) => {
-      for (const { name, message } of placedRefusals(error)) form.setError(name, { type: 'server', message });
-    },
     invalidates: settingsReads(),
   });
 
@@ -90,8 +74,6 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
 
   return {
     conflicted: hasErrorCode(saveMutation.error, 'SETTINGS_CONFLICT'),
-    /** The failed save's reason when it shows above the form; null when it shows on its fields. */
-    formError: placedRefusals(saveMutation.error).length > 0 ? null : saveMutation.error,
     form,
     loadLatest,
     saveMutation,
