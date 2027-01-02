@@ -1,5 +1,5 @@
 import { displayString, sportWord } from '@poolmaster/contract/display-strings';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { formatContestTypeName, type ContestType } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
@@ -8,7 +8,6 @@ import {
   ExpandableTile,
   formatNumber,
   LinkButton,
-  OneLineRow,
   PageHeader,
   QueryState,
   SectionCard,
@@ -38,20 +37,6 @@ function wayToPlayFrom(format: string | null): ContestType | null {
   return CONTEST_TYPES.find((contestType) => contestType === format) ?? null;
 }
 
-/** The sports a tile is played on, as small icons on one line, "+N" for the rest. */
-function SportIcons({ sports, testId }: { sports: readonly Pick<HowToPlayCatalogSport, 'sport' | 'name'>[]; testId: string }) {
-  return (
-    <span className="block min-w-0 px-1">
-      <OneLineRow
-        itemPx={SPORT_ICON_PX}
-        items={sports.map(({ sport }) => ({ key: sport, node: <SportIllustration decorative sport={sport} /> }))}
-        label={displayString('page.contestTypes.howToPlayOnSports', { sports: sports.map(({ name }) => name).join(', ') })}
-        testId={testId}
-      />
-    </span>
-  );
-}
-
 /** A sport's leagues on one short line: the first three by name, then how many more. */
 function leagueSummary(leagues: readonly HowToPlayCatalogLeague[]) {
   const names = leagues.slice(0, 3).map((league) => league.name).join(' · ');
@@ -78,7 +63,7 @@ function toHowToPlaySport(catalog: HowToPlayCatalogSport): HowToPlaySport {
     urlSegment: catalog.urlSegment,
     name: catalog.name,
     catalog,
-    count: wayCountOf(catalog.tiles),
+    count: catalog.contestTypeCount,
     leagues: catalog.leagues.map((league) => ({ urlSegment: league.urlSegment, name: league.name })),
   };
 }
@@ -119,15 +104,17 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
   return (
     <ExpandableTile
       actions={createLeagues.length && createTemplate ? <CreateContestAction layout="compact" leagues={createLeagues} template={createTemplate} testId={testId} typeName={typeName} /> : null}
-      face={(
-        <>
-          <FormatIllustration contestType={contestType} size={isOpen ? 'openTile' : 'tile'} />
-          <div className="px-1"><Text as="div" size="base" tone="default" variant="display">{typeName}</Text></div>
-          <div className="px-1"><Text as="div" size="xsToSm" variant="meta">{guide.summary}</Text></div>
-          {isOpen || chosen ? null : <SportIcons sports={sports} testId={`${testId}-sports-icons`} />}
-        </>
-      )}
-      id={howToPlayFormatAnchor(contestType)}
+      anchor={howToPlayFormatAnchor(contestType)}
+      face={{
+        picture: <FormatIllustration contestType={contestType} size={isOpen ? 'openTile' : 'tile'} />,
+        title: typeName,
+        line: guide.summary,
+        icons: chosen ? undefined : {
+          itemPx: SPORT_ICON_PX,
+          items: sports.map(({ sport }) => ({ key: sport, node: <SportIllustration decorative sport={sport} /> })),
+          label: displayString('page.contestTypes.howToPlayOnSports', { sports: sports.map(({ name }) => name).join(', ') }),
+        },
+      }}
       isOpen={isOpen}
       onToggle={onToggle}
       testId={testId}
@@ -178,18 +165,10 @@ export function HowToPlayPage() {
     ? chosenSport.leagues.find((league) => league.urlSegment === choice.league?.urlSegment) ?? null
     : null;
   const chosen = chosenLeague ? chosenLeague.tiles : chosenSport?.tiles ?? null;
-  // A contest page's "How to play this contest" names its format (#1392): that tile opens, in view.
+  // A contest page's "How to play this contest" names its format (#1392): that tile opens, and the tile the link's anchor names brings itself into view.
   const [requestedFormat] = useState(() => wayToPlayFrom(searchParams.get('format')));
   const [openFormat, setOpenFormat] = useState<ContestType | null>(requestedFormat);
   const toggle = (wayToPlay: ContestType) => setOpenFormat((open) => (open === wayToPlay ? null : wayToPlay));
-  const catalogLoaded = catalogQuery.isSuccess;
-  const scrolledToRequested = useRef(false);
-  useEffect(() => {
-    if (catalogLoaded && requestedFormat && !scrolledToRequested.current) {
-      scrolledToRequested.current = true;
-      document.getElementById(howToPlayFormatAnchor(requestedFormat))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }
-  }, [catalogLoaded, requestedFormat]);
 
   // Create contest is for whoever runs an active league; only a signed-in viewer's are read.
   // The active leagues the viewer runs, as the API answers them (#3169).
@@ -237,34 +216,30 @@ export function HowToPlayPage() {
         testId="how-to-play-catalog"
       >
         {() => (
-          <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
-            <SportLeagueChooser choice={choice} onPick={closeOpen} shownOn="computer" sports={sports} testId="how-to-play-leagues-column" />
-            <div className="min-w-0 space-y-6">
-              <SportLeagueChooser choice={choice} onPick={closeOpen} shownOn="phone" sports={sports} testId="how-to-play-league-picker" />
-              <SectionCard
-                bare
-                help={chosenSport ? sportWord(chosenSport.sport, 'blurb') : displayString('page.contestTypes.howToTapOneTo')}
-                testId="how-to-play-formats"
-                title={heading}
-              >
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                  {formats.map((contestType) => (
-                    <FormatCard
-                      chosen={chosen}
-                      createLeagues={createLeagues}
-                      isOpen={openFormat === contestType}
-                      key={contestType}
-                      onToggle={() => toggle(contestType)}
-                      contestType={contestType}
-                      sports={chosenSport ? [chosenSport] : sportsOffering(contestType)}
-                    />
-                  ))}
-                </div>
-              </SectionCard>
-              <HowItWorksStrip shownOn="phone" testId="how-to-play-steps-phone" />
-              <ComingUpRow key={chosenSport?.sport ?? 'all'} sport={chosenSport?.sport} testId="how-to-play-coming-up" />
-            </div>
-          </div>
+          <SportLeagueChooser choice={choice} onPick={closeOpen} sports={sports} testId="how-to-play-leagues">
+            <SectionCard
+              bare
+              help={chosenSport ? sportWord(chosenSport.sport, 'blurb') : displayString('page.contestTypes.howToTapOneTo')}
+              testId="how-to-play-formats"
+              title={heading}
+            >
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {formats.map((contestType) => (
+                  <FormatCard
+                    chosen={chosen}
+                    createLeagues={createLeagues}
+                    isOpen={openFormat === contestType}
+                    key={contestType}
+                    onToggle={() => toggle(contestType)}
+                    contestType={contestType}
+                    sports={chosenSport ? [chosenSport] : sportsOffering(contestType)}
+                  />
+                ))}
+              </div>
+            </SectionCard>
+            <HowItWorksStrip shownOn="phone" testId="how-to-play-steps-phone" />
+            <ComingUpRow key={chosenSport?.sport ?? 'all'} sport={chosenSport?.sport} testId="how-to-play-coming-up" />
+          </SportLeagueChooser>
         )}
       </QueryState>
 

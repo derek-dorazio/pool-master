@@ -11,7 +11,7 @@ import type {
 } from '@poolmaster/shared/dto';
 import { toContestTypesCatalogResponse, toHowToPlayCatalogResponse } from '../../mappers/contest-management.mapper';
 import type { ReadCache } from '../../core/read-cache';
-import { type ContestConfigTemplateService, type ContestTypeCatalogSport } from './service';
+import { type ContestConfigTemplateService, type ContestTypeCatalog } from './service';
 
 /** The public reads this container answered lately (#1181), by what each asked; an update that lands clears them. */
 export interface ContestConfigTemplateReadCaches {
@@ -23,7 +23,7 @@ export interface ContestConfigTemplateReadCaches {
    * The contest types pages' one grouping, both pages' answers built from it. A sport league save
    * clears it too, since it lists only switched-on leagues (`sportLeaguesModule`).
    */
-  catalog: ReadCache<ContestTypeCatalogSport[]>;
+  catalog: ReadCache<ContestTypeCatalog>;
 }
 
 export function createContestConfigTemplateHandlers(

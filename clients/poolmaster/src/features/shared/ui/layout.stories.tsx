@@ -132,6 +132,8 @@ export const RowStackedOnPhone: Story = {
 
 export const GridOfTwo: Story = { render: () => <Grid><Blocks count={4} /></Grid> };
 export const GridOfThree: Story = { render: () => <Grid columns={3}><Blocks count={5} /></Grid> };
+/** Small tiles led by a picture keep two across on a phone. */
+export const GridTwoOnAPhone: Story = { render: () => <Grid columns={3} onPhone="two"><Blocks count={5} /></Grid>, globals: { viewport: { value: "phone", isRotated: false } } };
 export const GridTight: Story = { render: () => <Grid columns={3} gap="tight"><Blocks count={5} /></Grid> };
 
 /** An icon and its words, and a value and its marker, inside a line. */
