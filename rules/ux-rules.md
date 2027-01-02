@@ -463,8 +463,8 @@ administration area (root admin included), reusing the same shared components.
    7 days as the API reads them. Its overrides tab joins them with the
    override work.
    A sport league's page under Sports is a record page: its second row is the
-   way back to Sports, then its views (Events, Participants, Activity, Contest
-   templates, Structure). An event's page is the same, with its way back to
+   way back to Sports, then its views (Events, Participants, Season,
+   Definitions, Contest templates, Activity). An event's page is the same, with its way back to
    its sport league's Events (#1866, #1890). A view carries no count of failed
    jobs: the Activity grid under it shows them.
    Each page in an area opens with one `PageHeader`
