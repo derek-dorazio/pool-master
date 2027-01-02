@@ -14,7 +14,7 @@ import { SectionFooterLink } from "./section-footer-link";
 import { EmptyState, PlaceholderBar, type StateSize } from "./state";
 import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
 import { isFact } from "./is-fact";
-import { RowFocusContext, useRowFocus } from "./row-focus";
+import { FOCUS_FRAME, RowFocusContext, useRowFocus } from "./row-focus";
 import type { RowNoun } from "./row-count-text";
 import type { RowValue } from "./row-value";
 import { Text } from "./text";
@@ -338,6 +338,7 @@ function SectionCardFrame(
   const trailing = editButton || views ? <>{given}{views ? <CardViews views={views} /> : null}{editButton}</> : given;
   return (
     <section
+      {...FOCUS_FRAME}
       aria-labelledby={titleId}
       className={cn(
         bare ? "space-y-4" : "overflow-hidden rounded-lg border bg-card",
