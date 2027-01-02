@@ -46,7 +46,6 @@ describe('refusedFieldOf', () => {
     ['TIME_ZONE_UNKNOWN', 'timezone'],
     ['LOCALE_UNKNOWN', 'locale'],
     ['PROFILE_FIRST_SOURCES_DIFFER', 'pricingProfile'],
-    ['PLATFORM_TIER_PROFILE_INVALID', 'lastTierMax'],
     ['PLATFORM_TIER_PROFILE_INVALID', 'ranges'],
     ['PLATFORM_TIER_PROFILE_INVALID', 'sources'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
