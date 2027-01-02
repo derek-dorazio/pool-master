@@ -1902,7 +1902,7 @@ the switch waits on it.
 1. **Add the new provider league's data by migration.** Its mapping row, and the same data rows the
    current one has: position, conference, division and seed group codes, Season ids, slot values,
    scored formats, session types, and each team's id. The re-map checks these and derives none.
-2. **Run re-mapping** (a Syncs row's Details, Provider, or Choose provider on the Syncs card; `POST
+2. **Run re-mapping** (Re-map in a Syncs row's menu; `POST
    /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league and, for some of
    the syncs only, their `syncKinds`, which must all read the same provider league now, or 422
    `PROVIDER_REMAP_KINDS_DIFFER`). It queues one
@@ -1936,7 +1936,7 @@ the switch waits on it.
    next run maps only what is still missing.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
-4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every
+4. **Switch** by choosing the provider league for one sync (Change provider on its Syncs row) or for every
    sync it offers (Choose provider on the card; `selectSyncProviders`, with `syncKinds` for some of
    them). The preview (`previewSyncProviderChange`, `GET .../sync-providers/change`) is the same
    service function as the save: it answers READY, CHECKING while the re-map is queued or running,

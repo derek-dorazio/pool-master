@@ -2,7 +2,8 @@ import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league
 import { QueryState, Stack } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useLeaguePage } from './league-page-context';
-import { LeagueStructureSeasonSlotsSection, LeagueStructureSeasonsSection } from './league-structure-seasons-section';
+import { LeagueSeasonsSection } from './league-seasons-section';
+import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
 import { NextSeasonCreateForm } from './next-season-create-form';
 
 /**
@@ -21,7 +22,7 @@ export function LeagueSeasonTab() {
     >
       {(seasons) => (
         <Stack gap="section" testId="root-admin-league-seasons">
-          <LeagueStructureSeasonsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
+          <LeagueSeasonsSection sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
           {sportLeague.syncProviders.length === 0 ? null : <NextSeasonCreateForm sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />}
           <LeagueStructureSeasonSlotsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
         </Stack>

@@ -1,22 +1,22 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
+import { enumLabel, enumLine } from '@poolmaster/contract/display-strings';
 import { zProviderDocumentWritable } from '@poolmaster/contract/sdk/schemas';
 import { useState } from 'react';
 import type { z } from 'zod';
 import { Button, FormField, Input, Notice, SectionCard, Text } from '@/features/shared/ui';
-import type { GetNewestProviderDocumentData, LoadProviderDocumentData, ProviderDocumentLoadResponse } from '@/lib/api';
+import type { LoadProviderDocumentData, ProviderDocumentLoadResponse } from '@/lib/api';
 import { loadProviderDocument } from '@/lib/api';
 import { errorIssuePaths, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { syncFindingReads } from './sync-finding-reads';
 import { activityReads } from './use-activity';
-import { LAST_LOADED_DOCUMENT_HELP, LAST_LOADED_DOCUMENT_LABEL, useLastLoadedDocumentDownload } from './use-last-loaded-document';
+import { useStartingDocumentDownload, type StartingDocumentAsked } from './use-starting-document';
 import { leagueSyncReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-load-document' });
 
-/** The sync the screen was opened from, which only chooses the last loaded document the download fetches. */
-export type LoadDocumentAsked = GetNewestProviderDocumentData['query'];
+/** The sync the screen was opened from and the document the API offers for it, which only choose what the download fetches. */
+export type LoadDocumentAsked = StartingDocumentAsked;
 
 type DocumentBody = LoadProviderDocumentData['body'];
 
@@ -80,23 +80,21 @@ function ProblemList({ problems }: { problems: ProblemPath[] | typeof NOT_JSON }
   );
 }
 
-/** The download of the last document loaded for the sync the screen was opened from. */
-function LastLoadedDocument({ asked }: { asked: LoadDocumentAsked }) {
-  const download = useLastLoadedDocumentDownload(asked);
+/** The download to start from: the last document loaded for the sync the screen was opened from, or a sample while nothing is loaded. */
+function StartingDocument({ asked }: { asked: LoadDocumentAsked }) {
+  const download = useStartingDocumentDownload(asked);
   return (
     <div className="space-y-2">
-      <Text as="p" variant="meta">
-        Start from the last {enumLabel('ProviderSyncKind', asked.kind)} document. {LAST_LOADED_DOCUMENT_HELP}
-      </Text>
+      <Text as="p" variant="meta">{enumLine('ProviderDocumentDownload', asked.download)}</Text>
       <Button data-testid="root-admin-load-document-download" disabled={download.isPending} onClick={() => download.mutate()} size="sm" variant="secondary">
-        {LAST_LOADED_DOCUMENT_LABEL}
+        {enumLabel('ProviderDocumentDownload', asked.download)}
       </Button>
     </div>
   );
 }
 
 /**
- * The load screen's first step: the download of the last loaded document, the file to load, and
+ * The load screen's first step: the download of a document to start from, the file to load, and
  * where a refused document is wrong. A document with a problem changes nothing.
  */
 export function LoadDocumentChooseSection({ asked, onLoaded }: {
@@ -121,7 +119,7 @@ export function LoadDocumentChooseSection({ asked, onLoaded }: {
   return (
     <SectionCard padded title="Choose a document">
       <div className="space-y-4">
-        {asked === null ? null : <LastLoadedDocument asked={asked} />}
+        {asked === null ? null : <StartingDocument asked={asked} />}
         <FormField help="A JSON file in the document shape of its kind." label="Document file">
           <Input
             accept="application/json,.json"
