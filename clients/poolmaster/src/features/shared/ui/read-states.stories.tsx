@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 import { QueryState } from "./read-states";
 import { Text } from "./text";
 import { Notice } from "./notice";
@@ -49,6 +50,15 @@ export const NotRefreshed: Story = {
   render: () => (
     <QueryState query={{ data: ["Scheffler", "McIlroy"], isError: true, error: new Error("Failed to fetch"), refetch }}>
       {(rows) => <Text>{rows.join(", ")}</Text>}
+    </QueryState>
+  ),
+};
+
+/** The API answers that the thing is not there, and the piece says the words the page gave. */
+export const NotFound: Story = {
+  render: () => (
+    <QueryState notFound="This entry has no results." query={{ data: undefined, isError: true, error: refusedByTheApi("NOT_FOUND"), refetch }}>
+      {() => null}
     </QueryState>
   ),
 };

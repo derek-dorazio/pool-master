@@ -351,12 +351,6 @@ async function readJobLog(repo, jobId, token) {
   return { text: '', error: 'unreachable' };
 }
 
-/**
- * The open issue with exactly this title, by listing rather than by `/search/issues`. Search is
- * an index with a lag of up to a minute, so a second failure soon after the first could miss the
- * issue it just created and open a duplicate. Listing is immediately consistent. The issues
- * endpoint also returns pull requests, which are not candidates.
- */
 /** The commits after `base` up to `head`, newest first; nothing when no green commit was named or it cannot be read. */
 async function readCommitsSince(repo, base, head, token) {
   if (!base) return undefined;
@@ -369,6 +363,12 @@ async function readCommitsSince(repo, base, head, token) {
   }
 }
 
+/**
+ * The open issue with exactly this title, by listing rather than by `/search/issues`. Search is
+ * an index with a lag of up to a minute, so a second failure soon after the first could miss the
+ * issue it just created and open a duplicate. Listing is immediately consistent. The issues
+ * endpoint also returns pull requests, which are not candidates.
+ */
 async function findIssueByTitle(repo, title, token) {
   for (let page = 1; page <= 5; page += 1) {
     const items = await api(`/repos/${repo}/issues?state=open&per_page=100&page=${page}`, { token });

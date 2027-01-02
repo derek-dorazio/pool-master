@@ -4,7 +4,7 @@ import type { PageRow } from './page-row';
 export const PUBLIC_PAGES = {
   // The landing page's head is the built shell's own.
   landing: { path: '/', guard: 'anyone', title: 'page.pageNames.landing', head: 'ownedByPage' },
-  howToPlay: { path: '/how-to-play', guard: 'anyone', title: 'page.pageNames.howToPlay', description: 'page.pageDescriptions.howToPlay' },
+  howToPlay: { path: '/how-to-play', guard: 'anyone', title: 'page.pageNames.howToPlay', description: 'page.pageDescriptions.howToPlay', purpose: 'Where anyone sees every way to play, by sport and league, and a commissioner starts a contest from one.' },
   plans: {
     path: '/plans', guard: 'anyone', title: 'page.pageNames.plans',
     purpose: 'What each league plan allows, adds and costs, side by side, for anyone deciding whether to start a league or move one to another plan.',

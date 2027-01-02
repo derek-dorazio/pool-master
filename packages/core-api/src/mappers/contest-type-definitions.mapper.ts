@@ -27,6 +27,8 @@ function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestT
     ranksEntries: definition.ranksEntries,
     voidsPicksOfUnplayedGames: definition.voidsPicksOfUnplayedGames,
     onePickPerRound: definition.onePickPerRound,
+    pickWindow: definition.pickWindow,
+    readsEarlierWeeks: definition.readsEarlierWeeks,
     allowsSeasonCoverage: definition.allowsSeasonCoverage,
     coversOneEvent: definition.coversOneEvent,
     picksSlotBySlot: definition.picksSlotBySlot,

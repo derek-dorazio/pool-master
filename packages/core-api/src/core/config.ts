@@ -340,6 +340,11 @@ const SYSTEM_TUNING = {
     /** A delivery notice older than this is refused, so a captured one cannot be replayed later. */
     noticeMaxAgeMs: wholeNumber(60 * 60_000, { min: 60_000, max: 60 * 60_000 }),
     /**
+     * How long a delivery notice's certificate that could not be fetched is not asked for again.
+     * Short, since SNS sends a refused notice again within minutes and the certificate may be back.
+     */
+    failedCertificateKeptMs: wholeNumber(30_000, { min: 1_000, max: 5 * 60_000 }),
+    /**
      * A root admin's test email is looked at this often, this many times, for its first try. The
      * request waits for it, so the two stay well inside the load balancer's idle timeout.
      */
@@ -453,6 +458,9 @@ interface Credentials {
   readonly firstRootAdmin: FirstRootAdmin | null;
 }
 
+/** The shortest signing secret a start takes: 256 bits is what HS256 asks of its key, and a shorter one can be guessed from a single token. */
+const MIN_SIGNING_SECRET_CHARACTERS = 32;
+
 function readCredentials(env: NodeJS.ProcessEnv, environment: AppEnvironment, problems: string[]): Credentials {
   const optional = (name: string): Credential | null => {
     const secret = env[name]?.trim() ?? '';
@@ -463,9 +471,16 @@ function readCredentials(env: NodeJS.ProcessEnv, environment: AppEnvironment, pr
     if (credential === null) problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
     return credential ?? new Credential('');
   };
+  const signingSecret = (name: string): Credential => {
+    const credential = required(name);
+    const { length } = credential.reveal();
+    // A missing one is already named above. The refusal says the rule, never the value or its length.
+    if (length > 0 && length < MIN_SIGNING_SECRET_CHARACTERS) problems.push(`${name} must be at least ${MIN_SIGNING_SECRET_CHARACTERS} characters`);
+    return credential;
+  };
   const requiredWhenDeployed = isDeployedEnvironment(environment) ? required : optional;
   return {
-    jwtSecret: required('JWT_SECRET'),
+    jwtSecret: signingSecret('JWT_SECRET'),
     databaseUrl: required('DATABASE_URL'),
     balldontlieApiKey: requiredWhenDeployed('BALLDONTLIE_API_KEY'),
     balldontlieWebhookSecret: optional('BALLDONTLIE_WEBHOOK_SECRET'),

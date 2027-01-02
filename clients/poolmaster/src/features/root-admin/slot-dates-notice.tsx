@@ -7,14 +7,14 @@ import { seasonsNeedingDatesText } from './league-structure-rows';
  * window with no window, or only a tentative one, in a Season the sync reads. The API decides
  * which slots need dates; this only counts them per Season, and goes away once none do.
  */
-export function SlotDatesNotice({ sportLeagueId, structurePath }: { sportLeagueId: string; structurePath: string }) {
+export function SlotDatesNotice({ sportLeagueId, seasonPath }: { sportLeagueId: string; seasonPath: string }) {
   const seasonsQuery = useSportLeagueSeasonsQuery(sportLeagueId);
   const text = seasonsNeedingDatesText(seasonsQuery.data ?? []);
   if (text === null) return null;
   return (
     <Notice
       action={(
-        <LinkButton data-testid="root-admin-league-slot-dates-open" size="sm" to={structurePath} variant="secondary">
+        <LinkButton data-testid="root-admin-league-slot-dates-open" size="sm" to={seasonPath} variant="secondary">
           Open Season slots
         </LinkButton>
       )}

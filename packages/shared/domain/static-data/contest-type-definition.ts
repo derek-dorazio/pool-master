@@ -17,7 +17,7 @@
  * what carries it (`contest.typeDefinition`) or asks the reader, and may `import type` this
  * file to derive a compile-time type from the list with `typeof`.
  */
-import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, LineupValue, PickPreviewRefusal, TiebreakerKind, TierSetKind } from '@poolmaster/contract';
+import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, LineupValue, PickPreviewRefusal, PickWindow, TiebreakerKind, TierSetKind } from '@poolmaster/contract';
 import { BUDGET_RULES_LIMITS, RANDOM_DRAW_RULES_LIMITS, SQUARES_RULES_LIMITS, SURVIVOR_RULES_LIMITS } from '../contest-rules';
 import type { ContestTypeDefinition, ContestTypeRulesLimits } from '../contest-type-definition';
 
@@ -41,6 +41,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: false,
     onePickPerRound: false,
+    pickWindow: PickWindow.UNTIL_EVENT_START,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: true,
     coversOneEvent: false,
     picksSlotBySlot: false,
@@ -65,6 +67,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: false,
     onePickPerRound: false,
+    pickWindow: PickWindow.UNTIL_EVENT_START,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: true,
     coversOneEvent: false,
     picksSlotBySlot: false,
@@ -89,6 +93,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: false,
     onePickPerRound: false,
+    pickWindow: PickWindow.UNTIL_EVENT_START,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: true,
     coversOneEvent: true,
     picksSlotBySlot: false,
@@ -113,6 +119,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: true,
     onePickPerRound: false,
+    pickWindow: PickWindow.UNTIL_MATCH_START,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: true,
     coversOneEvent: false,
     picksSlotBySlot: true,
@@ -137,6 +145,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: false,
     onePickPerRound: false,
+    pickWindow: PickWindow.UNTIL_EVENT_START,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: false,
     coversOneEvent: true,
     picksSlotBySlot: false,
@@ -161,6 +171,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: true,
     onePickPerRound: true,
+    pickWindow: PickWindow.UNTIL_MATCH_START,
+    readsEarlierWeeks: true,
     allowsSeasonCoverage: true,
     coversOneEvent: false,
     picksSlotBySlot: true,
@@ -185,6 +197,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: false,
     voidsPicksOfUnplayedGames: false,
     onePickPerRound: false,
+    pickWindow: null,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: false,
     coversOneEvent: true,
     picksSlotBySlot: false,
@@ -209,6 +223,8 @@ export const CONTEST_TYPE_DEFINITIONS = {
     ranksEntries: true,
     voidsPicksOfUnplayedGames: false,
     onePickPerRound: false,
+    pickWindow: PickWindow.UNTIL_EVENT_START,
+    readsEarlierWeeks: false,
     allowsSeasonCoverage: false,
     coversOneEvent: true,
     picksSlotBySlot: false,

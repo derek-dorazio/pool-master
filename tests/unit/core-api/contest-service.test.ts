@@ -1238,7 +1238,7 @@ describe('ContestService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
       });
-      const entries = createMockEntryRepo();
+      const entries = createMockEntryRepo({ findBySquadAndContests: jest.fn().mockResolvedValue([{ id: 'entry-1', slots: [] }]) });
       const picks = fakeRosterPicks({ findByEntriesWithParticipant: jest.fn() });
       const service = buildService({
         contests: contestRepo,
@@ -1264,11 +1264,12 @@ describe('ContestService', () => {
       const result = await service.listEntries('contest-1', 'user-1');
 
       expect(result).toEqual({
-        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true, currentPick: null }],
+        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true, currentPick: null, currentSlotStatus: 'DRAFT' }],
         enteredTeamCount: 1,
         leagueTeamCount: 0,
       });
       expect(entries.findSummariesListedTo).toHaveBeenCalledWith('contest-1', 'squad-1');
+      expect(entries.findBySquadAndContests).toHaveBeenCalledWith('squad-1', ['contest-1']);
       expect(picks.findByEntriesWithParticipant).not.toHaveBeenCalled();
     });
 

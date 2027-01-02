@@ -138,6 +138,7 @@ import {
   scoringFamilyDefinitions,
   slotKindDefinitions,
   syncFindingActionDefinitions,
+  syncWriteDispositionDefinitions,
   syncFindingKindDefinitions,
 } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
@@ -360,7 +361,7 @@ function buildIngestionOwner(client: ClientFor<'ingestion'>, deps: Omit<Provider
   const providerDefinitionMappings: ProviderDefinitionMappingRepository = new PrismaProviderDefinitionMappingRepository(client);
   const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(client, deps.jobQueue);
   const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(client, { ...deps, kindDefinitions: syncFindingKindDefinitions });
-  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings, syncFindingKindDefinitions, syncFindingActionDefinitions };
+  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings, syncFindingKindDefinitions, syncFindingActionDefinitions, syncWriteDispositionDefinitions };
 }
 
 /**

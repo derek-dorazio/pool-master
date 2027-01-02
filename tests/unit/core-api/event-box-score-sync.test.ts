@@ -11,6 +11,7 @@ import { buildProviderMapping, buildSportLeague, buildProviderSyncRun } from '..
 import { syncedBy } from '../../support/selected-mapping';
 import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import type { WholeSportLeague } from '../../support/sport-league-reads';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 /** A read that rewrote one Game's stat rows (#3283). */
 const ONE_GAME_WRITTEN = summarizeSyncWriteRows([{ entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED, internalId: 'game-1', before: { statRows: 1 }, after: { statRows: 2 } }]);
@@ -67,7 +68,7 @@ function harness(options: { league?: WholeSportLeague | null; result?: () => Pro
     deleteBatchSubmittedBefore: unused,
     countFinishedByProvider: unused,
   };
-  const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, {
+  const runLedger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => NOW, undefined, {
     checkRunOutcome: (_run, status) => { checked.push(status); return Promise.resolve(); },
     checkEvent: () => Promise.resolve(),
   });
@@ -76,7 +77,7 @@ function harness(options: { league?: WholeSportLeague | null; result?: () => Pro
     sportLeagues: { findSyncProvidersOf: () => Promise.resolve(league) },
     boxScores: boxScoresAnswering((_sportLeagueId, _sportEventId, gameIds) => {
       asked.push(gameIds);
-      return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });
+      return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, usedRows: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });
     }),
     runMarks: new FetchingJobRunMarks(runLedger, passThroughUnitOfWork),
     runLedger,
@@ -118,7 +119,7 @@ describe('EventBoxScoreSync', () => {
       details: { writeDiagnostics: ONE_GAME_WRITTEN },
     })]);
     expect(checked).toEqual([ProviderSyncRunStatus.COMPLETED]);
-    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, ...NO_REFUSALS, written: ONE_GAME_WRITTEN.summary } });
+    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, ...NO_REFUSALS, written: ONE_GAME_WRITTEN.summary }, feedRows: { done: 1, failed: 0 } });
   });
 
   it('completes the run having read nothing when the provider\'s plan has no player stats', async () => {
@@ -144,7 +145,7 @@ describe('EventBoxScoreSync', () => {
     const { run, created, updates, checked } = harness({
       result: () => (refusals-- > 0
         ? Promise.reject(new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(NOW.getTime() + 60_000), 'its circuit is open'))
-        : Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN })),
+        : Promise.resolve({ planHasStats: true as const, gamesRead: 1, usedRows: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN })),
     });
 
     await expect(run()).rejects.toBeInstanceOf(ProviderRateLimitedError);

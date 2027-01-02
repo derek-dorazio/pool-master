@@ -34,6 +34,8 @@ describe('refusedFieldOf', () => {
   it.each([
     ['ACCOUNT_EMAIL_TAKEN', 'email'],
     ['ACCOUNT_USERNAME_TAKEN', 'username'],
+    ['ADMIN_OVERRIDE_NOTE_REQUIRED', 'note'],
+    ['SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'waiveNote'],
     ['SQUAD_NAME_TAKEN', 'name'],
     ['SQUAD_NAME_TAKEN', 'teamName'],
     ['CONTEST_ENTRY_NAME_DUPLICATE', 'name'],
@@ -43,6 +45,12 @@ describe('refusedFieldOf', () => {
     ['CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue'],
     ['LEAGUE_CODE_CONFLICT', 'leagueCode'],
     ['LEAGUE_CODE_RESERVED', 'leagueCode'],
+    ['TIME_ZONE_UNKNOWN', 'timezone'],
+    ['LOCALE_UNKNOWN', 'locale'],
+    ['PROFILE_FIRST_SOURCES_DIFFER', 'pricingProfile'],
+    ['PLATFORM_TIER_PROFILE_INVALID', 'lastTierMax'],
+    ['PLATFORM_TIER_PROFILE_INVALID', 'ranges'],
+    ['PLATFORM_TIER_PROFILE_INVALID', 'sources'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
     expect(refusedFieldOf({ code, details: { field } })).toBe(field);
   });

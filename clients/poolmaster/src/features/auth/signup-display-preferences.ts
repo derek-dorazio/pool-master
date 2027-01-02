@@ -1,5 +1,6 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { browserLocale } from '@/features/shared/ui';
-import { hasErrorCode } from '@/lib/errors';
+import { errorAnswerOf } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 
 export type SignupDisplayPreferences = { timezone?: string; locale?: string };
@@ -19,7 +20,8 @@ export async function signUpWithDisplayPreferences<Response>(
   try {
     return await send(preferences);
   } catch (error) {
-    if (!hasErrorCode(error, 'TIME_ZONE_UNKNOWN') && !hasErrorCode(error, 'LOCALE_UNKNOWN')) {
+    const refusedField = refusedFieldOf(errorAnswerOf(error));
+    if (refusedField !== 'timezone' && refusedField !== 'locale') {
       throw error;
     }
     getLogger().child({ feature: 'signup' }).warn(

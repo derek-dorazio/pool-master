@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, hasErrorCode, isErrorEnvelope, isRefusal, notNowCodeOf } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, isErrorEnvelope, isConflict, isDeadLink, isNoAccess, isNotThere, isRefusal, notNowCodeOf } from './errors';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 describe('isErrorEnvelope', () => {
@@ -98,26 +98,6 @@ describe('errorCodeMessage', () => {
   });
 });
 
-describe('hasErrorCode', () => {
-  it('matches the code on an ApiError and on a raw backend error envelope', () => {
-    const envelope = { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Settings changed.' } };
-    expect(hasErrorCode(new ApiError(envelope), 'SETTINGS_CONFLICT')).toBe(true);
-    expect(hasErrorCode(envelope, 'SETTINGS_CONFLICT')).toBe(true);
-  });
-
-  it('does not match a different code, a plain Error, or a payload that is not an envelope', () => {
-    const envelope = { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Settings changed.' } };
-    expect(hasErrorCode(new ApiError(envelope), 'SPORT_EVENT_NOT_FOUND')).toBe(false);
-    expect(hasErrorCode(new Error('SETTINGS_CONFLICT'), 'SETTINGS_CONFLICT')).toBe(false);
-    expect(hasErrorCode(undefined, 'SETTINGS_CONFLICT')).toBe(false);
-  });
-
-  it('refuses at typecheck a code the API never sends, such as a misspelled one', () => {
-    // @ts-expect-error -- not one of the API's error codes
-    expect(hasErrorCode(new Error('x'), 'SETTINGS_CONFLICTED')).toBe(false);
-  });
-});
-
 describe('ApiUnexpectedAnswerError', () => {
   it('shows the unexpected-answer display string and keeps the status', () => {
     const err = new ApiUnexpectedAnswerError(200);
@@ -146,6 +126,30 @@ describe('what an error\'s kind asks of the person', () => {
   ] as const)('takes %s as the API saying no, whatever its code, so no screen offers to try again', (kind) => {
     expect(isRefusal(refusedByTheApi(kind))).toBe(true);
     expect(notNowCodeOf(refusedByTheApi(kind, 'RATE_LIMITED'))).toBeUndefined();
+  });
+
+  it.each([
+    ['NOT_FOUND', { isNotThere: true }],
+    ['NO_ACCESS', { isNoAccess: true }],
+    ['INVALID_LINK', { isDeadLink: true }],
+    ['CONFLICT', { isConflict: true }],
+    ['NOT_SIGNED_IN', {}],
+    ['INVALID_REQUEST', {}],
+    ['VALIDATION', {}],
+    ['PLAN_LIMIT', {}],
+    ['RATE_LIMIT', {}],
+    ['BUSY', {}],
+    ['INTERNAL', {}],
+  ] as const)('answers the one question %s is about with yes and every other with no, whatever the code', (kind, yes) => {
+    const error = refusedByTheApi(kind);
+    expect({ isNotThere: isNotThere(error), isNoAccess: isNoAccess(error), isDeadLink: isDeadLink(error), isConflict: isConflict(error) })
+      .toEqual({ isNotThere: false, isNoAccess: false, isDeadLink: false, isConflict: false, ...yes });
+  });
+
+  it('answers no to every question where no answer of the API\'s arrived, whatever its status', () => {
+    for (const error of [new ApiError('<html>Not found</html>', 404), new TypeError('Failed to fetch'), null]) {
+      expect([isNotThere(error), isNoAccess(error), isDeadLink(error), isConflict(error)]).toEqual([false, false, false, false]);
+    }
   });
 
   it.each(['RATE_LIMIT', 'BUSY'] as const)('takes %s as "not now", and gives its code for the words that say what to do', (kind) => {

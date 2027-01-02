@@ -5,7 +5,7 @@ import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';
 import { eventWriteKeys, useSeasonSlotBracketSeatsQuery } from './use-sport-event';
 
 /**
- * A Season slot's seeds from the Structure tab (#2053): its seats read when opened, then set in the
+ * A Season slot's seeds from the Season tab (#2053): its seats read when opened, then set in the
  * seats dialog, whether or not an event plays the slot yet. A league whose feed sends no seeds sets
  * its first round here, so the sync can place its games and make the postseason's event.
  */

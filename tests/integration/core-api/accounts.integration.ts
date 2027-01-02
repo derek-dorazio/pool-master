@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import type { LightMyRequestResponse } from 'fastify';
 import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
-import type { AuthResponse, UserResponse } from '@poolmaster/shared/dto';
+import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shared/dto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import {
   buildCreateLeaguePayload,
@@ -23,7 +23,9 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { whileTableRefuses } from '../refused-writes';
+import { expectDefined } from '../../support/expect-defined';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 
 beforeAll(() => setupIntegrationTests());
@@ -90,7 +92,7 @@ async function signedIn() {
     identity,
     userId: body.user.id,
     accessToken: body.tokens.accessToken,
-    refreshToken: body.tokens.refreshToken,
+    refreshToken: expectDefined(cookies.poolmaster_refresh),
     cookies,
     bearer: { authorization: `Bearer ${body.tokens.accessToken}` },
     /** A cookie session's headers for a state-changing request, CSRF header included. */
@@ -174,6 +176,7 @@ describe('registration', () => {
     expect(created.json<AuthResponse>().user).toMatchObject({ timezone: 'America/Denver', locale: 'en-CA' });
     expect(unknown.statusCode).toBe(422);
     expect(errorCode(unknown)).toBe('TIME_ZONE_UNKNOWN');
+    expect(refusedFieldOf(unknown.json<ErrorEnvelope>().error)).toBe('timezone');
     expect(await getPrisma().user.count({ where: { email: refused.email } })).toBe(0);
   });
 

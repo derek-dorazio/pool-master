@@ -137,7 +137,7 @@ describe('PickRow: one compact line for a participant a member picks from', () =
 });
 
 describe('LockedPickRow: a pick that can no longer change', () => {
-  it('is a plain line of a list, not a button, with a padlock named Locked and the same name and facts', () => {
+  it('is a plain line of a list, not a button, in a list that says Locked once, with the same name and facts', () => {
     within1(
       <PickList columns={['Rank', 'Odds']} locked testId="picks" title="Your picks">
         <LockedPickRow affiliation="SWE" facts={FACTS.slice(0, 2)} name="Ludvig Åberg" testId="aberg" />
@@ -148,7 +148,8 @@ describe('LockedPickRow: a pick that can no longer change', () => {
     const row = within(list).getByRole('listitem');
     expect(row).toBe(screen.getByTestId('aberg'));
     expect(row).toHaveTextContent('Ludvig Åberg SWE Rank 4 Odds +1400');
-    expect(within(row).getByRole('img', { name: 'Locked' })).toBeInTheDocument();
+    expect(screen.getAllByText('Locked')).toHaveLength(1);
+    expect(within(row).queryByRole('img')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });

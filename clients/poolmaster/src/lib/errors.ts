@@ -22,18 +22,6 @@ export function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
   return zErrorEnvelope.safeParse(value).success;
 }
 
-/**
- * Whether an error carries a particular API error code: an `ApiError`, or a raw SDK error
- * payload that is the backend envelope. The code is typed by the API's own list, so a check
- * for a code the API no longer sends fails typecheck instead of silently never matching.
- */
-export function hasErrorCode(error: unknown, code: ApiErrorCode): boolean {
-  if (error instanceof ApiError) {
-    return error.code === code;
-  }
-  return isErrorEnvelope(error) && error.error.code === code;
-}
-
 export type ExtractErrorMessageOptions = {
   /** Message to show when the error carries no API error code. */
   fallback?: string;
@@ -118,22 +106,31 @@ export class ApiError extends Error {
   }
 }
 
+/** What an answer that failed means to the person: see `meaningOf`. */
+type ErrorMeaning = 'notThere' | 'noAccess' | 'deadLink' | 'conflict' | 'no' | 'notNow' | 'fault';
+
 /**
- * What an error's kind asks of the person: `no`, the API refused and would again; `notNow`, the
- * same request goes through shortly and the code's own words say what to do; `fault`, something
- * broke and trying again may work. The one place a failed read or write is sorted, by every kind,
- * so a kind the API adds does not compile until it is placed here. Never a list of codes, and
- * never a status number (`rules/react-ui-rules.md` §5).
+ * What an error's kind means to the person. All but the last two are the API saying no, as it would
+ * again: the thing is not there, it is not this viewer's to see or change, the emailed link is dead,
+ * or it does not go with what is stored now; `no` is any other refusal. `notNow`: the same request
+ * goes through shortly and the code's own words say what to do. `fault`: something broke and trying
+ * again may work. The one place a failed read or write is sorted, by every kind, so a kind the API
+ * adds does not compile until it is placed here. A screen asks one of the questions below and names
+ * no kind, code or status number (`rules/react-ui-rules.md` §3 *Required Patterns*).
  */
-function meaningOf(kind: ApiErrorKind): 'no' | 'notNow' | 'fault' {
+function meaningOf(kind: ApiErrorKind): ErrorMeaning {
   switch (kind) {
-    case ApiErrorKind.NOT_SIGNED_IN:
-    case ApiErrorKind.NO_ACCESS:
     case ApiErrorKind.NOT_FOUND:
+      return 'notThere';
+    case ApiErrorKind.NO_ACCESS:
+      return 'noAccess';
     case ApiErrorKind.INVALID_LINK:
+      return 'deadLink';
+    case ApiErrorKind.CONFLICT:
+      return 'conflict';
+    case ApiErrorKind.NOT_SIGNED_IN:
     case ApiErrorKind.INVALID_REQUEST:
     case ApiErrorKind.VALIDATION:
-    case ApiErrorKind.CONFLICT:
     case ApiErrorKind.PLAN_LIMIT:
       return 'no';
     case ApiErrorKind.RATE_LIMIT:
@@ -144,18 +141,44 @@ function meaningOf(kind: ApiErrorKind): 'no' | 'notNow' | 'fault' {
   }
 }
 
+/** What an error means; a fault where no answer arrived, or the answer is not the API's (a proxy's page). */
+function meaningOfError(error: unknown): ErrorMeaning {
+  return error instanceof ApiError && error.kind !== undefined ? meaningOf(error.kind) : 'fault';
+}
+
 /**
  * Whether the API answered and said no, so asking again would get the same answer. False where
  * trying again may work: a fault of its own, a "not now", no answer at all, or an answer that is
  * not the API's (a proxy's page). The one rule for offering Try again, for reads and writes alike.
  */
 export function isRefusal(error: unknown): error is ApiError & { readonly kind: ApiErrorKind } {
-  return error instanceof ApiError && error.kind !== undefined && meaningOf(error.kind) === 'no';
+  const meaning = meaningOfError(error);
+  return meaning !== 'notNow' && meaning !== 'fault';
+}
+
+/** Whether what was asked for is not there, or not where this viewer can find it. */
+export function isNotThere(error: unknown): error is ApiError {
+  return meaningOfError(error) === 'notThere';
+}
+
+/** Whether it is there and not this viewer's to see or change. */
+export function isNoAccess(error: unknown): error is ApiError {
+  return meaningOfError(error) === 'noAccess';
+}
+
+/** Whether the link an email carried is unknown, expired or already used. */
+export function isDeadLink(error: unknown): boolean {
+  return meaningOfError(error) === 'deadLink';
+}
+
+/** Whether it was refused for what is stored now, such as a save by someone else since this was read. */
+export function isConflict(error: unknown): boolean {
+  return meaningOfError(error) === 'conflict';
 }
 
 /** The code of a "not now" answer, whose own words say what to do; undefined for any other error. */
 export function notNowCodeOf(error: unknown): ApiErrorCode | undefined {
-  return error instanceof ApiError && error.kind !== undefined && meaningOf(error.kind) === 'notNow' ? refusalCodeOf(error) : undefined;
+  return error instanceof ApiError && meaningOfError(error) === 'notNow' ? refusalCodeOf(error) : undefined;
 }
 
 /**

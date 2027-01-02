@@ -423,6 +423,7 @@ export type {
   EmailTemplateDefinitionReader,
   ScoringFamilyDefinitionReader,
   SlotKindDefinitionReader,
+  SyncWriteDispositionDefinitionReader,
 } from './definition-ports';
 export type {
   ContestEntrySquareClaim,
@@ -442,6 +443,7 @@ export type {
   EmailMessageState,
   EmailOptOutRepository,
   EmailSendSummary,
+  FailedEmailKind,
   EmailSuppressionRepository,
   SentEmailContent,
 } from './email-ports';

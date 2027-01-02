@@ -191,13 +191,14 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSyncRun', () => {
     const league = await golfLeague();
     const provider = await providerRow();
     const event = await eventIn(league);
-    const failed = { kind: ProviderSyncFindingKind.SYNC_FAILED, sportLeagueId: league, provider };
+    const sync = { sportLeagueId: league, provider };
+    const failed = { ...sync, kind: ProviderSyncFindingKind.SYNC_FAILED };
 
     const { changed, statuses } = await statusesAfter([
       labelled('events-sync', { ...failed, syncKind: ProviderSyncKind.EVENTS }),
       labelled('field-sync', { ...failed, syncKind: ProviderSyncKind.FIELD }),
       labelled('event-sync', { ...failed, sportEventId: event.id, syncKind: ProviderSyncKind.EVENTS }),
-    ], () => repository().resolveOpenOfSyncRun({ ...failed, sportEventId: null, syncKind: ProviderSyncKind.EVENTS }, LATER));
+    ], () => repository().resolveOpenOfSyncRun({ ...sync, kinds: [ProviderSyncFindingKind.SYNC_FAILED], sportEventId: null, syncKind: ProviderSyncKind.EVENTS }, LATER));
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ 'events-sync': RESOLVED, 'field-sync': OPEN, 'event-sync': OPEN });

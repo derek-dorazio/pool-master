@@ -112,7 +112,7 @@ const RaceRunnerUpdateSchema = z.object({
 }).describe('One runner\'s result in a session.');
 export type RaceRunnerUpdate = z.infer<typeof RaceRunnerUpdateSchema>;
 
-const RaceSessionUpdateSchema = z.object({
+export const RaceSessionUpdateSchema = z.object({
   providerSessionId: z.string().min(1),
   sessionType: z.string().min(1).describe('The session\'s type, exactly as the provider sends it ("Race").'),
   startsAt: z.iso.datetime().nullable(),

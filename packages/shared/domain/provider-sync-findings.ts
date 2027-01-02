@@ -33,7 +33,7 @@ export interface ProviderSyncFindingSubject {
    * never a code in `providerValue`. Left out, or null, for every other finding.
    */
   providerSeasonPlace?: ProviderSeasonPlace | null;
-  /** The sync a SYNC_FAILED finding is about (#2092); no other kind has one, so it is left out. */
+  /** The sync a SYNC_FAILED (#2092) or SYNC_ROWS_FAILED (#4494) finding is about; no other kind has one, so it is left out. */
   syncKind?: ProviderSyncKind | null;
   /** Our own participant the finding is about, for a kind that declares it (#2347); left out otherwise. */
   participantId?: string | null;
@@ -57,9 +57,9 @@ export interface ProviderSyncFindingRaise extends ProviderSyncFindingSubject {
   providerValueName: string | null;
   /** Why it was raised, where its kind alone does not say (#2677); left out, the stored reason stays. */
   reason?: ProviderSyncFindingReason | null;
-  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY, ROUNDS_NOT_SCORED), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games; left out otherwise. */
+  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY, ROUNDS_NOT_SCORED), a SERIES_GAMES_DO_NOT_FIT finding's decided Games, and a SYNC_ROWS_FAILED finding's rows; left out otherwise. */
   reasonCount?: number | null;
-  /** The run that raised it, kept as the latest (a SYNC_FAILED finding's failed run). */
+  /** The run that raised it, kept as the latest (the run a SYNC_FAILED or SYNC_ROWS_FAILED finding is about). */
   syncRunId?: string | null;
 }
 
@@ -94,7 +94,7 @@ export interface ProviderSyncFinding {
   reasonCount: number | null;
   /** The season type and place the finding is about (#2442); null for a finding about no place, or a vendor id's. */
   providerSeasonPlace: ProviderSeasonPlace | null;
-  /** The sync a SYNC_FAILED finding is about; null for every other kind. */
+  /** The sync a SYNC_FAILED or SYNC_ROWS_FAILED finding is about; null for every other kind. */
   syncKind: ProviderSyncKind | null;
   /** Our own participant it is about (a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding's team); null for other kinds. */
   participant: { id: string; name: string } | null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeSquadChampionship, describeSquadCup, describeSquadYearLine } from './squad-year-view';
+import { describeSquadChampionship, describeSquadCup, describeSquadYearLine, parseTeamPlace } from './squad-year-view';
 import { buildSquadChampionship, buildSquadCup, buildSquadYearLine } from './test/fixtures';
 
 describe('squad year lines', () => {
@@ -40,5 +40,14 @@ describe('squad year lines', () => {
     expect(line('CHAMPION')).toBe('2025 NFL Cup champion');
     expect(line('RUNNER_UP')).toBe('2025 NFL Cup runner-up');
     expect(line('THIRD')).toBe('2025 NFL Cup 3rd place');
+  });
+});
+
+describe('the place a team\'s year is narrowed to', () => {
+  it('takes only a place the team\'s finish matrix row has, and none where it has no championship place', () => {
+    const championship = buildSquadChampionship();
+    const placeOf = (search: string) => parseTeamPlace(new URLSearchParams(search), championship);
+    expect([placeOf('place=1'), placeOf('place=10'), placeOf('place=11'), placeOf('place=0'), placeOf('place=2.5'), placeOf('')]).toEqual([1, 10, null, null, null, null]);
+    expect(parseTeamPlace(new URLSearchParams('place=1'), null)).toBeNull();
   });
 });

@@ -28,7 +28,7 @@ import {
   ContestListResponseSchema,
   ContestEventListResponseSchema,
   ContestOfferingAtSlotResponseSchema,
-  ContestOfferingListResponseSchema, ContestOfferingParticipantListResponseSchema,
+  CreateContestSetUpResponseSchema, ContestOfferingParticipantListResponseSchema,
   ContestStartListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
@@ -42,6 +42,7 @@ import {
 import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
+import { setUpStartsOf } from '../../support/set-up-starts';
 import { expectDefined } from '../../support/expect-defined';
 import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -885,7 +886,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(statements.filter(({ sql }) => sql.includes('COUNT') && sql.includes('"squads"') && !sql.includes('"contest_entries"'))).toHaveLength(1);
   });
 
-  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team, its current pick null", async () => {
+  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team, its current pick and status null for a reader with no team", async () => {
     const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
     expect(await getPrisma().contestEntryPick.count({ where: { entry: { contestId: contest.id } } })).toBeGreaterThan(0);
 
@@ -893,8 +894,8 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     const { entries } = okBody(response, ContestEntryListResponseSchema);
     expect(entries).toHaveLength(2);
-    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
-    expect(entries.map((entry) => entry.currentPick)).toEqual([null, null]);
+    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['currentPick', 'currentSlotStatus', 'id', 'name', 'squad'], ['currentPick', 'currentSlotStatus', 'id', 'name', 'squad']]);
+    expect(entries.map((entry) => [entry.currentPick, entry.currentSlotStatus])).toEqual([[null, null], [null, null]]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).toEqual([]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_slots')).toEqual([]);
   });
@@ -924,6 +925,8 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: mine, contestSeasonSlotId }, data: { status: ContestEntryStatus.DRAFT, submittedAt: null } });
     expect((await picksSeenBy(own)).get(mine)).toEqual(myPick);
+    // Its status is its own slot's, so a draft again there, and another team's row has none.
+    expect((await listFor(contest.id, own)).map((entry) => entry.currentSlotStatus)).toEqual([ContestEntryStatus.DRAFT, null]);
     // The entry's own read holds the row of the list, for its team; another team's holds no pick.
     const detailPick = async (viewer: typeof own) => okBody(await getAs(`${contest.id}/entries/${mine}`, viewer), ContestEntryDetailResponseSchema).entry.currentPick;
     expect([await detailPick(own), await detailPick(commissioner)]).toEqual([myPick, null]);
@@ -1336,19 +1339,19 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a league's offerings on one event: the same statements for 2 templates as for 20 (#2020, #3960)", async () => {
+  it("GET what a league can set up on one event: the same statements for 2 presets as for 20 (#2020, #4569)", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
+      route: 'GET /api/v1/leagues/{id}/contest-management/set-up',
       // Two events a seed: the read is the asked event's alone, whatever else its Season holds. Every
-      // other setup is a budget one and the events have a field, so each open offering's tiers or
-      // prices are asked about (#4378).
-      seed: async (templates) => {
-        const seeded = await seedOfferings({ templates, events: 2, contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK] });
+      // other setup is a budget one and the events have a field, so each start's tiers or
+      // prices are asked about (#4378). The unpriced budget setups wait, so as many again are seeded.
+      seed: async (presets) => {
+        const seeded = await seedOfferings({ templates: presets * 2, events: 2, contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK] });
         await withGolferOnEach(seeded);
         return seeded;
       },
-      call: ({ league, commissioner, eventIds }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${expectDefined(eventIds[0])}`, commissioner),
-      rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
+      call: ({ league, commissioner, eventIds }) => get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${expectDefined(eventIds[0])}`, commissioner),
+      rowsShown: (response) => setUpStartsOf(okBody(response, CreateContestSetUpResponseSchema)).length,
     });
   });
 
@@ -1995,39 +1998,41 @@ describe("One entry's opened leaderboard row (#4096)", () => {
   });
 });
 
-describe('A league\'s offerings are one event\'s, and its favorites read lists the sports (#3953, #3960)', () => {
-  it('refuses an offerings read with no event, or one that is not an id, with a 400, and one of an event that does not exist with a 404', async () => {
+describe('What a league can set up is one event\'s, and its favorites read lists the sports (#3953, #3960)', () => {
+  it('refuses a set up read with no event, or one that is not an id, with a 400, and one of an event that does not exist with a 404', async () => {
     const { league, commissioner } = await seedOfferings({ templates: 1, events: 1 });
 
-    expect((await get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner)).statusCode).toBe(400);
-    expect((await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=golf`, commissioner)).statusCode).toBe(400);
-    const missing = await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=00000000-0000-4000-8000-000000000000`, commissioner);
+    expect((await get(`/api/v1/leagues/${league.id}/contest-management/set-up`, commissioner)).statusCode).toBe(400);
+    expect((await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=golf`, commissioner)).statusCode).toBe(400);
+    const missing = await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=00000000-0000-4000-8000-000000000000`, commissioner);
     expect(missing.statusCode).toBe(404);
     expect(missing.json()).toMatchObject({ error: { code: 'SPORT_EVENT_NOT_FOUND' } });
   });
 
-  it('answers only the asked event\'s offerings, naming the event, and leaves out the rest of its Season\'s', async () => {
-    const { league, commissioner, eventIds: [first, second] } = await seedOfferings({ templates: 1, events: 2 });
-    const read = async (sportEventId: string) => okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${sportEventId}`, commissioner), ContestOfferingListResponseSchema);
+  it('answers only the asked event\'s starts, naming the event, and leaves out the rest of its Season\'s', async () => {
+    const seeded = await seedOfferings({ templates: 1, events: 2 });
+    await withGolferOnEach(seeded);
+    const { league, commissioner, eventIds: [first, second] } = seeded;
+    const read = async (sportEventId: string) => okBody(await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${sportEventId}`, commissioner), CreateContestSetUpResponseSchema);
 
     const onFirst = await read(expectDefined(first));
     const onSecond = await read(expectDefined(second));
 
-    expect(onFirst.offerings.map((offering) => offering.sportEventId)).toEqual([first]);
-    expect(onFirst.event.sportEventId).toBe(first);
-    expect(onSecond.offerings.map((offering) => offering.sportEventId)).toEqual([second]);
+    expect([onFirst.event.sportEventId, onSecond.event.sportEventId]).toEqual([first, second]);
+    const slotOf = async (sportEventId: string | undefined) => (await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId } })).sportLeagueSeasonCompetitionSlotId;
+    expect(setUpStartsOf(onFirst).map((start) => start.startingSlotId)).toEqual([await slotOf(first)]);
+    expect(setUpStartsOf(onSecond).map((start) => start.startingSlotId)).toEqual([await slotOf(second)]);
   });
 
-  it('answers a commissioner\'s read of an event not released yet: its name, start and year, not started, and every offering waiting for its release', async () => {
+  it('answers a commissioner\'s read of an event not released yet: its name, start and year, not started, and every contest type waiting for its release with no preset', async () => {
     const prisma = getPrisma();
     const { league, commissioner, eventIds: [draftId] } = await seedOfferings({ templates: 1, events: 1 });
     const draft = await prisma.sportEvent.update({ where: { id: expectDefined(draftId) }, data: { status: SportEventStatus.DRAFT } });
 
-    const answer = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${draft.id}`, commissioner), ContestOfferingListResponseSchema);
+    const answer = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${draft.id}`, commissioner), CreateContestSetUpResponseSchema);
 
     expect(answer.event).toMatchObject({ sportEventId: draft.id, name: draft.name, sport: Sport.GOLF, startDate: draft.startDate.toISOString(), hasStarted: false });
-    expect(answer.offerings.length).toBeGreaterThan(0);
-    expect(answer.offerings.map((offering) => [offering.opening, offering.openingReason])).toEqual(answer.offerings.map(() => ['NOT_YET', 'EVENT_NOT_RELEASED']));
+    expect(answer.contestTypes.map((type) => [type.contestType, type.setUpRefusal, type.presets])).toEqual([[ContestType.TIERED, 'EVENT_NOT_RELEASED', []]]);
   });
 
   it('marks Create contest\'s menu with the sports leagues the league\'s contests use, puts them in "Your leagues" before its favorites, and counts as many as it marks', async () => {
@@ -2082,14 +2087,14 @@ describe("A league's offerings read their events' games once, without results (#
     }
     const { commissioner, league } = await seedLeagueWithTeams(0);
 
-    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${event.id}`, commissioner));
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${event.id}`, commissioner));
 
-    const offered = okBody(result, ContestOfferingListResponseSchema).offerings.filter((offering) => offering.sportEventId === event.id);
+    const offered = setUpStartsOf(okBody(result, CreateContestSetUpResponseSchema));
     // Each check is asked: the bracket and the pick'em are open, and the knockout-scored setup is offered.
-    expect([...new Set(offered.filter((offering) => offering.opening === 'OPEN').map((offering) => offering.contestType))].sort()).toEqual([ContestType.BRACKET, ContestType.PICK_EM, ContestType.TIERED]);
+    expect([...new Set(offered.map((start) => start.contestType))].sort()).toEqual([ContestType.BRACKET, ContestType.PICK_EM, ContestType.TIERED]);
     const counts = new Map(statementCounts(statements));
     // The bracket counts the teams its games seat (#3453), and the names behind the count are theirs.
-    const bracket = expectDefined(offered.find((offering) => offering.contestType === ContestType.BRACKET));
+    const bracket = expectDefined(offered.find((start) => start.contestType === ContestType.BRACKET));
     const named = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings/participants?sportEventId=${event.id}&${bracket.seasonSlotIds.map((id) => `seasonSlotIds=${id}`).join('&')}`, commissioner), ContestOfferingParticipantListResponseSchema);
     const seated = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id, matchSides: { some: {} } }, select: { id: true, participantId: true } });
     expect(named.participants.map((participant) => participant.participantId).sort()).toEqual(seated.map((row) => row.participantId).sort());
@@ -2097,9 +2102,9 @@ describe("A league's offerings read their events' games once, without results (#
     expect([bracket.participantCount, named.participants.length]).toEqual([null, 4]);
     const finalId = expectDefined(final).id;
     await Promise.all(seated.slice(0, 2).map((row, index) => prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: finalId, sideNumber: index + 1 }, data: { sportEventParticipantId: row.id } })));
-    const decided = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${event.id}`, commissioner), ContestOfferingListResponseSchema).offerings;
+    const decided = setUpStartsOf(okBody(await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${event.id}`, commissioner), CreateContestSetUpResponseSchema));
     // The final's two are counted once, with the semifinals' four.
-    expect(decided.find((offering) => offering.templateId === bracket.templateId)?.participantCount).toBe(4);
+    expect(decided.find((start) => start.templateId === bracket.templateId)?.participantCount).toBe(4);
     // One read of the match rows, for the bracket and knockout checks and whether the starts' teams are known; the pick'em's games are counted by the database (#3956), three grouped counts.
     const matchReads = statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches');
     expect({
@@ -2191,11 +2196,11 @@ describe("Create contest's event list (#3960)", () => {
     const { commissioner, league } = await seedLeagueWithTeams(0);
 
     const listed = (await listOf(league.id, event.sportLeagueId, commissioner)).flatMap((group) => group.events).find((listedEvent) => listedEvent.sportEventId === event.id);
-    const { offerings } = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${event.id}`, commissioner), ContestOfferingListResponseSchema);
+    const { contestTypes } = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${event.id}`, commissioner), CreateContestSetUpResponseSchema);
 
     expect(expectDefined(listed).contestTypes.map((type) => type.contestType)).toContain(ContestType.BRACKET);
-    const bracket = expectDefined(offerings.find((offering) => offering.contestType === ContestType.BRACKET));
-    expect([bracket.opening, bracket.openingReason]).toEqual(['NOT_YET', 'BRACKET_NOT_SET']);
+    const bracket = expectDefined(contestTypes.find((type) => type.contestType === ContestType.BRACKET));
+    expect([bracket.setUpRefusal, bracket.presets]).toEqual(['BRACKET_NOT_SET', []]);
   });
 });
 

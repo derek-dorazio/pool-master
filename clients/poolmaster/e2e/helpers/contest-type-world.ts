@@ -2,9 +2,9 @@ import type { APIRequestContext } from '@playwright/test';
 import type {
   ContestConfigTemplateDto,
   ContestConfigTemplateListResponse,
-  ContestOfferingListResponse,
   ContestResponse,
   ContestTypesCatalogResponse,
+  CreateContestSetUpResponse,
   SportEventScheduleResponse,
 } from '@poolmaster/contract/sdk';
 import { expectOk, type AuthHeaders } from './admin-api';
@@ -21,7 +21,14 @@ import { loadedFieldOf, playLoadedSet, refusedRows, scoresDueOf, setOf, type Loa
 
 export type Call = <T>(method: 'get' | 'post' | 'put' | 'patch', path: string, data?: unknown) => Promise<T>;
 
-export type Offering = ContestOfferingListResponse['offerings'][number];
+type SetUpType = CreateContestSetUpResponse['contestTypes'][number];
+type SetUpPreset = SetUpType['presets'][number];
+
+/** A start a contest can be made from: what Create contest's Set up offers on one event, one start of one preset. */
+export type Offering = SetUpPreset['starts'][number]
+  & Pick<SetUpPreset, 'templateId' | 'templateKey'>
+  & Pick<SetUpType, 'contestType' | 'existingContestId'>
+  & { sportEventId: string; sportLeagueId: string };
 
 type Match = SportEventScheduleResponse['matches'][number];
 
@@ -32,6 +39,13 @@ export function signedCalls(api: APIRequestContext, headers: AuthHeaders): Call 
     const text = await response.text();
     return (text ? JSON.parse(text) : {}) as T;
   };
+}
+
+/** Every start Set up offers on the event it answers for, one of the sport league's, in the API's order: a contest type that waits has none. */
+export function offeringsOf({ contestTypes, event }: CreateContestSetUpResponse, sportLeagueId: string): Offering[] {
+  return contestTypes.flatMap(({ contestType, existingContestId, presets }) => presets.flatMap(({ starts, templateId, templateKey }) => (
+    starts.map((start) => ({ ...start, contestType, existingContestId, sportEventId: event.sportEventId, sportLeagueId, templateId, templateKey }))
+  )));
 }
 
 /** Signs in through the API and answers the bearer headers, as `adminApiHeaders` does for the root admin. */
@@ -54,7 +68,7 @@ export async function servedTemplates(admin: Call): Promise<ContestConfigTemplat
 }
 
 /**
- * Each served type's offering, from a league's offerings read, in the API's order: on the sport
+ * Each served type's offering, from what a league's Set up offers, in the API's order: on the sport
  * league offering the most served types, or failing that on the next. A served type no loaded
  * event offers fails the run, naming the test data it needs.
  */

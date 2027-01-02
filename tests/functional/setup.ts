@@ -321,6 +321,13 @@ export function createAuthenticatedClient(accessToken: string): Client {
   return waitingForQueuedJobs(client);
 }
 
+/** The refresh token an answer set as a cookie: no answer's body carries it. */
+export function refreshCookieOf(response: Response): string {
+  const value = response.headers.getSetCookie().map((cookie) => /^poolmaster_refresh=([^;]+)/.exec(cookie)?.[1]).find((found) => found !== undefined);
+  if (value === undefined) throw new Error('The answer set no refresh cookie');
+  return decodeURIComponent(value);
+}
+
 export function createCookieSessionClient(session: {
   accessToken: string;
   refreshToken: string;

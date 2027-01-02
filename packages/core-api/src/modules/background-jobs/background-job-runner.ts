@@ -36,6 +36,7 @@ import {
   type BackgroundJobTypeCommittingMoreThanOnce,
   type BackgroundJobTypeWithClaimedItems,
   type BackgroundJobTypeWithItems,
+  type ItemCounts,
   type JobTrigger,
 } from '@poolmaster/shared/domain';
 import { errorMessageWithCause } from '../../core/error-message';
@@ -501,7 +502,8 @@ export class BackgroundJobRunner {
       : answer;
     if (end === DISCARD_BACKGROUND_JOB) return await this.options.jobs.deleteClaimed(job) ? { end, itemErrorCount: 0 } : null;
     if (end instanceof RunAgainLater) return await this.tries.waiting(job, end) ? { end, itemErrorCount: 0 } : null;
-    const { itemErrors, ...outcome } = end;
+    const { itemErrors, feedRows, ...outcome } = end;
+    if (feedRows !== undefined) return this.recordFeedRowsEnd(job, end, { outcome, feedRows });
     const items = itemErrors ?? NO_ITEMS;
     const itemsEnd = endOfItems({ done: items.done, failed: items.failed.length });
     if (itemsEnd === ItemsEnd.COMPLETED) return await this.options.jobs.markSucceeded(job, this.now(), outcome) ? { end, itemErrorCount: 0 } : null;
@@ -520,6 +522,26 @@ export class BackgroundJobRunner {
       refs: { itemErrorCount },
     });
     return await failure.write() ? { failure } : null;
+  }
+
+  /**
+   * Ends a job that read a provider's feed by its rows (#4494), through the rule its sync run ended
+   * by. How many failed is the run's to keep, never the job's: the job holds only how it ended.
+   */
+  private async recordFeedRowsEnd(
+    job: BackgroundJob,
+    end: BackgroundJobOutcomeWithItems,
+    { outcome, feedRows }: { outcome: BackgroundJobOutcome; feedRows: ItemCounts },
+  ): Promise<RecordedTry | null> {
+    const rowsEnd = endOfItems(feedRows);
+    if (rowsEnd === ItemsEnd.FAILED) {
+      const failure = this.tries.failureMark(job, job, { error: `Not one of the ${feedRows.failed} rows the provider sent could be used`, errorType: JobErrorType.NO_ITEM_DONE, cause: undefined });
+      return await failure.write() ? { failure } : null;
+    }
+    const marked = rowsEnd === ItemsEnd.COMPLETED
+      ? await this.options.jobs.markSucceeded(job, this.now(), outcome)
+      : await this.options.jobs.markCompletedWithItemErrors(job, this.now(), { ...outcome, result: outcome.result ?? {}, itemErrorCount: 0 });
+    return marked ? { end, itemErrorCount: feedRows.failed } : null;
   }
 
   /**

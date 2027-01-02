@@ -255,6 +255,15 @@ and in the integration test app.
   the route table test (`tests/integration/core-api/route-table.integration.ts`) calls every such
   route with a malformed id.
 
+### An Address A Visitor Types Is Not Found, Never Invalid
+
+A public read addressed by URL segments a visitor can type (`/event-pages/football/nfl/super-bowl`)
+takes those segments as plain text, and the owner answers its own not-found code when nothing
+matches, for any text the route takes: a letter in the wrong case, an unknown word, an odd character. A 400
+says the caller sent a bad request body or query; an address is neither, and a screen shows it as
+a failure worth trying again. The route declares no pattern for such a segment, and the service asks
+`isUrlSegment` before the read, so text no stored segment can hold never reaches the database.
+
 ### Mapper File Requirement
 
 Every module that registers Fastify routes **must** have a corresponding mapper file at `packages/core-api/src/mappers/<module>.mapper.ts`. The mapper file must export named functions that handlers call to transform service/domain results into DTO shapes.

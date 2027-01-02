@@ -20,7 +20,7 @@ import {
   squadInPath,
   type LeagueScopedModuleOptions,
 } from '../leagues/permissions';
-import { AccessRole, type RouteAccess } from '../../plugins/route-access';
+import { AccessRole, RequestLimitProfile, type RouteAccess } from '../../plugins/route-access';
 
 export interface SquadsModuleOptions extends LeagueScopedModuleOptions {
   squadService: SquadService;
@@ -53,6 +53,8 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
   const squadMember: { readonly access: RouteAccess } = {
     access: { roles: [AccessRole.SQUAD_ACTOR], scope: squadInPath(squadRepo, squadMembershipRepo, leagueMembershipRepo) },
   };
+  // Sends an email to the address its caller names.
+  const squadMemberInviting: { readonly access: RouteAccess } = { access: { ...squadMember.access, limit: RequestLimitProfile.MAIL_TRIGGER } };
   const commissioner: { readonly access: RouteAccess } = { access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(leagueMembershipRepo, leagueFromPath) } };
   // Making or changing a team is refused in an inactive league (#2692).
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
@@ -246,7 +248,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
   });
 
   fastify.post('/:squadId/owner-invitations', {
-    ...squadMember,
+    ...squadMemberInviting,
     schema: {
       tags: ['Squads'],
       summary: 'Invite a co-owner by email',
@@ -267,7 +269,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
   });
 
   fastify.post('/:squadId/owners/:userId/replace', {
-    ...squadMember,
+    ...squadMemberInviting,
     schema: {
       tags: ['Squads'],
       summary: 'Replace an active squad owner',

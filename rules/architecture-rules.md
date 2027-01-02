@@ -653,6 +653,14 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     completed with item errors; none done and at least one failed is failed; no failed item is
     completed. No reader works an end out from a count: `itemErrorCount` and a run's `errorCount`
     are figures beside the status.
+  - **A feed sync's rows are its run's, not items of its job** (#4494). A sync is one write in one
+    transaction, so a row that cannot be used is set aside *before* the write, never by a savepoint:
+    by the provider's adapter as it reads (`FeedRows`: the rows, and the failed rows beside them, is
+    the port's shape for every provider), or by the sync's own check. Its run keeps each as a `FAILED`
+    change row and the count (`errorCount`); its handler answers only how many were used and how many
+    were not (`feedRows`), and the runner ends the job by the same `endOfItems`. A writer that reads
+    something from a row's absence (a withdrawal, a last word, a finding resolved) has one function
+    saying what it does not take while a row failed.
   - **A type with no items cannot answer item errors.** The handler's outcome type is taken from
     the definition, so it does not compile. No lint rule or check holds this.
   - **The failed items are audit data behind one typed codec** (`keptItemErrors`),

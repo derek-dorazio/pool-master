@@ -6122,6 +6122,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "EMAIL_CONTEST_EVENT_CHANGED",
+      "now": 0,
+      "reason": "retired by #4545"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "needsGameChosen",
       "now": 0,
       "reason": "retired by #4419"
@@ -6353,6 +6359,48 @@
       "key": "closeResettledSlotFindings",
       "now": 0,
       "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_ROUND_NOT_IN_SLOT",
+      "now": 0,
+      "reason": "retired by #4494"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasErrorCode",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEADERBOARD_REFUSAL_CODES",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaderboardRefusalOf",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LEAGUE_ACCESS_ERROR_CODES",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "retryCannotHelpLeagueLoad",
+      "now": 0,
+      "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isAddressLeadingNowhere",
+      "now": 0,
+      "reason": "retired by #4436"
     }
   ]
 }

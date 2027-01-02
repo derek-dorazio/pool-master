@@ -21,6 +21,7 @@ export * from './scoring-family-definition';
 export * from './provider-sync-finding-kind-definition';
 export * from './provider-sync-finding-action-definition';
 export * from './slot-kind-definition';
+export * from './sync-write-disposition-definition';
 export * from './plan-feature-definition';
 export * from './league-plan-definition';
 export * from './league-payment-kind-definition';

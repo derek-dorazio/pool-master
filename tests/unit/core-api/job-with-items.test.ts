@@ -154,7 +154,7 @@ describe('a job with items: list, items, close (#4552)', () => {
       contests(3).map((item) => [PAYLOAD, item, job.id, 1, context.time.now()]),
     );
     expect(statuses(context.jobs)).toEqual(Array(3).fill(JobItemStatus.SUCCEEDED));
-    expect(context.close.mock.calls).toEqual([[PAYLOAD, { end: ItemsEnd.COMPLETED }]]);
+    expect(context.close.mock.calls).toEqual([[PAYLOAD, { end: ItemsEnd.COMPLETED }, expect.objectContaining({ jobId: settleJob(context.jobs).id, startedAs: JobStartedAs.FOLLOW_UP })]]);
     expect(job).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, step: BackgroundJobStep.CLOSE, itemCount: 3, changedCount: 6, itemErrorCount: 0, completedAt: context.time.now() });
     expect(job.leaseUntil).toBeUndefined();
   });
@@ -166,7 +166,7 @@ describe('a job with items: list, items, close (#4552)', () => {
     await context.runner.drain();
 
     expect(context.item).not.toHaveBeenCalled();
-    expect(context.close.mock.calls).toEqual([[PAYLOAD, { end: ItemsEnd.COMPLETED }]]);
+    expect(context.close.mock.calls).toEqual([[PAYLOAD, { end: ItemsEnd.COMPLETED }, expect.objectContaining({ jobId: settleJob(context.jobs).id, startedAs: JobStartedAs.FOLLOW_UP })]]);
     expect(settleJob(context.jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, step: BackgroundJobStep.CLOSE, itemCount: 0, changedCount: 0, attempts: 1 });
   });
 
@@ -226,7 +226,7 @@ describe('a job with items: its end follows its own items (#4552)', () => {
     expect(context.jobs.itemRows.filter((row) => row.status === JobItemStatus.SUCCEEDED)).toHaveLength(199);
     expect(itemNamed(context.jobs, 'Pool 77')).toMatchObject({ status: JobItemStatus.FAILED, attempts: RETRIES.length + 1, lastError: 'No standings to freeze', errorType: JobErrorType.OTHER, completedAt: context.time.now() });
     expect(job).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1, changedCount: 199, itemCount: 200 });
-    expect(context.close.mock.calls).toEqual([[PAYLOAD, { end: ItemsEnd.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 }]]);
+    expect(context.close.mock.calls).toEqual([[PAYLOAD, { end: ItemsEnd.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 }, expect.objectContaining({ jobId: settleJob(context.jobs).id, startedAs: JobStartedAs.FOLLOW_UP })]]);
     // Nothing is queued again: a day on, a drain runs no list, no item and no close.
     const calls = [context.list, context.item, context.close].map((mock) => mock.mock.calls.length);
     context.time.advance(24 * 60 * MINUTE);

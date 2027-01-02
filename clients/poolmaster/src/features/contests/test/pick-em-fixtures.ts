@@ -156,6 +156,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     tiebreakerMatchId: 'match-1',
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
+    tiebreakerRefusal: null,
     points: 0,
     maxPossiblePoints: games.length,
     answeredAt: '2026-04-11T18:00:00.000Z',
@@ -216,6 +217,7 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     contestId: 'contest-1',
     squad: { id: squadId, name: squadName },
     currentPick: null,
+    currentSlotStatus: null,
     name,
     slots: [
       { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, editRefusal: null },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildPodium,
+  championshipContestsPath,
   describeChampionshipStanding,
   describeContestResult,
   describeContestResultFilter,
@@ -29,8 +30,8 @@ describe('describeChampionshipStanding', () => {
     const championship = buildRunningChampionship({
       contestsToGo: 0,
       standings: [
-        buildChampionshipStanding({ squadId: 'a', squadName: 'Aces', position: 1, points: 110 }),
-        buildChampionshipStanding({ squadId: 'b', squadName: 'Birdies', position: 2, points: 100 }),
+        buildChampionshipStanding({ squadId: 'a', squadName: 'Aces', position: 1, points: 110, podiumPlace: 'FIRST', leadMargin: 10 }),
+        buildChampionshipStanding({ squadId: 'b', squadName: 'Birdies', position: 2, points: 100, podiumPlace: 'SECOND' }),
       ],
     });
     expect(describeChampionshipStanding(championship, 'en-US')).toBe('Aces leads by 1 point.');
@@ -40,15 +41,22 @@ describe('describeChampionshipStanding', () => {
     const championship = buildRunningChampionship({
       contestsToGo: 0,
       standings: [
-        buildChampionshipStanding({ squadId: 'a', squadName: 'Aces', position: 1, points: 100 }),
-        buildChampionshipStanding({ squadId: 'b', squadName: 'Birdies', position: 1, points: 100 }),
+        buildChampionshipStanding({ squadId: 'a', squadName: 'Aces', position: 1, points: 100, podiumPlace: 'FIRST' }),
+        buildChampionshipStanding({ squadId: 'b', squadName: 'Birdies', position: 1, points: 100, podiumPlace: 'FIRST' }),
       ],
     });
     expect(describeChampionshipStanding(championship, 'en-US')).toBe('Aces and Birdies share the lead.');
   });
 
-  it('names the champion and the winning points once the year is over', () => {
-    expect(describeChampionshipStanding(buildRunningChampionship({ isOver: true }), 'en-US')).toBe('Birdie Bandits won with 245 points.');
+  it('names a leader with no margin to state, ahead only on a tie-break or with nobody behind, without one', () => {
+    for (const leadMargin of [0, null]) {
+      const championship = buildRunningChampionship({ contestsToGo: 0, standings: [buildChampionshipStanding({ squadName: 'Aces', position: 1, points: 100, podiumPlace: 'FIRST', leadMargin })] });
+      expect(describeChampionshipStanding(championship, 'en-US')).toBe('Aces leads.');
+    }
+  });
+
+  it('says nothing once the year is over with a winner, whom the winners banner names', () => {
+    expect(describeChampionshipStanding(buildRunningChampionship({ isOver: true }), 'en-US')).toBeNull();
   });
 
   it('says a year that ended with nothing counted had no contest', () => {
@@ -75,13 +83,13 @@ describe('parseContestResultFilter', () => {
   const standings = buildRunningChampionship().standings;
 
   it('reads a squad in the standings and a place from 1st to 10th from the link', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=10'), standings, 10)).toEqual({ squadId: 'team-1', place: 10 });
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=10'), standings, 10)).toEqual({ squadId: 'team-1', squadName: 'Casey Crushers', place: 10 });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1'), standings, 10)).toEqual({ squadId: 'team-1', squadName: 'Casey Crushers', place: null });
   });
 
   it('drops a place outside the matrix or not a whole number, keeping the squad', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=11'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=1.5'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=11'), standings, 10)).toEqual({ squadId: 'team-1', squadName: 'Casey Crushers', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=1.5'), standings, 10)).toEqual({ squadId: 'team-1', squadName: 'Casey Crushers', place: null });
   });
 
   it('ignores a squad not in the standings, and a place without a squad', () => {
@@ -90,11 +98,19 @@ describe('parseContestResultFilter', () => {
   });
 });
 
+describe('championshipContestsPath', () => {
+  it('opens the year narrowed to a squad\'s finishes in one place, or to all it played', () => {
+    const year = { leagueCode: 'BIGDAWGS', year: 2026 };
+    expect(championshipContestsPath(year, { squadId: 'team-1', place: 2 })).toBe('/league/BIGDAWGS/championships/2026?squad=team-1&place=2');
+    expect(championshipContestsPath(year, { squadId: 'team-1', place: null })).toBe('/league/BIGDAWGS/championships/2026?squad=team-1');
+  });
+});
+
 describe('describeContestResultFilter', () => {
   it('heads the year\'s contests, a squad\'s, and one cell\'s', () => {
-    expect(describeContestResultFilter(null, '', 2026)).toBe('Contests in 2026');
-    expect(describeContestResultFilter({ squadId: 'team-1', place: null }, 'Casey Crushers', 2026)).toBe('Contests Casey Crushers played in 2026');
-    expect(describeContestResultFilter({ squadId: 'team-1', place: 3 }, 'Casey Crushers', 2026)).toBe('Contests Casey Crushers finished 3rd in 2026');
+    expect(describeContestResultFilter(null, 2026)).toBe('Contests in 2026');
+    expect(describeContestResultFilter({ squadName: 'Casey Crushers', place: null }, 2026)).toBe('Contests Casey Crushers played in 2026');
+    expect(describeContestResultFilter({ squadName: 'Casey Crushers', place: 3 }, 2026)).toBe('Contests Casey Crushers finished 3rd in 2026');
   });
 });
 

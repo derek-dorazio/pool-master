@@ -245,6 +245,7 @@ describe('a draft\'s field sync writes its players', () => {
     const { sportLeagueId, positions } = await playerLeague();
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
+      failedRows: [],
       externalId: `clutch-event-${suffix}`, idKind: ProviderEventIdKind.EVENT, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.FOOTBALL, name: `Clutch Week ${suffix}`,
       startDate: new Date('2027-01-10T17:00:00.000Z'), providerSlots: [],
       participants: [feedTeam(`${suffix}-1`), feedTeam(`${suffix}-2`)],
