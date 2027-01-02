@@ -103,6 +103,20 @@ describe("the form's field kinds", () => {
     expect(send.mock.calls[0]?.[0].body.inviteCode).toBe("AB12CD");
   });
 
+  it("leaves the caret where a small letter was typed in the middle of a code", () => {
+    show({ send: lands() });
+    const box = screen.getByTestId<HTMLInputElement>("account-inviteCode");
+    type("account-inviteCode", "ABCD");
+
+    // What a browser leaves after "x" is typed between B and C: the new text, with the caret after it.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, "ABxCD");
+    box.setSelectionRange(3, 3);
+    fireEvent.input(box);
+
+    expect(box).toHaveValue("ABXCD");
+    expect(box.selectionStart).toBe(3);
+  });
+
   it("says to check a field under it, and takes the keyboard there, when the failed check has no words of its own", async () => {
     const send = lands();
     show({ send });
