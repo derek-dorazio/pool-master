@@ -38,7 +38,7 @@ const checkedInvitation = { invitation: buildSquadOwnerInvitation({ id: 'invitat
 
 function invitationService(overrides: Partial<SquadOwnerInvitationService> = {}) {
   const defaults = {
-    listInvitationsForViewer: jest.fn((..._args: unknown[]) => Promise.resolve([invitation])),
+    listInvitationsForViewer: jest.fn((..._args: unknown[]) => Promise.resolve({ invitations: [invitation], sendRefusal: null })),
     inviteOwner: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     replaceOwner: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     revokeInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
@@ -81,7 +81,7 @@ describe('team-owner invitation handlers: success', () => {
     const replies = await Promise.all(names.map((name) => callHandler(handlers[name], operations[name].request())));
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([200, 201, 201, 200, 201, 200]);
-    expect(replies[0]?.body).toEqual({ invitations: [invitation] });
+    expect(replies[0]?.body).toEqual({ invitations: [invitation], sendRefusal: null });
     expect(replies[4]?.body).toEqual({ invitation });
     expect(replies[5]?.body).toEqual({ invitation: preview });
   });

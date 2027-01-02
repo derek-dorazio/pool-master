@@ -257,6 +257,9 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       }
       return Promise.resolve(latest);
     },
+    countRecordedByLeagueSince({ leagueId, templateKeys, since }) {
+      return Promise.resolve(rows.filter((row) => row.leagueId === leagueId && templateKeys.includes(row.templateKey) && row.createdAt >= since).length);
+    },
     findLatestStateByInvitations(invitationIds: string[], templateKey: EmailTemplateKey) {
       const latest = new Map<string, EmailMessageState>();
       for (const row of rows) {

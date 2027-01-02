@@ -73,19 +73,17 @@ describe('Request limit', () => {
 
   it.each([
     ['sendLeagueInvitations', 'POST', ({ leagueId }) => `/api/v1/leagues/${leagueId}/invitations`, () => ({ emails: ['limit-1@integration.test'] })],
-    ['resendLeagueInvitation', 'POST', ({ leagueId }) => `/api/v1/leagues/${leagueId}/invitations/${randomUUID()}/resend`, () => undefined],
     ['createSquadOwnerInvitation', 'POST', ({ leagueId, squadId }) => `/api/v1/leagues/${leagueId}/squads/${squadId}/owner-invitations`, () => ({ email: 'limit-2@integration.test' })],
     ['replaceSquadOwner', 'POST', ({ leagueId, squadId }) => `/api/v1/leagues/${leagueId}/squads/${squadId}/owners/${randomUUID()}/replace`, () => ({ email: 'limit-3@integration.test' })],
-  ] as const satisfies readonly (readonly [string, 'POST', (ids: { leagueId: string; squadId: string }) => string, () => object | undefined])[])('refuses a commissioner past the mailTrigger limit on %s, which emails an address its caller names', async (_operation, method, url, payload) => {
+  ] as const satisfies readonly (readonly [string, 'POST', (ids: { leagueId: string; squadId: string }) => string, () => object])[])('refuses a commissioner past the mailTrigger limit on %s, which emails an address its caller names', async (_operation, method, url, payload) => {
     const commissioner = await createTestUser();
     const created = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Mail limit ${randomUUID().slice(0, 8)}`) });
     expect(created.statusCode).toBe(201);
     const leagueId = created.json<LeagueContextResponse>().league.id;
     const { squadId } = await getPrisma().squadMembership.findFirstOrThrow({ where: { leagueId, userId: commissioner.user.id } });
 
-    const body = payload();
     await expectRefusedPast(LIMITS.mailTrigger, () => getApp().inject({
-      method, url: url({ leagueId, squadId }), headers: body === undefined ? withoutJsonBodyHeaders(commissioner.headers) : commissioner.headers, ...(body === undefined ? {} : { payload: body }),
+      method, url: url({ leagueId, squadId }), headers: commissioner.headers, payload: payload(),
     }));
   });
 

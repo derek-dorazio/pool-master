@@ -421,7 +421,7 @@ describe('SquadOwnerInvitationService', () => {
       appBaseUrl: APP_BASE_URL,
     }), viaMemberRequest);
 
-    const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
+    const { invitations: result } = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
     expect(result).toHaveLength(1);
     expect(result[0]?.status).toBe(SquadOwnerInvitationStatus.PENDING);
@@ -468,7 +468,7 @@ describe('SquadOwnerInvitationService', () => {
       appBaseUrl: APP_BASE_URL,
     }), viaMemberRequest);
 
-    const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
+    const { invitations: result } = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
     expect(result.map((row) => [row.id, row.team.name])).toEqual([
       ['invite-1', 'Beer Bellies'],

@@ -511,8 +511,8 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     const forCommissioner = await setup.service.listInvitationsForViewer(setup.league.id, commissionerActor(setup.commissioner.id));
     const forOwner = await setup.service.listInvitationsForViewer(setup.league.id, ownerActor(setup.owner.id, setup.ownerSquad.id));
 
-    expect(forCommissioner.map((invitation) => invitation.email).sort()).toEqual(['a@example.com', 'b@example.com']);
-    expect(forOwner.map((invitation) => invitation.email)).toEqual(['a@example.com']);
+    expect(forCommissioner.invitations.map((invitation) => invitation.email).sort()).toEqual(['a@example.com', 'b@example.com']);
+    expect(forOwner.invitations.map((invitation) => invitation.email)).toEqual(['a@example.com']);
   });
 
   it('shows a root admin who is not in the league every invitation in it', async () => {
@@ -520,7 +520,7 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     seedOwnerInvitation(setup);
     const rootAdmin = setup.world.addUser({ isRootAdmin: true });
 
-    await expect(setup.service.listInvitationsForViewer(setup.league.id, rootAdminActor(rootAdmin.id))).resolves.toHaveLength(1);
+    expect((await setup.service.listInvitationsForViewer(setup.league.id, rootAdminActor(rootAdmin.id))).invitations).toHaveLength(1);
   });
 
   it('fails as a fault (a 500) when an invitation names a team that no longer exists', async () => {

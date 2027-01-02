@@ -11,6 +11,8 @@ import {
   inactivateLeague,
   inactivateLeagueSquad,
   leaveLeague,
+  listLeagueInvitations,
+  listSquadOwnerInvitations,
   registerUser,
   registerWithTeamOwnerInvitation,
   removeSquadOwner,
@@ -22,7 +24,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { SquadMembershipResponseSchema, TeamOwnerInvitationResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, INVITATION_EMAILS_PER_LEAGUE_DAY_MAX } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, createFunctionalEmail, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma, getSdkClient } from './setup';
@@ -54,6 +56,28 @@ async function join(commissioner: RegisteredUserContext, leagueId: string, user:
   expect(accepted.response?.status).toBeLessThan(300);
 }
 
+
+describe('The most invitation emails a league sends in a day (#4628)', () => {
+  it('refuses a send past it with 409 LEAGUE_INVITATION_DAILY_LIMIT_REACHED, whole, and both invitation lists state the refusal once none is left', async () => {
+    const { league, commissioner } = await buildLeagueWithCommissioner();
+    await getFunctionalPrisma().emailMessage.createMany({ data: Array.from({ length: INVITATION_EMAILS_PER_LEAGUE_DAY_MAX - 1 }, () => {
+      const recipientEmail = createFunctionalEmail('counted');
+      return { leagueId: league.id, templateKey: 'LEAGUE_MEMBER_INVITE' as const, subjectKind: 'LEAGUE_INVITATION_CODE' as const, recipientEmail, recipientKey: recipientEmail, fromName: 'League', fromAddress: 'league@functional.test', status: 'SKIPPED' as const, skipReason: 'EMAIL_DISABLED' as const };
+    }) });
+    const send = (emails: string[]) => sendLeagueInvitations({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { emails } });
+    const lists = async () => [
+      (await listLeagueInvitations({ client: commissioner.client, path: { id: league.id } })).data,
+      (await listSquadOwnerInvitations({ client: commissioner.client, path: { id: league.id } })).data,
+    ];
+    expect((await lists()).map((list) => list.sendRefusal)).toEqual([null, null]);
+
+    expectFunctionalError(await send([createFunctionalEmail('first'), createFunctionalEmail('second')]), { status: 409, code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED' });
+    expect((await lists())[0]?.invitations).toEqual([]);
+
+    expect((await send([createFunctionalEmail('last')])).response?.status).toBe(201);
+    expect((await lists()).map((list) => list.sendRefusal)).toEqual(['DAILY_LIMIT_REACHED', 'DAILY_LIMIT_REACHED']);
+  });
+});
 
 describe('League invitation refusals (#2687)', () => {
   it('refuses a cancelled invite link with 400 LEAGUE_INVITATION_REVOKED and adds no member', async () => {
