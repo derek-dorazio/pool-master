@@ -20,52 +20,10 @@ describe('EntryNameField', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('saves the trimmed name, and cancels, with its own buttons when given save', () => {
-    const onSave = vi.fn();
-    const onCancel = vi.fn();
-    render(
-      <EntryNameField
-        onChange={vi.fn()}
-        save={{ cancelTestId: 'cancel', isSaving: false, onCancel, onSave, saveTestId: 'save' }}
-        testId="name"
-        value="  Tiger 2  "
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('save'));
-    fireEvent.click(screen.getByTestId('cancel'));
-
-    expect(onSave).toHaveBeenCalledWith('Tiger 2');
-    expect(onCancel).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps Save closed for a blank name', () => {
-    render(
-      <EntryNameField
-        onChange={vi.fn()}
-        save={{ cancelTestId: 'cancel', isSaving: false, onCancel: vi.fn(), onSave: vi.fn(), saveTestId: 'save' }}
-        testId="name"
-        value="   "
-      />,
-    );
-
-    expect(screen.getByTestId('save')).toBeDisabled();
-  });
-
-  it('locks the field and both buttons while a save runs, and shows why the last save was refused', () => {
-    render(
-      <EntryNameField
-        error="That name is taken."
-        onChange={vi.fn()}
-        save={{ cancelTestId: 'cancel', isSaving: true, onCancel: vi.fn(), onSave: vi.fn(), saveTestId: 'save' }}
-        testId="name"
-        value="Tiger 2"
-      />,
-    );
+  it('shows why the last save was refused under the field, and holds the field while the page is busy', () => {
+    render(<EntryNameField disabled error="That name is taken." onChange={vi.fn()} testId="name" value="Tiger 2" />);
 
     expect(screen.getByTestId('name')).toBeDisabled();
-    expect(screen.getByTestId('save')).toBeDisabled();
-    expect(screen.getByTestId('cancel')).toBeDisabled();
     expect(screen.getByText('That name is taken.')).toBeInTheDocument();
   });
 });

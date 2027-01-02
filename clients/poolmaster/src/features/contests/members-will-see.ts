@@ -1,7 +1,7 @@
 import type { ContestScoringDto, ContestScoringRequest } from '@/lib/api';
 import { type ContestTierCounts, type SportNoun, formatContestRules, formatEntriesPerTeamSentence } from '@poolmaster/contract';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
-import { scoringSettingsUiFor } from './contest-scoring-settings';
+import { describeScoring } from './contest-scoring-settings';
 import { contestRulesOf } from './contest-type-table';
 
 /**
@@ -25,7 +25,7 @@ export function membersWillSeeRules(
 ) {
   return [
     formatContestRules(contestRulesOf(configuration.contestType).words(configuration, draft), tiers, participant, salaryCap),
-    scoring ? scoringSettingsUiFor(scoring).describe(scoring, byeCountsAsWin) : null,
+    scoring ? describeScoring(scoring, byeCountsAsWin) : null,
     `${formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad)}.`,
   ].filter((sentence) => sentence !== null).join(' ');
 }

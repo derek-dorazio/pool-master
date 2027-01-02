@@ -189,6 +189,7 @@ describe('ci-changed-areas: what a rebuilt page carries beside its web-app files
       'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
       'scripts/page-sections-baseline.json',
       'scripts/retired-names.json',
+      'scripts/retired-names/4705.json',
       'scripts/dead-exports.json',
       'scripts/baseline-raises.json',
     ]);

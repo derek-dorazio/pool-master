@@ -200,7 +200,6 @@ import { SeasonAdminService } from '../modules/sport-catalog/season-admin-servic
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
 import { SampleProviderDocumentReader } from '../modules/ingestion/sample-provider-document';
 import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
-import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
@@ -1094,8 +1093,10 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),
     CONTEST_RESULTS_CORRECTED_EMAILS: (payload) => contestEmailJobs.contestResultsCorrected(payload),
-    SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
-    SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
+    SETTLE_SLOT_CONTESTS: {
+      list: (payload) => eventLifecycleService.listSlotContestsToSettle(payload),
+      item: (payload, item, context) => eventLifecycleService.settleSlotContest(payload, item, context),
+    },
     RESETTLE_SLOT_CONTESTS: (payload) => slotResettles.resettleSlotContests(payload),
     RESETTLE_CONTEST: (payload, context) => slotResettles.resettleContest(payload, context),
     CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),

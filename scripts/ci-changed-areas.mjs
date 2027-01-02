@@ -39,6 +39,9 @@ import { pathToFileURL } from 'node:url';
 // so it skips every code job. all-contract-gates still runs and still covers what these CAN
 // break: the rule scanners, and #147's plan-reference scanner.
 const DOC_ONLY_PREFIXES = [
+  // The retired names, one file per ticket (scripts/check-retired-names.mjs): read only by
+  // `npm run rules:check`, as the single file in DOC_ONLY_FILES below is.
+  'scripts/retired-names/',
   'docs/',
   'plans/',
   'rules/',

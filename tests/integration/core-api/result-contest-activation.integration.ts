@@ -145,7 +145,7 @@ describe('a saved result or quarter score takes no contest live; its lock does (
     await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS } })).resolves.toBe(0);
     await expect(prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE } })).resolves.toBe(0);
     // And it settled nothing of the squares contest, which waits for its Game.
-    await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_CONTEST, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(0);
+    await expect(prisma.jobItem.count({ where: { subjectId: contest.id } })).resolves.toBe(0);
     expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
   });
 

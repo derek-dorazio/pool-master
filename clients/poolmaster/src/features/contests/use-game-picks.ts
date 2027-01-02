@@ -1,6 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
 import { PickEmMode } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import {
@@ -12,20 +10,16 @@ import {
   type GamePicksResponse,
   type SaveGamePicksRequest,
   type SaveGamePicksResponse,
-  type SubmitContestEntryRequest,
 } from '@/lib/api';
 import type { PickAction } from '@/features/shared/ui';
-import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait } from '@/lib/api-writes';
+import { apiSaveOnPress, apiWrite, writesThatWait } from '@/lib/api-writes';
 import { timedRead } from '@/lib/timed-read';
 import type { ToastMessage } from '@/lib/toast-store';
 import { leaderboardReads } from './use-contest-leaderboard';
-import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
-import { useContestLeagueCode } from './use-contest-league';
 import { gamePickErrorValues } from './contest-sport';
 import type { BracketTeam, GameSidePress } from './components';
 import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
-import { useEntryName } from './use-entry-name';
 
 /**
  * What a pick's refusal words need that its request does not carry: the contest's sport, for its
@@ -61,11 +55,11 @@ export const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
 });
 
 /**
- * The Save button's press on a submitted entry: its name, its tiebreaker or both, in the one save
+ * The Name and submit section's Save on a submitted entry: its name, its tiebreaker or both, in the one save
  * of game picks with no pick (#4313). A name shows on the contest's page and in the viewer's
  * entries too.
  */
-const saveGameEntryDetailsWrite = apiWrite(saveGamePicksMutation, {
+export const saveGameEntryDetailsWrite = apiWrite(saveGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.saveDetails' },
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
@@ -82,7 +76,7 @@ function detailsSavedTitle({ entryName, tiebreakerValue }: SaveGamePicksRequest)
  * The submit, with the name and tiebreaker that changed (#4313). Its answer replaces the picks read, and it changes the contest's entries, the
  * contest's counts, the viewer's entries and the leaderboards that show a submitted entry.
  */
-const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
+export const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.submit' },
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
@@ -166,70 +160,6 @@ export function gamePicksQueryOptions({ id: contestId }: Pick<ContestDetailDto, 
   return {
     ...timedRead(getGamePicksOptions({ path: { contestId, entryId, contestSeasonSlotId } })),
     enabled: Boolean(entryId && contestSeasonSlotId),
-  };
-}
-
-/**
- * What the Name and submit card of a bracket or a pick'em week holds once the picks are read
- * (`gamePicksQueryOptions`, which the page's frame runs): the name and the
- * tiebreaker being typed, the submit that takes them with it, which ends on the contest's page
- * (#1739), and the save of them on a submitted entry. A pick itself is saved by its `PickChoice`
- * (`gameSidePick`, `bracketLinePick`), never by this hook; the card's refusal shows on the card.
- */
-export function useGamePicks({
-  contest,
-  entryId,
-  contestSeasonSlotId,
-  savedName,
-}: {
-  contest: Pick<ContestDetailDto, 'id' | 'entriesOpen'>;
-  entryId: string;
-  /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
-  contestSeasonSlotId: string;
-  /** The entry's name as the picks read has it. */
-  savedName: string;
-}) {
-  const path = { contestId: contest.id, entryId, contestSeasonSlotId };
-  // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
-  // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
-  const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
-
-  const detailsSave = useWrite(saveGameEntryDetailsWrite);
-  const submitWrite = useWrite(submitGamePicksWrite);
-  const name = useEntryName({ editable: contest.entriesOpen, savedName });
-  const leagueCode = useContestLeagueCode();
-  const navigate = useNavigate();
-
-  // Any write of the screen on its way: a pick from a choice, the card's save, the submit.
-  const isWaitedOn = useIsWaitedOn(saveGamePicksWrite);
-
-  /** Once the card's name and tiebreaker are saved, its fields show the saved ones. */
-  const clearDrafts = () => {
-    name.clear();
-    setTiebreakerDraft(null);
-  };
-  /** The Name and submit card's two presses. Each is one request, and starts with the other's refusal gone. */
-  const card = {
-    /** A write of the screen is on its way, a pick's among them, so the card's button and fields wait: a submit must not pass a save. */
-    isBusy: isWaitedOn || detailsSave.isPending || submitWrite.isPending,
-    saveError: detailsSave.error,
-    submitError: submitWrite.error,
-    save: async (changed: SubmitContestEntryRequest) => {
-      submitWrite.reset();
-      if ((await detailsSave.run({ path, body: { picks: [], ...changed } })).saved) clearDrafts();
-    },
-    submit: async (changed: SubmitContestEntryRequest) => {
-      detailsSave.reset();
-      if (!(await submitWrite.run({ path, body: changed })).saved) return;
-      clearDrafts();
-      void navigate(buildLeagueContestPath(leagueCode, contest.id));
-    },
-  };
-
-  return {
-    card,
-    name,
-    tiebreaker: { draft: tiebreakerDraft, setDraft: setTiebreakerDraft },
   };
 }
 

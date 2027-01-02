@@ -214,7 +214,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, { ...JOB_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS }),
-      jobs,
+      jobs: integrationOwners(refusing).jobQueue.jobDelivery,
       logger: fakeLogger(),
       handlers: jobHandlers({
         RELEASE_SPORT_EVENT: async () => {
@@ -306,7 +306,7 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
     const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
-      jobs,
+      jobs: integrationOwners(refusing).jobQueue.jobDelivery,
       logger: fakeLogger(),
       handlers: jobHandlers({
         SYNC_LEAGUE_EVENTS: {

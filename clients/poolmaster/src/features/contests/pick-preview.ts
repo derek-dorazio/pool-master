@@ -1,5 +1,3 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import type { PickPreviewRefusal } from '@poolmaster/contract';
 import type { ContestScoringDto,
   GamePickPreviewRequest } from '@/lib/api';
 import type { ContestRulesDraft, PreviewRules } from './contest-rules/rules-module';
@@ -22,26 +20,14 @@ type GamePickWrite = GamePickPreviewRequest['picks'][number];
  * scoring's pick basis (#2018), the API's, from its template or its contest; none is sent for a
  * setup with no pick'em settings.
  */
-export function previewRulesFor(configuration: ContestRulesDraft, scoring: ContestScoringDto | null): PreviewRules | null {
+export function previewRulesFor(configuration: ContestRulesDraft, scoring: ContestScoringDto): PreviewRules | null {
   // The pick basis the API stored on a pick'em's settings; none for any other scoring, which the
   // server previews straight up.
-  const pickBasis = scoring !== null && isPickEmScoring(scoring) ? scoring.settings.pickBasis : undefined;
+  const pickBasis = isPickEmScoring(scoring) ? scoring.settings.pickBasis : undefined;
   return contestRulesOf(configuration.contestType).preview(configuration, pickBasis);
 }
 
 /**
- * Why the preview is off, in the words beside its button, or null when it can open: the API's own
- * reason (`previewRefusal`, of the offering or the contest in Set up), no event chosen, or rules the
- * form cannot read yet.
- */
-export function pickPreviewUnavailableReason({ hasEvent, previewRefusal, rulesError }: {
-  hasEvent: boolean;
-  previewRefusal: PickPreviewRefusal | null;
-  rulesError: string | null;
-}): string | null {
-  if (!hasEvent) return displayString('page.contests.previewChooseEvent');
-  if (previewRefusal !== null) return enumLabel('PickPreviewRefusal', previewRefusal);
-  return rulesError === null ? null : displayString('page.contests.previewFinishRules');
 }
 
 /** The trial as its next read asks for it: the picks that stand, and the one just tapped, which the server takes on them as a save would. */
