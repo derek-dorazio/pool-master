@@ -872,6 +872,13 @@ describe('Contest management integration', () => {
     const pgaFormats = howToPlay.json<HowToPlayCatalogResponse>().sports.flatMap((sport) => sport.leagues).find((league) => league.sportLeagueId === pgaTourId)?.tiles;
     expect(pgaFormats?.map((tile) => tile.contestType)).toEqual(pga?.tiles.map((tile) => tile.contestType));
     expect(pgaFormats?.every((tile) => !('variations' in tile) && tile.featured.sportLeagueId === pgaTourId)).toBe(true);
+    // Each way to play names the PGA TOUR under golf exactly when the league's own tiles hold it, and every count is its list's length.
+    const answer = howToPlay.json<HowToPlayCatalogResponse>();
+    const offeredByPga = answer.waysToPlay.filter((way) => way.sports.some((sport) => sport.sport === Sport.GOLF && sport.leagueNames.includes('PGA TOUR'))).map((way) => way.contestType);
+    expect([...offeredByPga].sort()).toEqual(pgaFormats?.map((tile) => tile.contestType).sort());
+    expect(answer.sports.map((sport) => sport.contestTypeCount)).toEqual(answer.sports.map((sport) => sport.tiles.length));
+    expect(contestTypes.json<ContestTypesCatalogResponse>().sports.map((sport) => sport.contestTypeCount))
+      .toEqual(contestTypes.json<ContestTypesCatalogResponse>().sports.map((sport) => sport.leagues.flatMap((league) => league.tiles).length));
 
     for (const url of [CONTEST_CONFIG_TEMPLATES_URL, `${CONTEST_CONFIG_TEMPLATES_URL}choices?sportLeagueId=${pgaTourId}`, `${CONTEST_CONFIG_TEMPLATES_URL}choices?slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`]) {
       const refused = await get(url);

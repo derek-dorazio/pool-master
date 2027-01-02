@@ -23,7 +23,7 @@ import type { SetUpContestType } from '../modules/contest-management/set-up-offe
 import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';
 import type { ContestStart, LeagueContestEventList, OfferingsEvent } from '../modules/contest-management/service';
 import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
-import type { ContestTypeCatalogSport, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
+import type { ContestTypeCatalog, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
 
 
 /** Each contest type's rules with the scoring it takes (#3379), before the entry limit or row ids. */
@@ -167,16 +167,23 @@ export function toContestEventListResponse({ listings, comingSoonWithinWeeks, ne
 }
 
 /**
- * How to Play's answer (#3977) from the service's one grouping: each sport's and sport league's
- * formats with the setup that shows each, and no variations, which the page never shows.
+ * How to Play's answer (#3977) from the service's one grouping: each way to play with the sports
+ * that offer it, then each sport's and sport league's formats with the setup that shows each, and
+ * no variations, which the page never shows.
  */
-export function toHowToPlayCatalogResponse(sports: readonly ContestTypeCatalogSport[]): HowToPlayCatalogResponse {
+export function toHowToPlayCatalogResponse({ sports, waysToPlay }: ContestTypeCatalog): HowToPlayCatalogResponse {
   const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured } });
   return {
+    waysToPlay: waysToPlay.map((way) => ({
+      contestType: way.contestType,
+      featured: { ...way.featured },
+      sports: way.sports.map((sport) => ({ sport: sport.sport, name: sport.name, urlSegment: sport.urlSegment, leagueNames: [...sport.leagueNames] })),
+    })),
     sports: sports.map((sport) => ({
       sport: sport.sport,
       name: sport.name,
       urlSegment: sport.urlSegment,
+      contestTypeCount: sport.tileCount,
       tiles: sport.tiles.map(tileOf),
       leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
     })),
@@ -187,13 +194,14 @@ export function toHowToPlayCatalogResponse(sports: readonly ContestTypeCatalogSp
  * Contest types' answer (#3977) from the service's one grouping: each sport league's tiles with
  * every setup, and no sport-level tiles, which the page never shows.
  */
-export function toContestTypesCatalogResponse(sports: readonly ContestTypeCatalogSport[]): ContestTypesCatalogResponse {
+export function toContestTypesCatalogResponse({ sports }: ContestTypeCatalog): ContestTypesCatalogResponse {
   const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured }, variations: tile.variations.map((setup) => ({ ...setup })) });
   return {
     sports: sports.map((sport) => ({
       sport: sport.sport,
       name: sport.name,
       urlSegment: sport.urlSegment,
+      contestTypeCount: sport.leagueTileCount,
       leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
     })),
   };

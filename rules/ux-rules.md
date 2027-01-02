@@ -444,7 +444,7 @@ administration area (root admin included), reusing the same shared components.
    all three are drawn that way, by the app shell from one menu per mode.
    Commissioner tools is the bar in its navy mode: the way back to the league
    first, then Settings, Members, Invites and Contests; Settings opens its own
-   pages (General, Championships, Event emails, Plan) as the second row, and a
+   pages (General, Championships, Event emails, Plan, League status) as the second row, and a
    managed team or contest has its way back to its list there. Manage, the
    root admin area, is the bar in its black mode, with no way out: Findings ·
    Sports · Customers · Settings, with Findings its landing page, the root
@@ -509,7 +509,7 @@ administration area (root admin included), reusing the same shared components.
    convenience. The one exception is an email's "Stop these emails" link, which
    mail clients require.
 6. **Danger zone.** Destructive actions sit in their own marked section at the
-   bottom of the settings page (a `SectionCard` with `tone="danger"` whose
+   bottom of the page that owns them, or on a page of their own (League status) (a `SectionCard` with `tone="danger"` whose
    `SectionRow`s name each action, say what it does in `facts` and hold its
    button in `aside`), each with a confirm step, never beside everyday
    actions. Settings themselves are a tab with one form page and one Save for the
@@ -948,8 +948,8 @@ administration area (root admin included), reusing the same shared components.
     these stay:
     - the menu item itself, and one row on My team and on a team's page that
       opens that team's history;
-    - for commissioners, the one Championships row in League settings with the
-      Championship settings page it opens, and the setup guide's step that opens
+    - for commissioners, the one Championships page in League settings
+      (Championship settings), and the setup guide's step that opens
       the same page;
     - the names of these features in a plan's feature list;
     - the Year in review email;
