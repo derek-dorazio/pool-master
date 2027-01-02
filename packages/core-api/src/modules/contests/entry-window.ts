@@ -473,16 +473,19 @@ export function lockedOnlyPick<Picked extends { sportEventRoundMatchId: string }
 /**
  * Whether a pick on one game is visible to everyone in the league (#716). Under a game-by-game
  * window each pick is revealed at its own game's kickoff, so a Thursday pick shows while the
- * Sunday picks stay hidden; otherwise the event's picks are revealed together.
+ * Sunday picks stay hidden; otherwise the event's picks are revealed together. A contest type with no picks (a null window)
+ * reveals none.
  */
 export function areMatchPicksRevealed(
-  pickWindow: PickWindow,
+  pickWindow: PickWindow | null,
   contest: Pick<Contest, 'status' | 'drawnAt'>,
   sportEvent: EventTiming,
   match: MatchLock,
   now: Date,
 ): boolean {
   switch (pickWindow) {
+    case null:
+      return false;
     case PickWindow.UNTIL_EVENT_START:
       return areEventPicksRevealed(contest, sportEvent, now);
     case PickWindow.UNTIL_MATCH_START:

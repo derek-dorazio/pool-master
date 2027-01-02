@@ -23,7 +23,7 @@ const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto'
   ranksEntries: z.boolean().describe('Whether a final contest of the type ranks its entries: false for squares, which has winning boxes and no finishing order, so it writes no finishes, counts in no championship and is no run of a perpetual trophy.'),
   voidsPicksOfUnplayedGames: z.boolean().describe('Whether a game not played in its slot takes back the picks on it: true for pick\'em and survivor.'),
   onePickPerRound: z.boolean().describe('Whether an entry makes one pick a round (a survivor\'s week) rather than one per game, so a new pick replaces the round\'s other one.'),
-  pickWindow: z.enum(PickWindow).nullable().describe('When the type\'s picks close, and are revealed to the league: all at the event\'s start, or each at its own game\'s. Null for squares, whose boxes close with the contest.'),
+  pickWindow: z.enum(PickWindow).nullable().describe('When the type\'s picks close, and are revealed to the league: all at the event\'s start, or each at its own game\'s. For a random draw, the latest its draw runs: its teams show as soon as it is drawn. Null for squares, whose boxes close with the contest.'),
   readsEarlierWeeks: z.boolean().describe('Whether an entry\'s earlier weeks bear on its picks of this one: true for survivor, where a team is used once and an entry can be out.'),
   allowsSeasonCoverage: z.boolean().describe('Whether a setup of the type may cover a whole Season, every listed slot across its competitions.'),
   coversOneEvent: z.boolean().describe('Whether a contest of the type covers exactly one event, so its events never change.'),

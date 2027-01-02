@@ -109,7 +109,8 @@ export interface ContestTypeDefinition {
    * When the type's picks close, and are revealed to the league (#716, #4573): all at the event's
    * start, or each at its own game's. Not `picksSlotBySlot`: that says an entry has a week of its
    * own, this says when the picks in it close, and a weekly pool could close them all together.
-   * Null for a type with no picks: squares' boxes close with the contest.
+   * Null for a type with no picks: squares' boxes close with the contest. Nobody picks in a random
+   * draw: the event's start is the latest its draw runs, and its teams show as soon as it is drawn.
    */
   readonly pickWindow: PickWindow | null;
   /**
