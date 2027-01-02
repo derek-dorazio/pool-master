@@ -1,6 +1,8 @@
 import {
   InMemoryLeaderboardStore,
   LeaderboardCache,
+  narrowedEtag,
+  viewerEtag,
   type BoardSubject,
   type LeaderboardKey,
 } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
@@ -489,5 +491,15 @@ describe('LeaderboardCache', () => {
     const second = await cache.get(CONTEST);
 
     expect([first.board.rows, second.board.rows]).toEqual([['read 1', 'read 1'], ['read 2', 'read 2']]);
+  });
+});
+
+describe('viewerEtag: the tag of a board answered with the viewer\'s own best entry (#4270)', () => {
+  const kept = '"lb-kept"';
+
+  it('is the same for one team on one kept board, and another\'s for another team, for a viewer with none, for another board and for the kept board itself', () => {
+    expect(viewerEtag(kept, 'squad-1')).toBe(viewerEtag(kept, 'squad-1'));
+    const tags = [kept, viewerEtag(kept, 'squad-1'), viewerEtag(kept, 'squad-2'), viewerEtag(kept, null), viewerEtag('"lb-later"', 'squad-1'), narrowedEtag(kept, 'squad-1', '')];
+    expect(new Set(tags).size).toBe(tags.length);
   });
 });

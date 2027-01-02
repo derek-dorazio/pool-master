@@ -273,10 +273,12 @@ export function bracketLeaderboardFixture(overrides: Partial<BracketLeaderboardR
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    entryCount: overrides.entries?.length ?? 2,
     events: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: '2026-03-19T16:15:00.000Z', status: 'IN_PROGRESS', isRevealed: true }],
     standsLevel: false,
     answeredAt: '2026-03-20T16:15:00.000Z',
     checkAgainAt: null,
+    myBestEntryId: 'entry-1',
     eventCancelled: false,
     finalTotalPoints: null,
     entries: [
@@ -317,9 +319,8 @@ export function bracketEntryFixture(entryId: string, overrides: Partial<ContestE
     resultSlotIds: [],
     tiebreakerValue: null,
     picksCount: 0,
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     createdAt: '2099-03-01T12:00:00.000Z',
     updatedAt: '2099-03-01T12:00:00.000Z',
   });

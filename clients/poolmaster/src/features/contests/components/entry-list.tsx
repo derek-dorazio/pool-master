@@ -2,7 +2,7 @@ import { displayString, slotLabel } from '@poolmaster/contract/display-strings';
 import { ContestBoard, assertNever, formatDollars } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
-import type { ContestDetailDto, ContestEntryDetailDto, ContestEntrySummaryDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryLineupDto, ContestEntrySummaryDto } from '@/lib/api';
 import { EmptyState, EnumBadge, QueryState, SectionCard, SectionNote, actionOf } from '@/features/shared/ui';
 import { currentSlot, type ContestCoveredSlot } from '../contest-events';
 import { contestRosterParticipantNoun } from '../contest-sport';
@@ -24,10 +24,9 @@ function lineOf({ currentPick, squad }: ContestEntrySummaryDto, { coveredSlots }
 }
 
 /** How many picks an entry holds and, in a budget contest, what they cost in the event shown. */
-function picksHeld({ picksCount, spends }: ContestEntryDetailDto, sportEventId: string) {
+function picksHeld({ picksCount }: ContestEntryDetailDto, spend: ContestEntryLineupDto['spend']) {
   const picks = displayString('page.contests.listPicks', { count: picksCount });
-  const spend = spends.find((row) => row.sportEventId === sportEventId);
-  if (spend === undefined) return picks;
+  if (spend === null) return picks;
   const spent = formatDollars(spend.spent);
   return spend.salaryCap === null
     ? displayString('page.contests.entryListPicksSpent', { picks, spent })
@@ -40,11 +39,11 @@ function OwnLineup({ contest, entryId, sportEventId }: { contest: ContestDetailD
   return (
     <QueryState error={displayString('page.contests.listLoadOwnEntryFailed')} loading={displayString('page.contests.listLoadingOwnEntry')} query={entryQuery} testId={`contest-board-entry-picks-${entryId}`}>
       {({ entry }) => {
-        const picks = entry.participants.filter((pick) => pick.sportEventId === sportEventId);
+        const lineup = entry.lineups.find((each) => each.sportEventId === sportEventId);
         return (
           <>
-            {picks.length === 0 ? null : <div className="px-4 pt-3"><SectionNote testId={`contest-board-entry-held-${entryId}`}>{picksHeld(entry, sportEventId)}</SectionNote></div>}
-            <EntryLineupPicks entryId={entryId} lineupValue={entry.lineupValue} noun={contestRosterParticipantNoun(contest)} picks={picks} />
+            {lineup === undefined ? null : <div className="px-4 pt-3"><SectionNote testId={`contest-board-entry-held-${entryId}`}>{picksHeld(entry, lineup.spend)}</SectionNote></div>}
+            <EntryLineupPicks entryId={entryId} lineupValue={entry.lineupValue} noun={contestRosterParticipantNoun(contest)} picks={lineup?.picks ?? []} />
           </>
         );
       }}

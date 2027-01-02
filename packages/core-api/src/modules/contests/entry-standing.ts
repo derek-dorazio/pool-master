@@ -32,6 +32,7 @@ import {
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
   hasMissedCoveredSlot,
+  hasSeveralResults,
   hasSubmittedSlot,
   contestPodiumPlace,
   countedForContest,
@@ -187,7 +188,7 @@ export class ContestEntryStandingService {
     const eliminatedInSlotId = row.standing.kind === LeaderboardKind.SURVIVOR ? row.standing.eliminatedInSlotId : null;
     const slotMissed = hasMissedCoveredSlot(contest, entry, slot, eliminatedInSlotId, now);
     this.deps.logger.info({ contestId, entryId, contestSeasonSlotId, kind, completed: opened.completed }, 'contest entry standing completed');
-    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, { ...shown, slotMissed }, times);
+    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, { ...shown, slotResult: hasSeveralResults(contest) ? shown.slotResult : null, slotMissed }, times);
   }
 
   private async open(kind: LeaderboardKind, opened: OpenedRow, viewerUserId: string): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail; settled: boolean }> {
