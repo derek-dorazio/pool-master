@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeaguePlan, PlanFeature } from '@poolmaster/contract';
 import { apiSuccess, buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
@@ -39,12 +39,18 @@ const PLANS = [
   buildPlanEntitlements({ caps: { ENTRIES_PER_CONTEST: 500, SPORTS_LEAGUES_PER_YEAR: 50 } }),
 ];
 
+/** What the address the viewer went to was told: sign-up opens on its register form by `authMode`. */
+function StateProbe() {
+  return <p data-testid="location-state">{JSON.stringify(useLocation().state)}</p>;
+}
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/plans']}>
         <PublicPlansPage />
+        <StateProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -146,6 +152,28 @@ describe('PublicPlansPage', () => {
     expect(start).toHaveAttribute('href', '/');
     expect(screen.getByTestId('public-plans-start-footer')).toHaveTextContent('Start free');
     expect(within(screen.getByTestId('public-plans-cta')).getByRole('heading', { name: 'Start your league today' })).toBeInTheDocument();
+  });
+
+  it.each(['public-plans-start', 'public-plans-card-PREMIUM-start', 'public-plans-start-footer'])('opens the register form, not sign in, from %s', async (testId) => {
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId(testId));
+    expect(screen.getByTestId('location-state')).toHaveTextContent('{"authMode":"register"}');
+  });
+
+  it('leads a visitor with a yellow Start free, and a signed-in member with an outlined button and no second invitation to start', async () => {
+    const { unmount } = renderPage();
+    expect(await screen.findByTestId('public-plans-start')).toHaveAttribute('data-variant', 'primary');
+    unmount();
+
+    authState.isAuthenticated = true;
+    listLeaguesMock.mockResolvedValue(apiSuccess(listLeaguesData([buildLeague()], [buildLeagueMembership()])));
+    renderPage();
+
+    await screen.findByTestId('plan-cards');
+    expect(screen.getByTestId('public-plans-start')).toHaveAttribute('data-variant', 'secondary');
+    expect(screen.queryByTestId('public-plans-cta')).not.toBeInTheDocument();
+    expect(screen.queryByText('Start your league today')).not.toBeInTheDocument();
   });
 
   it('starts the comparison with the twelve emails folded to a count per plan, and opens them on a tap, the reminder sent by hand on a lower plan than the automatic ones', async () => {

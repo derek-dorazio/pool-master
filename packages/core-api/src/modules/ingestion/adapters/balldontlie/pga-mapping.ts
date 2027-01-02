@@ -143,32 +143,18 @@ function toGolfer(
 }
 
 /**
- * The field: one participant per PLAYER competitor, keyed by the vendor's player id (stable
- * across tournaments, so one participant mapping serves every event). `owgrByPlayerId` carries
- * each player's world ranking, which the field's tiers are built from.
+ * A golfer of the field, from their PLAYER competitor, keyed by the vendor's player id (stable
+ * across tournaments, so one participant mapping serves every event). `owgr` is their world ranking,
+ * which the field's tiers are built from. The competitor list states no status, so the row keeps the
+ * one it has (#2356).
  */
-export function toFieldParticipants(
-  competitors: readonly PgaTournamentCompetitor[],
-  owgrByPlayerId: ReadonlyMap<number, number | null>,
-  sport: Sport,
-  path: string,
-): ProviderParticipant[] {
-  return competitors
-    .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
-    .map((competitor) => {
-      const player = requirePlayer(path, competitor.player, competitor.id);
-      // The competitor list states no status, so the row keeps the one it has (#2356).
-      return toGolfer(player, sport, {
-        ranking: owgrByPlayerId.get(player.id) ?? undefined,
-      });
-    });
+export function toFieldParticipant(player: PgaPlayerSummary, owgr: number | null | undefined, sport: Sport): ProviderParticipant {
+  return toGolfer(player, sport, { ranking: owgr ?? undefined });
 }
 
-/** The PLAYER competitors' player ids, for the ranking lookup. */
-export function fieldPlayerIds(competitors: readonly PgaTournamentCompetitor[], path: string): number[] {
-  return competitors
-    .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
-    .map((competitor) => requirePlayer(path, competitor.player, competitor.id).id);
+/** The player of a PLAYER competitor; a competitor that names none cannot be read. */
+export function playerOfCompetitor(competitor: Pick<PgaTournamentCompetitor, 'id' | 'player'>, path: string): PgaPlayerSummary {
+  return requirePlayer(path, competitor.player, competitor.id);
 }
 
 /**
@@ -269,46 +255,45 @@ function isPlayed(round: PgaResultRound): boolean {
 }
 
 /**
- * One golf round update per round a golfer has started. A round before the current one, or
- * any round once the tournament is final, is FINISHED; the current round reads `thru`. A
- * golfer who is out (CUT, WD, DQ) has their last played round marked with how it ended. The
- * golfer's place, where `position` states one, rides on each of their rounds (#2352).
+ * One golf round update per round a golfer has started, none for one who has started none. A round
+ * before the current one, or any round once the tournament is final, is FINISHED; the current round
+ * reads `thru`. A golfer who is out (CUT, WD, DQ) has their last played round marked with how it
+ * ended. The golfer's place, where `position` states one, rides on each of their rounds (#2352).
+ * Throws `BalldontlieContractError` for a result that cannot be read.
  */
 export function toGolfRoundUpdates(
   tournament: PgaTournament,
-  results: readonly PgaTournamentResult[],
+  result: PgaTournamentResult,
   resultsPath: string,
 ): GolfRoundUpdate[] {
   const path = `${resultsPath} ${String(tournament.id)}`;
   const tournamentFinal = isTournamentFinal(tournament);
-  return results.flatMap((result) => {
-    if (result.competitor.type !== PgaCompetitorType.PLAYER) {
-      throw new BalldontlieContractError(path, [
-        `a STROKE_PLAY result has a ${result.competitor.type} competitor (${String(result.competitor.id)})`,
-      ]);
-    }
-    const player = requirePlayer(path, result.competitor.player, result.competitor.id);
-    const played = result.rounds
-      .filter(isPlayed)
-      .sort((a, b) => a.round_number - b.round_number);
-    const outRound = readOutRound(path, result.position);
-    const place = readPlace(result.position);
-    const lastPlayed = played.at(-1)?.round_number;
+  if (result.competitor.type !== PgaCompetitorType.PLAYER) {
+    throw new BalldontlieContractError(path, [
+      `a STROKE_PLAY result has a ${result.competitor.type} competitor (${String(result.competitor.id)})`,
+    ]);
+  }
+  const player = requirePlayer(path, result.competitor.player, result.competitor.id);
+  const played = result.rounds
+    .filter(isPlayed)
+    .sort((a, b) => a.round_number - b.round_number);
+  const outRound = readOutRound(path, result.position);
+  const place = readPlace(result.position);
+  const lastPlayed = played.at(-1)?.round_number;
 
-    return played.map((round): GolfRoundUpdate => {
-      const base = {
-        participantExternalId: String(player.id),
-        round: round.round_number,
-        strokes: round.score,
-        scoreToPar: roundScoreToPar(path, tournament, round),
-        ...(place === undefined ? {} : { place }),
-      };
-      if (outRound && round.round_number === lastPlayed) {
-        return { ...base, ...outRound };
-      }
-      const progress = roundProgress(path, tournamentFinal, result, round.round_number);
-      return { ...base, ...progress };
-    });
+  return played.map((round): GolfRoundUpdate => {
+    const base = {
+      participantExternalId: String(player.id),
+      round: round.round_number,
+      strokes: round.score,
+      scoreToPar: roundScoreToPar(path, tournament, round),
+      ...(place === undefined ? {} : { place }),
+    };
+    if (outRound && round.round_number === lastPlayed) {
+      return { ...base, ...outRound };
+    }
+    const progress = roundProgress(path, tournamentFinal, result, round.round_number);
+    return { ...base, ...progress };
   });
 }
 

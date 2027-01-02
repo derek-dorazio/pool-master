@@ -36,3 +36,15 @@ describe('core-api shared DTO components', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('the API document on the running app', () => {
+  it('is served at no path: the old page and its JSON answer a stranger as any unknown path does, and no route of theirs exists', async () => {
+    const unknown = await app?.inject({ method: 'GET', url: '/no-such-path' });
+    const page = await app?.inject({ method: 'GET', url: '/apidoc' });
+    const document = await app?.inject({ method: 'GET', url: '/apidoc/json' });
+
+    expect([page?.statusCode, document?.statusCode]).toEqual([unknown?.statusCode, unknown?.statusCode]);
+    expect(unknown?.statusCode).toBe(401);
+    expect(app?.hasRoute({ method: 'GET', url: '/apidoc/json' })).toBe(false);
+  });
+});

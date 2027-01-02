@@ -22,6 +22,7 @@
  * job's do.
  */
 
+import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
 import type { SyncDueWorkReads } from '../ingestion/sync-due-work-reader';
@@ -30,7 +31,10 @@ import {
   ProviderSyncKind,
   JobErrorType,
   syncSeasonStateOf,
+  endOfItems,
+  ItemsEnd,
   type BackgroundJobRequest,
+  type ItemCounts,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
@@ -38,7 +42,7 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs } from '../background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../background-jobs/background-job-runner';
 import type { DeferredJobError } from '../background-jobs/job-error-type';
-import { syncChangedRows } from '../ingestion/core/sync-write-diagnostics';
+import { failedRowsOf, syncChangedRows } from '../ingestion/core/sync-write-diagnostics';
 import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
 import type { PlayerRatingService } from './player-rating-service';
 import { backfillRatingBoxScoresRequest, type BackfillRatingBoxScoresJobPayload } from './rating-box-score-backfill-job';
@@ -64,6 +68,7 @@ export interface RatingBoxScoreBackfillDeps {
   jobHistory: Pick<BackgroundJobRepository, 'hasDueProviderSync'>;
   boxScores: Pick<GameBoxScoreSync, 'read' | 'write'>;
   jobs: JobRequests;
+  logger?: FastifyBaseLogger;
   now: Clock;
 }
 
@@ -75,6 +80,8 @@ export interface RatingBoxScoreBackfillResult {
   gamesAsked: number;
   /** Games whose stat rows the read created or rewrote: its change rows (#3283). */
   gamesWritten: number;
+  /** Games whose box score could not be read (#4494): each still has none, and is not asked for again by this backfill. */
+  gamesFailed: number;
   /** Whether another run was asked for, for the Games still missing. */
   continued: boolean;
 }
@@ -83,6 +90,8 @@ export interface RatingBoxScoreBackfillResult {
 interface RatingBoxScoreBackfillRun {
   result: RatingBoxScoreBackfillResult;
   next?: BackgroundJobRequest;
+  /** The Games read and those whose box score could not be (#4494), which the job's end is worked out from. */
+  feedRows?: ItemCounts;
 }
 
 export class RatingBoxScoreBackfill {
@@ -96,14 +105,15 @@ export class RatingBoxScoreBackfill {
   async fetch(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<JobWrite> {
     const write = await this.read(payload, context);
     return async () => {
-      const { result, next } = await write();
-      const outcome = { changedCount: result.gamesWritten, result: { ...result } };
-      return next === undefined ? outcome : new QueuesJobs([next], () => outcome);
+      const { result, next, feedRows } = await write();
+      const outcome = { changedCount: result.gamesWritten, result: { ...result }, ...(feedRows !== undefined && { feedRows }) };
+      // Not one Game could be read: the job is FAILED, and a failed job queues nothing.
+      return next === undefined || (feedRows !== undefined && endOfItems(feedRows) === ItemsEnd.FAILED) ? outcome : new QueuesJobs([next], () => outcome);
     };
   }
 
   private async read(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<() => Promise<RatingBoxScoreBackfillRun>> {
-    const nothing = { sportEventId: null, gamesAsked: 0, gamesWritten: 0, continued: false };
+    const nothing = { sportEventId: null, gamesAsked: 0, gamesWritten: 0, gamesFailed: 0, continued: false };
     const sportLeague = await this.deps.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
@@ -138,8 +148,14 @@ export class RatingBoxScoreBackfill {
         askedGameIds: [...asked, ...gameIds],
       };
       const continued = remaining.some((game) => game.sportEventId !== sportEventId);
+      const failedRows = failedRowsOf(written.writeDiagnostics);
+      const feedRows = { done: written.usedRows, failed: failedRows.length };
+      if (feedRows.failed > 0) {
+        this.deps.logger?.warn({ action: 'playerRatings.backfill.gamesFailed', data: { sportLeagueId: sportLeague.id, sportEventId, failedRows } }, 'A rating box score backfill left out Games whose box score could not be read');
+      }
       return {
-        result: { sportEventId, gamesAsked: gameIds.length, gamesWritten: syncChangedRows(written.writeDiagnostics), continued },
+        feedRows,
+        result: { sportEventId, gamesAsked: gameIds.length, gamesWritten: syncChangedRows(written.writeDiagnostics), gamesFailed: feedRows.failed, continued },
         // Its own next run, one interval later, while Games remain.
         ...(continued && { next: backfillRatingBoxScoresRequest(this.deps.jobs, next, { providerCode: mapping.providerCode, runAt: nextRunAt }) }),
       };

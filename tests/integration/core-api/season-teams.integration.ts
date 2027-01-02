@@ -338,6 +338,7 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
     const { sportLeagueId, afc } = await conferenceLeague(0);
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
+      failedRows: [],
       externalId: `conference-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -369,6 +370,7 @@ describe('a field sync writes rows only for the teams its event\'s games name', 
     const { sportLeagueId, afc } = await conferenceLeague(0);
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
+      failedRows: [],
       externalId: `games-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -457,6 +459,7 @@ describe('a team\'s Season row is set by the first sync that writes it', () => {
     const { sportLeagueId, afc } = await conferenceLeague(0);
     const suffix = randomUUID().slice(0, 8);
     const detail = (conference: string, division: string): SportEventDetail => ({
+      failedRows: [],
       externalId: `first-write-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -486,6 +489,7 @@ describe('a field sync of a league of individuals', () => {
     const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Golfers ${randomUUID().slice(0, 8)}` });
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
+      failedRows: [],
       externalId: `golf-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,

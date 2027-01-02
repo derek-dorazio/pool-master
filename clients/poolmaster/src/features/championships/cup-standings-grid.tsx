@@ -62,7 +62,6 @@ export function CupStandingsGrid({
         focusSquadId,
         locale,
         squadPath,
-        testIdPrefix: 'cup',
       }),
       {
         id: 'wins',

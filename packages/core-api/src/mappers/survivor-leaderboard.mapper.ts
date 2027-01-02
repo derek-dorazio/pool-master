@@ -70,6 +70,8 @@ export interface SurvivorLeaderboardModel {
   standsLevel: boolean;
   /** The contest's survivor rules, the ones its season was worked out by (#3162). */
   rules: SurvivorContestRules;
+  /** How many entries are still in. */
+  stillInCount: number;
   /** The week the board opens on: the latest started, else the first (the pick'em board's rule). */
   currentWeekId: string | null;
   /** The current week when it has started and is not decided, else null: the one whose picks each row shows. */
@@ -93,6 +95,8 @@ export function toSurvivorBoard(model: SurvivorLeaderboardModel): SurvivorBoard 
   return {
     contestId: model.contestId,
     contestStatus: model.contestStatus,
+    entryCount: model.entries.length,
+    stillInCount: model.stillInCount,
     standsLevel: model.standsLevel,
     rules: model.rules,
     currentWeekId: model.currentWeekId,

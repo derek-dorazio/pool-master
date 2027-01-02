@@ -61,7 +61,7 @@ export interface ClosedYearSquadContest extends ClosedYearContest {
   /** Null when the squad did not place in it. */
   squadFinish: {
     place: number;
-    /** Whether another entry shares the place. */
+    /** Whether another squad shares the place. */
     tied: boolean;
     /** Tenths of a point, as the close scored it. */
     points: number;

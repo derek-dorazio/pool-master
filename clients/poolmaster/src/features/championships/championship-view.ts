@@ -1,12 +1,16 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestResultCount, CupStatus } from '@poolmaster/contract';
+import { ContestResultCount, CupStatus, PodiumPlace } from '@poolmaster/contract';
+import { createSearchParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatAndList, formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
 
-/** The squads in 1st, once any contest has counted; nobody leads a championship still at 0. */
-function championshipLeaders(championship: ChampionshipDto): ChampionshipStandingRowDto[] {
-  return championship.standings.filter((row) => row.position === 1 && row.points > 0);
-}
+/** Which podium place the words name as leading. Words only: who holds a place is the API's to say. */
+const IS_LEADING: Readonly<Record<PodiumPlace, boolean>> = {
+  [PodiumPlace.FIRST]: true,
+  [PodiumPlace.SECOND]: false,
+  [PodiumPlace.THIRD]: false,
+};
 
 /** One step of a podium: its place and every squad sharing it. */
 export type PodiumStep = {
@@ -30,54 +34,58 @@ export function buildPodium(rows: { squadId: string; squadName: string; position
 }
 
 /**
- * The line under the championship's name. Once the year is over it names the champion; while it
- * runs, who leads and by how much, and how many contests are still to count.
+ * The line under the championship's name while it runs: who leads and by how much, and how many
+ * contests are still to count. Once the year is over the winners banner says who won, so there is
+ * a line only when nobody did.
  */
-export function describeChampionshipStanding(championship: ChampionshipDto, locale: string): string {
-  const leaders = championshipLeaders(championship);
+export function describeChampionshipStanding(championship: ChampionshipDto, locale: string): string | null {
+  const leaders = championship.standings.filter(({ podiumPlace }) => podiumPlace !== null && IS_LEADING[podiumPlace]);
   if (!leaders.length) {
     return championship.isOver
       ? displayString('page.championships.viewNoneCounted', { year: championship.year })
       : displayString('page.championships.viewNoneCountedYet', { year: championship.year });
   }
+  if (championship.isOver) return null;
   const names = formatAndList(leaders.map((row) => row.squadName), locale);
-  if (championship.isOver) {
-    return leaders.length === 1 ? displayString('page.championships.viewWonWith', { names, points: formatCupPointsCount(leaders[0]?.points ?? 0, locale) }) : displayString('page.championships.viewShareChampionship', { names });
-  }
-  const chaser = championship.standings.find((row) => row.position > 1);
+  const margin = leaders[0]?.leadMargin;
   const lead = leaders.length > 1
     ? displayString('page.championships.viewShareLead', { names })
-    : chaser
-      ? displayString('page.championships.viewLeadsBy', { names, points: formatCupPointsCount((leaders[0]?.points ?? 0) - chaser.points, locale) })
+    // No margin where there is nobody to lead, or only a tie-break between them.
+    : margin
+      ? displayString('page.championships.viewLeadsBy', { names, points: formatCupPointsCount(margin, locale) })
       : displayString('page.championships.viewLeads', { names });
   const toGo = championship.contestsToGo;
   return toGo ? displayString('page.championships.viewToGo', { lead, count: toGo }) : displayString('page.championships.viewLeadEnd', { lead });
 }
 
 /** What narrows a year's contest list: one squad's counted contests, or with a place one cell of its matrix row. */
-export type ContestResultFilter = { squadId: string; place: number | null };
+export type ContestResultFilter = { squadId: string; squadName: string; place: number | null };
+
+/** The Championship page with its contest list narrowed to what one count of the finish matrix counts. */
+export function championshipContestsPath(year: { leagueCode: string; year: number }, { place, squadId }: Pick<ContestResultFilter, 'place' | 'squadId'>): string {
+  const narrowed = createSearchParams({ squad: squadId, ...(place === null ? {} : { place: String(place) }) });
+  return `${pathTo('championship', year)}?${narrowed.toString()}`;
+}
 
 /**
  * The contest list's filter from the page's search (`?squad=…&place=…`), so a filtered list can be
  * shared. Only a squad in the standings counts, and a place only within the API's finish matrix.
  */
 export function parseContestResultFilter(search: URLSearchParams, standings: ChampionshipStandingRowDto[], matrixPlaces: number): ContestResultFilter | null {
-  const squadId = search.get('squad');
-  if (squadId === null || !standings.some((row) => row.squadId === squadId)) {
-    return null;
-  }
+  const squad = standings.find((row) => row.squadId === search.get('squad'));
+  if (!squad) return null;
   const place = Number(search.get('place'));
-  return { squadId, place: Number.isInteger(place) && place >= 1 && place <= matrixPlaces ? place : null };
+  return { squadId: squad.squadId, squadName: squad.squadName, place: Number.isInteger(place) && place >= 1 && place <= matrixPlaces ? place : null };
 }
 
 /** The contest list's heading: the year's contests, a squad's, or those it finished in one place. */
-export function describeContestResultFilter(filter: ContestResultFilter | null, squadName: string, year: number): string {
+export function describeContestResultFilter(filter: Pick<ContestResultFilter, 'place' | 'squadName'> | null, year: number): string {
   if (filter === null) {
     return displayString('page.championships.viewContestsIn', { year });
   }
   return filter.place === null
-    ? displayString('page.championships.viewContestsPlayed', { team: squadName, year })
-    : displayString('page.championships.viewContestsFinished', { team: squadName, place: formatOrdinal(filter.place), year });
+    ? displayString('page.championships.viewContestsPlayed', { team: filter.squadName, year })
+    : displayString('page.championships.viewContestsFinished', { team: filter.squadName, place: formatOrdinal(filter.place), year });
 }
 
 export type ContestResultState = { badge: ContestResultCount | null; note: string };

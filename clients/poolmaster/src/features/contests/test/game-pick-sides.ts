@@ -11,12 +11,12 @@ type Team = NonNullable<Side['team']>;
 interface SideTeams {
   /** The team the entry's own picks put on the side: the real team unless told otherwise. */
   predicted?: Team | null;
-  /** The spread, carried on side 1 only. */
+  /** The side's own spread, as the API sends each side its own. */
   spread?: number | null;
 }
 
 function side(sideNumber: 1 | 2, homeAway: Side['homeAway'], team: Team | null, { predicted = team, spread = null }: SideTeams = {}): Side {
-  return { sideNumber, homeAway, team, outcome: 'PENDING', predictedTeam: predicted, predictedFedSeat: null, spread: sideNumber === 1 ? spread : null, pollRank: null, pickRefusal: null, usedInSlot: null };
+  return { sideNumber, homeAway, team, outcome: 'PENDING', predictedTeam: predicted, predictedFedSeat: null, spread, pollRank: null, pickRefusal: null, usedInSlot: null };
 }
 
 /**

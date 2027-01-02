@@ -67,6 +67,21 @@ const confirm = () => screen.getByTestId("delete-confirm");
 
 afterEach(() => dismissAllToasts());
 
+describe("a question's action", () => {
+  it("is named from the request where the definition words it so", () => {
+    const write = apiWrite(mutationOf(() => Promise.resolve(answer)), {
+      invalidates: () => [],
+      asks: { title: () => "Move the team?", confirmLabel: (asked: Request) => `Move ${asked.path.teamId}` },
+      log,
+    });
+    inApp(<Button action={{ write, request }} data-testid="move">Move</Button>);
+
+    fireEvent.click(screen.getByTestId("move"));
+
+    expect(screen.getByTestId("move-confirm")).toHaveAccessibleName(`Move ${request.path.teamId}`);
+  });
+});
+
 describe("a question that reads its consequence from the API", () => {
   it("reads nothing until the question opens, holds its action off while the read is on its way, then says what the API answered", async () => {
     const { read, answerLast } = heldRead();
