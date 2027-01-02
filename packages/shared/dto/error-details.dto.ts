@@ -92,13 +92,13 @@ const EntryTiebreakerRefusalDetailsSchema = z.object({
   ...refusedFieldShape('tiebreakerValue' satisfies keyof (UpdateContestEntryRequest | SubmitContestEntryRequest | SaveGamePicksRequest)),
 }).describe('The details of CONTEST_TIEBREAKER_MISSING, CONTEST_TIEBREAKER_NOT_TAKEN and CONTEST_TIEBREAKER_OUT_OF_RANGE.');
 
-/** 422 ADMIN_OVERRIDE_NOTE_REQUIRED, on every write of a root admin's value over a fed one (#4637). */
+/** 422 ADMIN_OVERRIDE_NOTE_REQUIRED, on every write of a root admin's value over a fed one (#4637), and ADMIN_OVERRIDE_NOTE_UNUSED, on a write that records no override (#4653). */
 const AdminOverrideNoteRefusalDetailsSchema = z.object({
   ...refusedFieldShape('note' satisfies keyof (
     | CallOffEventRoundRequest | EnterGameStatusRequest | EnterRaceResultRequest | PlayerGameStatsRequest | ReplaceSportEventTierAssignmentsRequest | SaveGameSideLineRequest
     | SetFieldRowStatusRequest | UpdateGolfRoundScoreRequest | UpdateParticipantRequest | UpdateSportEventParticipantsRequest | UpdateSportEventRequest
   )),
-}).describe('The details of 422 ADMIN_OVERRIDE_NOTE_REQUIRED.');
+}).describe('The details of 422 ADMIN_OVERRIDE_NOTE_REQUIRED and ADMIN_OVERRIDE_NOTE_UNUSED.');
 
 /** 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, on a finding's status change (#4637). */
 const SyncFindingWaiveNoteRefusalDetailsSchema = z.object({

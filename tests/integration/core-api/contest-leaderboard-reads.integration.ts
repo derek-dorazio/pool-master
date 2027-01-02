@@ -488,7 +488,7 @@ describe('A kept board shows the names its teams and participants hold now (#391
     getApp().inject({ method: 'PATCH', url: `/api/v1/leagues/${leagueId}/squads/${squadId}`, headers, payload: { name } });
   const renameParticipant = async (participantId: string, name: string) => {
     const admin = await createTestUser({ isRootAdmin: true });
-    return getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${participantId}`, headers: admin.headers, payload: { name, note: 'The name the tour uses.' } });
+    return getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${participantId}`, headers: admin.headers, payload: { name } });
   };
 
   async function liveBoard() {
