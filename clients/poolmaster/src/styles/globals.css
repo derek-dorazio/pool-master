@@ -169,14 +169,6 @@
     --chart-series-4: var(--color-navy-300);
     --chart-series-5: var(--color-navy-200);
     --chart-grid: color-mix(in srgb, var(--tint-base) 10%, transparent);
-    /* Podium steps, 1st to 3rd: gold, silver, bronze, each with the text that reads on it.
-       Gold follows each mode's accent; silver and bronze are the same in both modes. */
-    --podium-1-surface: var(--accent-primary);
-    --podium-1-text: var(--color-navy-600);
-    --podium-2-surface: var(--color-navy-100);
-    --podium-2-text: var(--color-navy-500);
-    --podium-3-surface: var(--color-bronze-100);
-    --podium-3-text: var(--color-bronze-700);
     /* A drawn 2nd and 3rd place trophy (#1768): mid tones that read on paper and on graphite. */
     --trophy-silver: var(--color-silver-400);
     --trophy-bronze: var(--color-bronze-400);
@@ -474,22 +466,6 @@
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-  }
-
-  /* A championship podium's steps (#1590): each place's surface and the colour of its numeral. */
-  .podium-step-1 {
-    background-color: var(--podium-1-surface);
-    color: var(--podium-1-text);
-  }
-
-  .podium-step-2 {
-    background-color: var(--podium-2-surface);
-    color: var(--podium-2-text);
-  }
-
-  .podium-step-3 {
-    background-color: var(--podium-3-surface);
-    color: var(--podium-3-text);
   }
 
   .team-icon-theme-sunset {
