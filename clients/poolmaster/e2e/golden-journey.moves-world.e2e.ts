@@ -430,8 +430,8 @@ test.describe('the member journey, acts 1-3', () => {
       // The Championship settings page holds the points profile every cup and the championship score on.
       await page.goto(`/league/${run.leagueCode}/admin`);
       await page.getByTestId('commissioner-tools-settings-championships').click();
-      await page.getByTestId('edit-championships-points-TOP_TEN').click();
-      await expect(page.getByTestId('championship-points-preview-1st')).toContainText('25');
+      await page.getByRole('radio', { name: /^Top ten/ }).click();
+      await expect(page.getByTestId('edit-championships-form')).toContainText('1st 25');
       await submitAndRead(
         page,
         'edit-championships-save',
@@ -439,8 +439,10 @@ test.describe('the member journey, acts 1-3', () => {
         `/api/v1/leagues/${state.leagueId}/championship-settings`,
       );
       // The league no longer names its profile (#4267): the settings, read again, say which points it is on.
+      // Save goes back to League settings, so the tab is pressed from there.
+      await expect(page.getByTestId('league-settings-page')).toBeVisible();
       await page.getByTestId('commissioner-tools-settings-championships').click();
-      await expect(page.getByTestId('edit-championships-points-TOP_TEN')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('radio', { name: /^Top ten/ })).toHaveAttribute('aria-checked', 'true');
     });
 
     await test.step('generate the join URL in Commissioner tools › Invites, and see it pending', async () => {

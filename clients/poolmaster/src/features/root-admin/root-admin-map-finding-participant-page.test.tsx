@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { findingFixture } from './finding-test-fixtures';
@@ -19,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 bindApiMocks(mocks);
 
 const MAP_PATH = '/manage/findings/finding-1/map-participant';
+const ROSTER = 'root-admin-map-finding-participant-roster';
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
@@ -35,66 +38,93 @@ beforeEach(() => {
   });
 });
 
+/** Opens a participant's "⋯" and chooses Map to this participant, which asks first. */
+async function askToMap(participantId: string) {
+  await userEvent.click(await screen.findByTestId(`${ROSTER}-actions-${participantId}`));
+  await userEvent.click(await screen.findByTestId(`root-admin-map-finding-participant-map-${participantId}`));
+  return screen.findByRole('dialog');
+}
+
 describe('RootAdminMapFindingParticipantPage', () => {
-  it('maps the feed\'s id to the chosen participant of the finding\'s league, then returns to Findings', async () => {
+  it('lists the finding\'s own league\'s participants under what the feed sent, with the search box empty', async () => {
+    render(<FindingsTestPage entry={MAP_PATH} />);
+
+    expect(await screen.findByText('Ludvig Åberg')).toBeInTheDocument();
+    expect(screen.getByText('Tom Kim')).toBeInTheDocument();
+    expect(mocks.listSportLeagueParticipants).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'pga' } }));
+    const header = screen.getByTestId('root-admin-map-finding-participant-page-header');
+    expect(header).toHaveTextContent('BALLDONTLIE sent Ludvig Aberg (golfer-77)');
+    expect(header).toHaveTextContent('PGA TOUR');
+    expect(header).toHaveTextContent('Find the participant, then choose');
+    expect(screen.getByRole('link', { name: 'Findings' })).toHaveAttribute('href', '/manage/findings');
+    expect(within(screen.getByTestId(`${ROSTER}-row-participant-1`)).getByText('SWE')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+  });
+
+  it('asks with both names, maps the feed\'s id to the chosen participant, says so and returns to Findings', async () => {
     mocks.mapProviderSyncFindingParticipant.mockResolvedValue({ data: { finding: findingFixture({ status: 'RESOLVED', actions: ['REOPEN'] }) } });
     render(<FindingsTestPage entry={MAP_PATH} />);
 
-    expect(await screen.findByTestId('root-admin-map-finding-participant-page')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-map-finding-participant-save')).toBeDisabled();
-    // The name box starts from the feed's spelling and narrows the league's roster.
-    expect(screen.getByTestId('root-admin-map-finding-participant-search')).toHaveValue('Ludvig Aberg');
-    fireEvent.change(screen.getByTestId('root-admin-map-finding-participant-search'), { target: { value: 'Ludvig' } });
-    const picker = screen.getByTestId('root-admin-map-finding-participant-participant');
-    await waitFor(() => expect(picker).toBeEnabled());
-    expect(mocks.listSportLeagueParticipants).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'pga' } }));
-    expect(picker).toHaveTextContent('Ludvig Åberg (SWE)');
-    expect(picker).not.toHaveTextContent('Tom Kim');
-    fireEvent.change(picker, { target: { value: 'participant-1' } });
-    fireEvent.click(screen.getByTestId('root-admin-map-finding-participant-save'));
+    const question = await askToMap('participant-1');
+    expect(question).toHaveTextContent('Map Ludvig Aberg (golfer-77) to Ludvig Åberg?');
+    expect(mocks.mapProviderSyncFindingParticipant).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole('button', { name: 'Map participant' }));
 
     await waitFor(() => expect(mocks.mapProviderSyncFindingParticipant).toHaveBeenCalledWith(expect.objectContaining({
       path: { findingId: 'finding-1' }, body: { participantId: 'participant-1' },
     })));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/manage\/findings$/));
+    expect(await screen.findByText(/^Map participant: .*Ludvig Aberg \(golfer-77\)/)).toBeInTheDocument();
   });
 
-  it('keeps the page open with the server\'s reason when the mapping is refused', async () => {
+  it('makes the findings and the participants it read stale once a participant is mapped', async () => {
+    mocks.mapProviderSyncFindingParticipant.mockResolvedValue({ data: { finding: findingFixture({ status: 'RESOLVED', actions: ['REOPEN'] }) } });
+    const madeStale = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    render(<FindingsTestPage entry={MAP_PATH} />);
+    const question = await askToMap('participant-1');
+    fireEvent.click(within(question).getByRole('button', { name: 'Map participant' }));
+
+    await waitFor(() => expect(mocks.mapProviderSyncFindingParticipant).toHaveBeenCalled());
+    const namesRead = (name: string) => madeStale.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey).includes(name));
+    await waitFor(() => expect(namesRead('countProviderSyncFindings')).toBe(true));
+    expect(namesRead('listSportLeagueParticipants')).toBe(true);
+    madeStale.mockRestore();
+  });
+
+  it('keeps the question open with the server\'s reason when the mapping is refused', async () => {
     mocks.mapProviderSyncFindingParticipant.mockResolvedValue({
       error: { error: { code: 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE', kind: 'VALIDATION', message: 'Tom Kim is not in PGA TOUR.' } },
       response: { status: 422 },
     });
     render(<FindingsTestPage entry={MAP_PATH} />);
 
-    fireEvent.change(await screen.findByTestId('root-admin-map-finding-participant-search'), { target: { value: '' } });
-    const picker = screen.getByTestId('root-admin-map-finding-participant-participant');
-    await waitFor(() => expect(picker).toBeEnabled());
-    fireEvent.change(picker, { target: { value: 'participant-2' } });
-    fireEvent.click(screen.getByTestId('root-admin-map-finding-participant-save'));
+    const question = await askToMap('participant-2');
+    fireEvent.click(within(question).getByRole('button', { name: 'Map participant' }));
 
-    await waitFor(() => expect(mocks.mapProviderSyncFindingParticipant).toHaveBeenCalled());
-    expect(screen.getByTestId('root-admin-map-finding-participant-page')).toBeInTheDocument();
+    expect(await within(question).findByRole('alert')).not.toBeEmptyDOMElement();
     expect(screen.getByTestId('location')).toHaveTextContent(MAP_PATH);
   });
 
-  it('starts with an empty name box and names the league when the feed sent no name and the finding names no Provider', async () => {
+  it('shows only the participants whose name matches the search, and says so when none does', async () => {
+    render(<FindingsTestPage entry={MAP_PATH} />);
+    await screen.findByText('Tom Kim');
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ludvig' } });
+    await waitFor(() => expect(screen.queryByText('Tom Kim')).not.toBeInTheDocument());
+    expect(screen.getByText('Ludvig Åberg')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Nobody Here' } });
+    expect(await screen.findByText('No participants match.')).toBeInTheDocument();
+  });
+
+  it('names the finding by its league alone when it names no Provider', async () => {
     mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: findingFixture({ providerValueName: null, provider: null }) } });
     render(<FindingsTestPage entry={MAP_PATH} />);
 
-    expect(await screen.findByTestId('root-admin-map-finding-participant-search')).toHaveValue('');
-    const picker = screen.getByTestId('root-admin-map-finding-participant-participant');
-    await waitFor(() => expect(picker).toHaveTextContent('Tom Kim'));
-    expect(picker).toHaveTextContent('Ludvig Åberg (SWE)');
-  });
-
-  it('says no participant matches a name the roster does not have, and keeps Map participant off', async () => {
-    render(<FindingsTestPage entry={MAP_PATH} />);
-
-    fireEvent.change(await screen.findByTestId('root-admin-map-finding-participant-search'), { target: { value: 'Nobody Here' } });
-
-    await waitFor(() => expect(screen.getByTestId('root-admin-map-finding-participant-participant')).toHaveTextContent('No matching participants'));
-    expect(screen.getByTestId('root-admin-map-finding-participant-participant')).toBeDisabled();
-    expect(screen.getByTestId('root-admin-map-finding-participant-save')).toBeDisabled();
+    await screen.findByText('Tom Kim');
+    const header = screen.getByTestId('root-admin-map-finding-participant-page-header');
+    expect(header).toHaveTextContent('golfer-77');
+    expect(header).not.toHaveTextContent('sent');
   });
 
   it('says it could not load the participants, and offers a retry, when the roster read fails', async () => {
@@ -104,14 +134,16 @@ describe('RootAdminMapFindingParticipantPage', () => {
     });
     render(<FindingsTestPage entry={MAP_PATH} />);
 
-    expect(await screen.findByTestId('root-admin-map-finding-participant-error')).toBeInTheDocument();
+    expect(await screen.findByText(/We could not load the participants right now/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('says there is nothing to map when the finding no longer offers Map participant', async () => {
+  it('says there is nothing to map, and lists no one, when the finding no longer offers Map participant', async () => {
     mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: findingFixture({ status: 'WAIVED', needsAction: false, actions: ['REOPEN'] }) } });
     render(<FindingsTestPage entry={MAP_PATH} />);
 
     expect(await screen.findByText('Nothing to map: this finding is no longer open.')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-map-finding-participant-save')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Find the participant, then choose/)).not.toBeInTheDocument();
+    expect(mocks.listSportLeagueParticipants).not.toHaveBeenCalled();
   });
 });
