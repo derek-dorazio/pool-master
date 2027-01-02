@@ -61,7 +61,7 @@ export function Toast({
     <ToastPrimitive.Root
       data-tone={tone}
       className={cn(
-        "rounded-2xl border bg-card p-4 text-sm shadow-xl",
+        "rounded-2xl border bg-card p-4 text-sm shadow-xl focus-ring",
         toastToneClassName(tone),
         tone === "danger" ? "flex items-start gap-3" : null,
         className,

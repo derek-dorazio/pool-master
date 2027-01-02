@@ -457,10 +457,12 @@
   /* The focus ring, for the keyboard only and the same everywhere: the gold, and a thin edge of the surface's text
      colour that shows it where gold is too pale (#4712). A shared piece takes one of these classes; nothing else draws focus.
      `focus-ring` goes round the piece, `-spaced` leaves a gap first, `-around` is a frame that shows its control's ring,
-     and `-inset` is for a piece that is clipped at its edge. */
+     `-inset` is for a piece that is clipped at its edge, and `-over` is a frame that draws that inside ring over its
+     box, for a box whose own content, such as a table's filled cells, would hide it. */
   .focus-ring:focus-visible,
   .focus-ring-spaced:focus-visible,
-  .focus-ring-inset:focus-visible {
+  .focus-ring-inset:focus-visible,
+  .focus-ring-over > :focus-visible {
     /* Seen only where the system replaces colours, and so drops shadows. */
     outline: 2px solid transparent;
     outline-offset: 2px;
@@ -477,7 +479,20 @@
     box-shadow: var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
   }
 
-  .focus-ring-inset:focus-visible {
+  .focus-ring-over {
+    position: relative;
+  }
+
+  .focus-ring-over:has(> :focus-visible)::after {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    content: "";
+  }
+
+  .focus-ring-inset:focus-visible,
+  .focus-ring-over:has(> :focus-visible)::after {
     --tw-ring-shadow: inset 0 0 0 1px var(--ring-edge), inset 0 0 0 3px var(--ring);
     box-shadow: var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
   }

@@ -13,7 +13,10 @@ export const Tabs = TabsPrimitive.Root as (props: Unstyled<ComponentProps<typeof
 /** A tab's content that still takes classes, for `PanelTabbedCard`. Not exported from `index.ts`. */
 export const TabsContentFrame = TabsPrimitive.Content;
 
-export const TabsContent = TabsPrimitive.Content as (props: Unstyled<ComponentProps<typeof TabsPrimitive.Content>>) => ReactNode;
+/** A tab's content, which takes the keyboard as a whole. */
+export function TabsContent(props: Unstyled<ComponentProps<typeof TabsPrimitive.Content>>) {
+  return <TabsPrimitive.Content {...props} className="rounded-lg focus-ring" />;
+}
 
 type SegmentedControlOption = {
   disabled?: boolean;
