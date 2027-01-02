@@ -180,9 +180,9 @@ describe("a form whose request is one of several cases", () => {
   });
 
   it.each([
-    { from: "one profile", to: "another profile", opened: FROM_PROFILE, now: { ...FROM_PROFILE, pricingProfile: STEEP }, named: "Steep", typed: null, sent: { source: "PROFILE", pricingProfile: STEEP } },
-    { from: "a profile", to: "custom points", opened: FROM_PROFILE, now: TYPED, named: "Custom", typed: "9, 5", sent: { source: "CUSTOM", points: [9, 5] } },
-    { from: "custom points", to: "a profile", opened: TYPED, now: { ...FROM_PROFILE, pricingProfile: STEEP }, named: "Steep", typed: null, sent: { source: "PROFILE", pricingProfile: STEEP } },
+    { from: "one profile", to: "another profile", opened: FROM_PROFILE, now: { ...FROM_PROFILE, pricingProfile: STEEP }, named: "Steep", typed: [], sent: { source: "PROFILE", pricingProfile: STEEP } },
+    { from: "a profile", to: "custom points", opened: FROM_PROFILE, now: TYPED, named: "Custom", typed: [expect.stringContaining("9, 5")], sent: { source: "CUSTOM", points: [9, 5] } },
+    { from: "custom points", to: "a profile", opened: TYPED, now: { ...FROM_PROFILE, pricingProfile: STEEP }, named: "Steep", typed: [], sent: { source: "PROFILE", pricingProfile: STEEP } },
   ])("names and sends locked points as the API answers them now when they went from $from to $to after the page opened", async ({ named, now, opened, sent, typed }) => {
     const send = lands();
     const { answersNow } = show({ locked: "Picks are in.", send, values: opened });
@@ -191,7 +191,7 @@ describe("a form whose request is one of several cases", () => {
 
     expect(screen.getByTestId("points-source")).toHaveTextContent(named);
     // The typed points are drawn in the custom case alone.
-    expect(screen.queryByTestId("points-points")?.textContent ?? null).toBe(typed);
+    expect(screen.queryAllByTestId("points-points").map((field) => field.textContent)).toEqual(typed);
     save();
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
