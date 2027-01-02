@@ -1,11 +1,11 @@
 /**
  * Lock times for test data, written the way the app writes them (#3078, epic #3074): the
- * REFRESH_EVENT_LOCKS job's own `LockTimeService` over the Prisma repository. Test data seeds the
+ * event derivation's own `LockTimeService` over the Prisma repository. Test data seeds the
  * starts, which are inputs, and lets the real computation fill each slot's and Game's lock; it never
  * writes a lock by hand (rules/testing-rules.md §1B *Test data sets inputs, never computed values*).
  * Seeding writes the locks only: the go-live and reminder jobs a moved lock asks for
  * (CONTEST_LOCKS_MOVED) are left out, so a test's job table holds only the jobs its own steps queue.
- * A test standing in for the clock passing a kickoff (clock-passes.ts) asks for them, as the job
+ * A test standing in for the clock passing a kickoff (clock-passes.ts) asks for them, as the lock step
  * writes them.
  *
  * Test code only.
@@ -20,7 +20,7 @@ import { unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 import { unexercised } from './unexercised';
 import { JOB_UNIT_OF_WORK } from './system-config';
 
-/** A time before every start test data posts, so no lock has passed when the job runs. */
+/** A time before every start test data posts, so no lock has passed when the locks are worked out. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
 
 /**
@@ -44,14 +44,18 @@ const SEEDING_QUEUES_NO_FOLLOW_UPS = { collectAll: async () => NO_JOBS_FOR_WRITE
  * to its starts queues it. With `followUps: 'queued'` it writes the jobs a moved lock asks for too.
  */
 export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK, followUps: 'none' | 'queued' = 'none'): Promise<void> {
-  if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
+  if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the derivation runs, not inside a transaction.');
   const domainEvents = followUps === 'queued' ? testDomainEvents() : SEEDING_QUEUES_NO_FOLLOW_UPS;
   const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now });
-  // The lock-time job runs it, in the job's unit of work, where it takes the events' row locks (#3080).
-  await oneSeedAtATime(() => viaJobHandler(() => unitOfWork(appClientOver(prisma), () => service.refreshEventLocks(sportEventIds), JOB_UNIT_OF_WORK)));
+  const { sportEvents } = adaptersOver(prisma);
+  // As the event derivation runs it: the events' row locks first, in the same unit of work (#3080).
+  await oneSeedAtATime(() => viaJobHandler(() => unitOfWork(appClientOver(prisma), async () => {
+    await sportEvents.lockForWrite(sportEventIds);
+    return service.refreshHeldEventLocks(sportEventIds, []);
+  }, JOB_UNIT_OF_WORK)));
 }
 
-/** The earliest lock of the event's Season slots, as the job wrote it: when entries on a contest of the event close. */
+/** The earliest lock of the event's Season slots, as the lock step wrote it: when entries on a contest of the event close. */
 export async function eventLocksAt(prisma: PrismaClient, sportEventId: string): Promise<Date> {
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { eventSlot: { sportEventId }, locksAt: { not: null } }, select: { locksAt: true }, orderBy: { locksAt: 'asc' }, take: 1 });
   const locksAt = slots[0]?.locksAt;
@@ -59,7 +63,7 @@ export async function eventLocksAt(prisma: PrismaClient, sportEventId: string): 
   return locksAt;
 }
 
-/** Runs the lock-time job for the events a Season slot is played in, after a test dates it. */
+/** Works out the locks of the events a Season slot is played in, after a test dates it. */
 export async function refreshSlotLockRows(prisma: PrismaClient | Prisma.TransactionClient, seasonSlotId: string): Promise<void> {
   const events = await prisma.sportEventSlot.findMany({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: { sportEventId: true } });
   await refreshEventLockRows(prisma, events.map((event) => event.sportEventId));

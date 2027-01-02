@@ -284,7 +284,7 @@ describe('ProviderGameSlateService', () => {
       await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(new Date(KICKOFF.getTime() + 2 * DAY), movedTo)] });
 
       expect(await kickoffs(store, event.id)).toEqual([[2, new Date(KICKOFF.getTime() + 2 * DAY).toISOString()], [3, movedTo.toISOString()]]);
-      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).not.toContain('REFRESH_SEASON_SLOT_DATES');
+      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).not.toContain('REFRESH_EVENT_DERIVATIONS');
       expect(derivations.calls.slice(before)).toEqual([{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }]);
     });
 

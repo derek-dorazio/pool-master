@@ -26,8 +26,8 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
     },
     tiebreakers: {
       refreshHeldSlot: async (sportEventId, seasonSlotId) => { steps.push(`slotTiebreaker(${sportEventId}, ${seasonSlotId})`); return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged }; },
-      refreshHeld: async (sportEventIds, options) => {
-        steps.push(`tiebreakers(${JSON.stringify(sportEventIds)}${options?.recordsResults === false ? '' : ', records'})`);
+      refreshHeld: async (sportEventIds) => {
+        steps.push(`tiebreakers(${JSON.stringify(sportEventIds)})`);
         return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged };
       },
     },

@@ -1,8 +1,9 @@
 /**
  * The one owner of an event's derived facts (epic #3111): what follows from a write to its Games
  * or results is written in that write's own unit of work, before it commits, so a reader sees the
- * result and everything it moves together or not at all. No refresh job carries a status up a
- * level any more (`rules/architecture-rules.md` §4 *Derived facts are not follow-ups*).
+ * result and everything it moves together or not at all. One job carries a status up a
+ * level: `REFRESH_EVENT_DERIVATIONS`, after a bracket write or a new lock profile, which runs this
+ * same derivation (#4550; `rules/architecture-rules.md` §4 *Derived facts are not follow-ups*).
  *
  * A derivation runs over a set of events at once (one for a writer of one event, every event of a
  * sync's batch together), in the order each step reads the last:
@@ -410,7 +411,7 @@ export class EventDerivations {
       case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
       case 'locks': return this.deps.locks.refreshHeldEventLocks(sportEventIds, created);
       // The step's tiebreaker changes are this derivation's results to record (#3113).
-      case 'tiebreakers': return this.deps.tiebreakers.refreshHeld(sportEventIds, { recordsResults: false });
+      case 'tiebreakers': return this.deps.tiebreakers.refreshHeld(sportEventIds);
     }
   }
 
