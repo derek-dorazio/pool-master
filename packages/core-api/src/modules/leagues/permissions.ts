@@ -113,7 +113,7 @@ export function requireWritableLeague(leagues: Pick<LeagueRepository, 'findById'
       action: 'leaguePermission.requireWritableLeague.readOnly',
       data: { leagueId, userId: request.authUser.userId, route: request.routeOptions.url ?? null },
     }, 'Refused a write in an inactive league');
-    await sendError(reply, LEAGUE_READ_ONLY.statusCode, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.message);
+    await sendError(reply, LEAGUE_READ_ONLY.code);
   };
 }
 
@@ -146,7 +146,7 @@ export function existingLeagueFromPath(leagueRepo: Pick<LeagueRepository, 'findB
         action: 'leaguePermission.existingLeagueFromPath.leagueNotFound',
         data: { leagueId, userId: request.authUser?.userId ?? null },
       }, 'Rejected league permission check for missing league');
-      await sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
+      await sendError(reply, 'LEAGUE_NOT_FOUND');
       return null;
     }
     return leagueId;
@@ -171,7 +171,7 @@ export function leagueFromCodeInPath(findByCode: (leagueCode: string) => Promise
         action: 'leaguePermission.leagueFromCodeInPath.leagueNotFound',
         data: { leagueCode, userId: request.authUser?.userId ?? null },
       }, 'Rejected league permission check for an unknown league code');
-      await sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
+      await sendError(reply, 'LEAGUE_NOT_FOUND');
       return null;
     }
     return league.id;
@@ -196,7 +196,7 @@ export function leagueOfContest(contestRepo: Pick<ContestRepository, 'findRowByI
         action: 'leaguePermission.leagueOfContest.contestNotFound',
         data: { contestId, userId: request.authUser?.userId ?? null },
       }, 'Rejected contest-scoped permission check for missing contest');
-      await sendError(reply, 404, 'CONTEST_NOT_FOUND', 'Contest not found');
+      await sendError(reply, 'CONTEST_NOT_FOUND');
       return null;
     }
     return contest.leagueId;
@@ -211,7 +211,7 @@ async function requireSession(gate: Gate, request: FastifyRequest, reply: Fastif
       action: `leaguePermission.${gate}.unauthenticated`,
       data: { params: request.params ?? null },
     }, 'Rejected league permission check without authenticated session');
-    await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    await sendError(reply, 'AUTH_SESSION_REQUIRED');
     return null;
   }
   return userId;
@@ -233,12 +233,7 @@ async function loadActiveMembership(
       action: `leaguePermission.${gate}.missingMembership`,
       data: { leagueId, userId },
     }, 'Rejected league permission check for missing membership');
-    await sendError(
-      reply,
-      403,
-      'LEAGUE_MEMBERSHIP_REQUIRED',
-      'You must be an active member of this league to perform this action',
-    );
+    await sendError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
     return null;
   }
   if (!isActiveMembership(membership)) {
@@ -246,12 +241,7 @@ async function loadActiveMembership(
       action: `leaguePermission.${gate}.inactiveMembership`,
       data: { leagueId, userId, status: membership.status },
     }, 'Rejected league permission check for inactive membership');
-    await sendError(
-      reply,
-      403,
-      'LEAGUE_MEMBERSHIP_INACTIVE',
-      'Your membership in this league is inactive',
-    );
+    await sendError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
     return null;
   }
   return membership;
@@ -310,7 +300,7 @@ async function rejectNonCommissioner(
     action: `leaguePermission.${gate}.denied`,
     data: { leagueId: membership.leagueId, userId: membership.userId, role: membership.role },
   }, 'Rejected commissioner-only action');
-  await sendError(reply, 403, 'LEAGUE_PERMISSION_DENIED', 'You do not have permission for this action');
+  await sendError(reply, 'LEAGUE_PERMISSION_DENIED');
   return true;
 }
 
@@ -380,7 +370,7 @@ export function squadInPath(
         action: 'leaguePermission.squadInPath.squadNotFound',
         data: { leagueId, squadId, userId: request.authUser?.userId ?? null },
       }, 'Rejected squad permission check for a squad outside the league');
-      await sendError(reply, 404, 'SQUAD_NOT_FOUND', `Squad not found: ${squadId}`);
+      await sendError(reply, 'SQUAD_NOT_FOUND');
       return null;
     }
     return leagueId;
@@ -416,12 +406,7 @@ export function squadInPath(
           reason: squadMembership ? `status:${squadMembership.status}` : 'membership_missing',
         },
       }, 'Rejected squad action for a caller who does not own the squad');
-      await sendError(
-        reply,
-        403,
-        'SQUAD_OWNER_REQUIRED',
-        'Only an active owner can do this',
-      );
+      await sendError(reply, 'SQUAD_OWNER_REQUIRED');
       return;
     }
     logger.debug({
@@ -469,7 +454,7 @@ async function resolveSquadActorInLeague(
         reason: squadMembership ? `status:${squadMembership.status}` : 'membership_missing',
       },
     }, 'Rejected team action for a member who owns no active team');
-    await sendError(reply, 403, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner of a team in this league');
+    await sendError(reply, 'SQUAD_OWNER_REQUIRED');
     return null;
   }
   request.squadActor = { role: SquadActorRole.OWNER, userId: access.userId, squadId: squadMembership.squadId };
@@ -513,7 +498,7 @@ export function invitationSquadInPath(
       const invitationId = paramOf(req, 'invitationId');
       const found = invitationId ? await invitationRepo.findById(invitationId) : null;
       if (!found || found.leagueId !== leagueId) {
-        await sendError(rep, 404, 'SQUAD_OWNER_INVITATION_NOT_FOUND', `Co-owner invitation not found: ${invitationId ?? ''}`);
+        await sendError(rep, 'SQUAD_OWNER_INVITATION_NOT_FOUND');
         return null;
       }
       invitation.squadId = found.squadId;
@@ -528,7 +513,7 @@ export function invitationSquadInPath(
         data: { squadId: actor.squadId, invitationSquadId: invitation.squadId, userId: actor.userId },
       }, 'Rejected an owner managing another team\'s co-owner invitation');
       request.squadActor = undefined;
-      await sendError(reply, 403, 'SQUAD_OWNER_SCOPE_FORBIDDEN', 'You may only manage your own co-owners');
+      await sendError(reply, 'SQUAD_OWNER_SCOPE_FORBIDDEN');
     }
   } };
 }

@@ -159,16 +159,10 @@ function sendAnswer(reply: FastifyReply, code: ApiErrorCode, details: unknown) {
 /**
  * Sends a refusal from a hook or a handler that cannot throw it. A code that carries details
  * (`ApiErrorDetailsByCode`, #3557) is sent with them, typed by the code; any other code with none.
- *
- * `statusCode` and `message` are accepted and ignored (#4434): the status is the code's kind's
- * and the message is its definition's description. Both parameters, and the handler `catch`
- * blocks that call this to translate a thrown error, go in #4435; new code throws `CodedError`.
  */
 export function sendError<C extends ApiErrorCode>(
   reply: FastifyReply,
-  _statusCode: number,
   code: C,
-  _message: string,
   ...details: ErrorDetailsArgs<C>
 ) {
   return sendAnswer(reply, code, details[0]);

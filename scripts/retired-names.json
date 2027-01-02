@@ -1008,7 +1008,13 @@
     "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
-    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "RECHECK_EVENT_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RECHECK_ALL_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2017,5 +2023,11 @@
   "EmailUnsubscribeLinkInvalidError": 0,
   "SystemEmailNotSentError": 0,
   "SystemEmailRequesterNotFoundError": 0,
-  "EntryReminderSendError": 0
+  "EntryReminderSendError": 0,
+  "RECHECK_EVENT_REMINDERS": 0,
+  "RECHECK_ALL_REMINDERS": 0,
+  "recheckEventRemindersJobHandler": 0,
+  "recheckAllRemindersJobHandler": 0,
+  "RecheckEventRemindersJobPayloadSchema": 0,
+  "RecheckAllRemindersJobPayloadSchema": 0
 }
