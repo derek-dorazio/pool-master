@@ -934,6 +934,18 @@ describe('My team › Edit team', () => {
     expect(screen.getByTestId('edit-team-name')).toHaveValue('Casey Crushers');
   });
 
+  it('labels the fields as the owner\'s own and goes back to My team on Cancel, saving nothing', async () => {
+    primeTeam();
+
+    renderTeamRoutes('/league/BIGDAWGS/team/edit');
+
+    expect(await screen.findByRole('textbox', { name: 'Your team name' })).toHaveValue('Casey Crushers');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByTestId('my-team-page')).toBeInTheDocument();
+    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
+  });
+
   it('sends the edit link back to My team when the viewer has no team yet', async () => {
     primeTeam({ squadId: null, squads: [] });
 

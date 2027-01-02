@@ -1,14 +1,14 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate, useParams } from 'react-router';
-import { buildLeagueTeamPath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { EditTeamForm } from './edit-team-form';
+import { EditTeamPage } from './edit-team-page';
 
 /** My team › Edit team: the viewer's own team. */
 export function MyTeamEditPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { league, viewer } = useLeagueContext(leagueCode);
-  const teamPath = buildLeagueTeamPath(leagueCode);
+  const teamPath = pathTo('leagueMyTeam', { leagueCode });
 
   // No team to edit: My team is where one is created.
   if (league && viewer.mySquadId === null) {
@@ -16,7 +16,7 @@ export function MyTeamEditPage() {
   }
 
   return (
-    <EditTeamForm
+    <EditTeamPage
       isViewerOwn
       leagueCode={leagueCode}
       returnTo={teamPath}

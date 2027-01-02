@@ -27,7 +27,7 @@ const editTeamSchema = zUpdateSquadRequest.required({ name: true });
  * Commissioner tools each open it on their own team. Where the league or the team takes no
  * changes, it says why as the API answered and the form is held.
  */
-export function EditTeamForm({
+export function EditTeamPage({
   isViewerOwn,
   leagueCode,
   returnTo,
@@ -63,6 +63,7 @@ export function EditTeamForm({
           help={displayString('page.teams.teamTheNameAnd')}
           inSection
           key={team.id}
+          // With both inactive, the league's reason first: the league is activated before the team can change.
           refusal={refusalOf('LeagueChangeRefusal', context.changeRefusal) ?? refusalOf('SquadChangeRefusal', team.changeRefusal)}
           request={(values) => ({ path: { id: context.league.id, squadId: team.id }, body: values })}
           schema={editTeamSchema}
